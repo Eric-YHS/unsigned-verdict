@@ -1,0 +1,436 @@
+
+> unsigned-verdict@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: v3 initial state: five-day framework, no unlocked evidence, three distinct mutable NPCs
+ok 1 - v3 initial state: five-day framework, no unlocked evidence, three distinct mutable NPCs
+  ---
+  duration_ms: 2.28546
+  type: 'test'
+  ...
+# Subtest: source snapshot is not mutated
+ok 2 - source snapshot is not mutated
+  ---
+  duration_ms: 0.614162
+  type: 'test'
+  ...
+# Subtest: night/day progression never forces Lens convergence
+ok 3 - night/day progression never forces Lens convergence
+  ---
+  duration_ms: 1.131408
+  type: 'test'
+  ...
+# Subtest: location and evidence day gates are server-authoritative
+ok 4 - location and evidence day gates are server-authoritative
+  ---
+  duration_ms: 0.484968
+  type: 'test'
+  ...
+# Subtest: inspection cannot manufacture a full evidence item
+ok 5 - inspection cannot manufacture a full evidence item
+  ---
+  duration_ms: 0.61979
+  type: 'test'
+  ...
+# Subtest: testimony requires physical discovery, a qualified witness, and an explicit question
+ok 6 - testimony requires physical discovery, a qualified witness, and an explicit question
+  ---
+  duration_ms: 1.951599
+  type: 'test'
+  ...
+# Subtest: no unsolicited testimony from a model
+ok 7 - no unsolicited testimony from a model
+  ---
+  duration_ms: 1.11904
+  type: 'test'
+  ...
+# Subtest: wrong witness cannot corroborate a discovered object
+ok 8 - wrong witness cannot corroborate a discovered object
+  ---
+  duration_ms: 1.284087
+  type: 'test'
+  ...
+# Subtest: heredity evidence requires both mother diary and medical notes
+ok 9 - heredity evidence requires both mother diary and medical notes
+  ---
+  duration_ms: 1.744579
+  type: 'test'
+  ...
+# Subtest: invalid mixed testimony is rejected atomically
+ok 10 - invalid mixed testimony is rejected atomically
+  ---
+  duration_ms: 1.274223
+  type: 'test'
+  ...
+# Subtest: no newly acquired testimony is automatically spent as persuasion in the same turn
+ok 11 - no newly acquired testimony is automatically spent as persuasion in the same turn
+  ---
+  duration_ms: 1.207522
+  type: 'test'
+  ...
+# Subtest: all four evidence categories can be completed by legal actions
+ok 12 - all four evidence categories can be completed by legal actions
+  ---
+  duration_ms: 2.788486
+  type: 'test'
+  ...
+# Subtest: wrong effective evidence does not penalize a servant
+ok 13 - wrong effective evidence does not penalize a servant
+  ---
+  duration_ms: 0.911117
+  type: 'test'
+  ...
+# Subtest: every evidence category is effective for at least one NPC
+ok 14 - every evidence category is effective for at least one NPC
+  ---
+  duration_ms: 0.272359
+  type: 'test'
+  ...
+# Subtest: unrelated inputs do not affect Lens or help even when a model proposes changes
+ok 15 - unrelated inputs do not affect Lens or help even when a model proposes changes
+  ---
+  duration_ms: 0.687462
+  type: 'test'
+  ...
+# Subtest: confidence below 0.8 falls back without a Lens or evidence mutation
+ok 16 - confidence below 0.8 falls back without a Lens or evidence mutation
+  ---
+  duration_ms: 0.989065
+  type: 'test'
+  ...
+# Subtest: one statement cannot jump from madness to lucid
+ok 17 - one statement cannot jump from madness to lucid
+  ---
+  duration_ms: 0.758309
+  type: 'test'
+  ...
+# Subtest: doctor cannot reach lucid before day 4; date alone never promotes him
+ok 18 - doctor cannot reach lucid before day 4; date alone never promotes him
+  ---
+  duration_ms: 1.85216
+  type: 'test'
+  ...
+# Subtest: Rochester cannot become a mutable NPC
+ok 19 - Rochester cannot become a mutable NPC
+  ---
+  duration_ms: 0.967202
+  type: 'test'
+  ...
+# Subtest: every Rochester reply contains a real source quotation; subsequent replies prefer older speech
+ok 20 - every Rochester reply contains a real source quotation; subsequent replies prefer older speech
+  ---
+  duration_ms: 0.462884
+  type: 'test'
+  ...
+# Subtest: counter cooldown allows at most one triggered intervention per day
+ok 21 - counter cooldown allows at most one triggered intervention per day
+  ---
+  duration_ms: 0.914582
+  type: 'test'
+  ...
+# Subtest: counter can retreat a Lens one step without a hidden score
+ok 22 - counter can retreat a Lens one step without a hidden score
+  ---
+  duration_ms: 0.922474
+  type: 'test'
+  ...
+# Subtest: day 3 isolation expires and alternative testimony remains reachable
+ok 23 - day 3 isolation expires and alternative testimony remains reachable
+  ---
+  duration_ms: 3.446633
+  type: 'test'
+  ...
+# Subtest: out-of-scope counter target is not applied
+ok 24 - out-of-scope counter target is not applied
+  ---
+  duration_ms: 1.308674
+  type: 'test'
+  ...
+# Subtest: provider failure is a neutral, visibly disclosed fallback with one intent audit
+ok 25 - provider failure is a neutral, visibly disclosed fallback with one intent audit
+  ---
+  duration_ms: 1.414823
+  type: 'test'
+  ...
+# Subtest: malformed model schema cannot alter state
+ok 26 - malformed model schema cannot alter state
+  ---
+  duration_ms: 0.3263
+  type: 'test'
+  ...
+# Subtest: preview never claims AI intention recognition or completes evidence
+ok 27 - preview never claims AI intention recognition or completes evidence
+  ---
+  duration_ms: 0.365699
+  type: 'test'
+  ...
+# Subtest: counter timeout retains the new Lens and emits a quoted, disclosed fallback
+ok 28 - counter timeout retains the new Lens and emits a quoted, disclosed fallback
+  ---
+  duration_ms: 1.337697
+  type: 'test'
+  ...
+# Subtest: future evidence and internal numeric confidence do not leak in public state
+ok 29 - future evidence and internal numeric confidence do not leak in public state
+  ---
+  duration_ms: 0.292389
+  type: 'test'
+  ...
+# Subtest: success path: full investigation, doctor regression, renewed persuasion, unsigned verdict
+ok 30 - success path: full investigation, doctor regression, renewed persuasion, unsigned verdict
+  ---
+  duration_ms: 4.562147
+  type: 'test'
+  ...
+# Subtest: escape path: two gradual ally changes and help, doctor remains unconvinced
+ok 31 - escape path: two gradual ally changes and help, doctor remains unconvinced
+  ---
+  duration_ms: 3.856058
+  type: 'test'
+  ...
+# Subtest: fire path: no persuasion, signed verdict, non-graphic ending
+ok 32 - fire path: no persuasion, signed verdict, non-graphic ending
+  ---
+  duration_ms: 0.61947
+  type: 'test'
+  ...
+# Subtest: partial doctor doubt without a willing escape ally uses documented fire fallback
+ok 33 - partial doctor doubt without a willing escape ally uses documented fire fallback
+  ---
+  duration_ms: 0.1402
+  type: 'test'
+  ...
+# Subtest: lucid ally without an explicit escape commitment is not an automatic escape
+ok 34 - lucid ally without an explicit escape commitment is not an automatic escape
+  ---
+  duration_ms: 0.131738
+  type: 'test'
+  ...
+# Subtest: adjudication cannot be invoked early or twice
+ok 35 - adjudication cannot be invoked early or twice
+  ---
+  duration_ms: 0.86637
+  type: 'test'
+  ...
+# Subtest: restart clears a finished story but advances the revision monotonically
+ok 36 - restart clears a finished story but advances the revision monotonically
+  ---
+  duration_ms: 0.809385
+  type: 'test'
+  ...
+# Subtest: low-confidence mutating proposal cannot narrate an unearned commitment
+ok 37 - low-confidence mutating proposal cannot narrate an unearned commitment
+  ---
+  duration_ms: 0.310195
+  type: 'test'
+  ...
+# (node:2927) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: API creates a private session with HttpOnly SameSite cookie and no token in JSON
+ok 38 - API creates a private session with HttpOnly SameSite cookie and no token in JSON
+  ---
+  duration_ms: 44.895028
+  type: 'test'
+  ...
+# Subtest: separate cookies cannot read each other’s game state
+ok 39 - separate cookies cannot read each other’s game state
+  ---
+  duration_ms: 19.834639
+  type: 'test'
+  ...
+# Subtest: replayed action is idempotent and cannot consume two phases
+ok 40 - replayed action is idempotent and cannot consume two phases
+  ---
+  duration_ms: 10.764456
+  type: 'test'
+  ...
+# Subtest: same idempotency key cannot be reused for a different payload
+ok 41 - same idempotency key cannot be reused for a different payload
+  ---
+  duration_ms: 7.924373
+  type: 'test'
+  ...
+# Subtest: stale revisions reject new mutations
+ok 42 - stale revisions reject new mutations
+  ---
+  duration_ms: 7.136621
+  type: 'test'
+  ...
+# Subtest: simultaneous turns cannot overwrite each other or double-call AI
+ok 43 - simultaneous turns cannot overwrite each other or double-call AI
+  ---
+  duration_ms: 8.22173
+  type: 'test'
+  ...
+# Subtest: client cannot submit Lens, day, ending, or extra state
+ok 44 - client cannot submit Lens, day, ending, or extra state
+  ---
+  duration_ms: 8.787679
+  type: 'test'
+  ...
+# Subtest: oversized text, unknown evidence, bad enums, and empty speech are rejected
+ok 45 - oversized text, unknown evidence, bad enums, and empty speech are rejected
+  ---
+  duration_ms: 10.916855
+  type: 'test'
+  ...
+# Subtest: cross-origin writes and missing CSRF header are rejected
+ok 46 - cross-origin writes and missing CSRF header are rejected
+  ---
+  duration_ms: 5.728728
+  type: 'test'
+  ...
+# Subtest: source, secrets, database, and prompt files are not served
+ok 47 - source, secrets, database, and prompt files are not served
+  ---
+  duration_ms: 14.907695
+  type: 'test'
+  ...
+# Subtest: security headers prohibit inline scripts, frames, remote resource loading
+ok 48 - security headers prohibit inline scripts, frames, remote resource loading
+  ---
+  duration_ms: 2.246812
+  type: 'test'
+  ...
+# Subtest: access code gates new sessions but is not stored in game JSON
+ok 49 - access code gates new sessions but is not stored in game JSON
+  ---
+  duration_ms: 6.052754
+  type: 'test'
+  ...
+# Subtest: export has no internal audit data; deletion removes state and clears cookie
+ok 50 - export has no internal audit data; deletion removes state and clears cookie
+  ---
+  duration_ms: 5.689279
+  type: 'test'
+  ...
+# Subtest: session limits return 429 and Retry-After
+ok 51 - session limits return 429 and Retry-After
+  ---
+  duration_ms: 16.497922
+  type: 'test'
+  ...
+# Subtest: rate windows refill after expiry
+ok 52 - rate windows refill after expiry
+  ---
+  duration_ms: 0.128583
+  type: 'test'
+  ...
+# Subtest: file-based SQLite state persists across server restarts
+ok 53 - file-based SQLite state persists across server restarts
+  ---
+  duration_ms: 1.843898
+  type: 'test'
+  ...
+# Subtest: expiry purges sessions and their idempotency records
+ok 54 - expiry purges sessions and their idempotency records
+  ---
+  duration_ms: 0.364297
+  type: 'test'
+  ...
+# Subtest: production refuses exposed paid AI, missing origin, insecure cookies, and unsafe provider URLs
+ok 55 - production refuses exposed paid AI, missing origin, insecure cookies, and unsafe provider URLs
+  ---
+  duration_ms: 0.530947
+  type: 'test'
+  ...
+# Subtest: rate limiter bounds unique live keys without evicting active windows
+ok 56 - rate limiter bounds unique live keys without evicting active windows
+  ---
+  duration_ms: 12.543457
+  type: 'test'
+  ...
+# Subtest: startup removes expired on-disk sessions even before a new visitor arrives
+ok 57 - startup removes expired on-disk sessions even before a new visitor arrives
+  ---
+  duration_ms: 1.69909
+  type: 'test'
+  ...
+# Subtest: real provider adapter sends the strict JSON schema and server-side authorization
+ok 58 - real provider adapter sends the strict JSON schema and server-side authorization
+  ---
+  duration_ms: 28.911974
+  type: 'test'
+  ...
+# Subtest: counter uses a separate prompt and counter schema
+ok 59 - counter uses a separate prompt and counter schema
+  ---
+  duration_ms: 0.704827
+  type: 'test'
+  ...
+# Subtest: an explicitly selected JSON-only compatible provider is still locally validated
+ok 60 - an explicitly selected JSON-only compatible provider is still locally validated
+  ---
+  duration_ms: 0.460942
+  type: 'test'
+  ...
+# Subtest: 429 transient error has a bounded retry, not an infinite loop
+ok 61 - 429 transient error has a bounded retry, not an infinite loop
+  ---
+  duration_ms: 0.523615
+  type: 'test'
+  ...
+# Subtest: 401 fails once and does not leak upstream response body
+ok 62 - 401 fails once and does not leak upstream response body
+  ---
+  duration_ms: 0.617647
+  type: 'test'
+  ...
+# Subtest: truncated model completion is not applied
+ok 63 - truncated model completion is not applied
+  ---
+  duration_ms: 0.917047
+  type: 'test'
+  ...
+# Subtest: refusal is treated as neutral failure, never as a valid game judgment
+ok 64 - refusal is treated as neutral failure, never as a valid game judgment
+  ---
+  duration_ms: 1.091728
+  type: 'test'
+  ...
+# Subtest: malformed JSON is retried at most once and then rejected
+ok 65 - malformed JSON is retried at most once and then rejected
+  ---
+  duration_ms: 0.834783
+  type: 'test'
+  ...
+# Subtest: model schemas reject unknown keys, invalid Lens, invented evidence, and out-of-bounds confidence
+ok 66 - model schemas reject unknown keys, invalid Lens, invented evidence, and out-of-bounds confidence
+  ---
+  duration_ms: 0.713591
+  type: 'test'
+  ...
+# Subtest: empty counter quotations cannot pass structured validation
+ok 67 - empty counter quotations cannot pass structured validation
+  ---
+  duration_ms: 0.358458
+  type: 'test'
+  ...
+# Subtest: transport timeouts have only two attempts
+ok 68 - transport timeouts have only two attempts
+  ---
+  duration_ms: 0.420771
+  type: 'test'
+  ...
+# Subtest: Git publishing helper: local-only rewritten remote, new branch, no overwrite or default-branch mutation
+ok 69 - Git publishing helper: local-only rewritten remote, new branch, no overwrite or default-branch mutation
+  ---
+  duration_ms: 616.465959
+  type: 'test'
+  ...
+# Subtest: live intent evaluation is opt-in and no-op without --live
+ok 70 - live intent evaluation is opt-in and no-op without --live
+  ---
+  duration_ms: 33.128724
+  type: 'test'
+  ...
+1..70
+# tests 70
+# suites 0
+# pass 70
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 832.43367

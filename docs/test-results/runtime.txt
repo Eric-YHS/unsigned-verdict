@@ -1,0 +1,1 @@
+PASS: dist runtime starts; health, HTML, JS, CSS, shared catalog and session creation work. No secrets or saves in dist.

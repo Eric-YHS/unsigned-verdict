@@ -1,0 +1,15 @@
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+const root = fileURLToPath(new URL('..', import.meta.url));
+const check = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: root, stdio: 'inherit' });
+if (check.status !== 0) process.exit(check.status || 1);
+const out = resolve(root, 'dist');
+await rm(out, { recursive: true, force: true }); await mkdir(out);
+for (const item of ['public', 'shared', 'server', '.env.example']) await cp(resolve(root, item), resolve(out, item), { recursive: true });
+const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
+pkg.scripts = { start: 'node --env-file-if-exists=.env server/index.mjs' };
+await writeFile(resolve(out, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
+await writeFile(resolve(out, 'RUN.md'), '# Runtime package\n\nNode.js >=22.16.0. Copy `.env.example` to `.env`, configure only on the server, then `npm start`. No dependency installation is required. Production needs an HTTPS reverse proxy and PUBLIC_ORIGIN. SQLite data is created at runtime; no keys or player saves are included in this build.\n');
+console.log('Runtime assembled in dist/. No credentials, saves, tests, or build dependencies copied.');

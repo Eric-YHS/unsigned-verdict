@@ -1,0 +1,17 @@
+{
+  "name": "unsigned-verdict",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "未签的判决 · AI-native 单视角叙事调查游戏 MVP v3",
+  "engines": { "node": ">=22.16.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "dev": "node --env-file-if-exists=.env --watch server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs",
+    "eval:intents": "node --env-file-if-exists=.env scripts/eval-intents.mjs",
+    "publish:github": "node scripts/publish.mjs"
+  }
+}

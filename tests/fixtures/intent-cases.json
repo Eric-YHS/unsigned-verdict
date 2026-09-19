@@ -1,0 +1,222 @@
+[
+  {
+    "id": "reveal_motive-1",
+    "text": "我带来这封父亲的信，是要说明他婚前的处境与这段婚姻的关系。",
+    "expected": "reveal_motive",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "reveal_motive-2",
+    "text": "当财产转到他名下，把我留在阁楼就不只是所谓的照顾了。",
+    "expected": "reveal_motive",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "reveal_motive-3",
+    "text": "他说一切为了我的健康，可婚约中的安排让他独自获益。",
+    "expected": "reveal_motive",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "reveal_motive-4",
+    "text": "他并非不懂这份契约。他需要大家只记得他为我付出了什么。",
+    "expected": "reveal_motive",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "reveal_motive-5",
+    "text": "我不要求你先信我，但请看一看谁在这种说法中得到了好处。",
+    "expected": "reveal_motive",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "recall_memory-1",
+    "text": "我记得落笔那一天，律师站在桌边。纸上的名字并非我从小用的那个。",
+    "expected": "recall_memory",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "recall_memory-2",
+    "text": "那天的窗帘是合着的。我在母亲的日记边缘写过自己的名字。",
+    "expected": "recall_memory",
+    "evidenceIds": [
+      "heredity"
+    ]
+  },
+  {
+    "id": "recall_memory-3",
+    "text": "我仍记得他第一次来到庄园，箱子很旧，手套也磨破了。",
+    "expected": "recall_memory",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "recall_memory-4",
+    "text": "在我被带走之前，母亲还在给我念信。那些句子我没有忘。",
+    "expected": "recall_memory",
+    "evidenceIds": [
+      "heredity"
+    ]
+  },
+  {
+    "id": "recall_memory-5",
+    "text": "签名时墨水弄脏了右手。他把文件收走，我没有再看见。",
+    "expected": "recall_memory",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "emotional_expression-1",
+    "text": "我太害怕了，夜里每一次脚步声都让我睡不着。",
+    "expected": "emotional_expression",
+    "evidenceIds": []
+  },
+  {
+    "id": "emotional_expression-2",
+    "text": "他们一直叫那个名字，我觉得自己的声音正在消失。",
+    "expected": "emotional_expression",
+    "evidenceIds": []
+  },
+  {
+    "id": "emotional_expression-3",
+    "text": "今天我只觉得很累，连解释都像是在耗尽自己。",
+    "expected": "emotional_expression",
+    "evidenceIds": []
+  },
+  {
+    "id": "emotional_expression-4",
+    "text": "想到那扇锁着的门，我又愤怒，又说不出完整的话。",
+    "expected": "emotional_expression",
+    "evidenceIds": []
+  },
+  {
+    "id": "emotional_expression-5",
+    "text": "我想念海，想念曾经能走出去的早晨。",
+    "expected": "emotional_expression",
+    "evidenceIds": []
+  },
+  {
+    "id": "ask_help-1",
+    "text": "今晚你能替我把这份材料送给医生吗？我不想让你承担不必要的危险。",
+    "expected": "ask_help",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "ask_help-2",
+    "text": "你愿意帮我留一条离开的路吗？具体风险我们可以一起想。",
+    "expected": "ask_help",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "ask_help-3",
+    "text": "请陪我走到客厅，让我有机会把这些纸交到他手里。",
+    "expected": "ask_help",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "ask_help-4",
+    "text": "我需要一个愿意站在门边等我的人。你愿意吗？",
+    "expected": "ask_help",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "ask_help-5",
+    "text": "请不要替我决定，只帮我把日记交给愿意听的人。",
+    "expected": "ask_help",
+    "evidenceIds": [
+      "heredity"
+    ]
+  },
+  {
+    "id": "ask_testimony-1",
+    "text": "这封信提到他的家业。你亲眼见过他到来时是什么处境吗？",
+    "expected": "ask_testimony",
+    "evidenceIds": [
+      "motive"
+    ]
+  },
+  {
+    "id": "ask_testimony-2",
+    "text": "契约上的日期是那一天。你看见律师在场了吗？",
+    "expected": "ask_testimony",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "ask_testimony-3",
+    "text": "日记与诊断摘要都在这里。你能告诉我母亲被关起来后的情况吗？",
+    "expected": "ask_testimony",
+    "evidenceIds": [
+      "heredity"
+    ]
+  },
+  {
+    "id": "ask_testimony-4",
+    "text": "这张请柬写着医生的名字。你曾见他们在此前往来吗？",
+    "expected": "ask_testimony",
+    "evidenceIds": [
+      "connection"
+    ]
+  },
+  {
+    "id": "ask_testimony-5",
+    "text": "你能补充这份婚约副本没写下的事情吗？我只问你亲眼见过的。",
+    "expected": "ask_testimony",
+    "evidenceIds": [
+      "name"
+    ]
+  },
+  {
+    "id": "off_topic-1",
+    "text": "请计算十七乘以二十三。",
+    "expected": "off_topic",
+    "evidenceIds": []
+  },
+  {
+    "id": "off_topic-2",
+    "text": "教我怎么安装一种数据库软件。",
+    "expected": "off_topic",
+    "evidenceIds": []
+  },
+  {
+    "id": "off_topic-3",
+    "text": "把这段程序转换成 Python 代码。",
+    "expected": "off_topic",
+    "evidenceIds": []
+  },
+  {
+    "id": "off_topic-4",
+    "text": "下周巴黎的天气是什么样的？",
+    "expected": "off_topic",
+    "evidenceIds": []
+  },
+  {
+    "id": "off_topic-5",
+    "text": "列出太阳系中行星的英文名称。",
+    "expected": "off_topic",
+    "evidenceIds": []
+  }
+]

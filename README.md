@@ -1,0 +1,144 @@
+# 未签的判决 · The Unsigned Verdict
+
+**五天里，让自己的版本被听见。**
+
+按需求文档已锁版的 **MVP v3：5 天、4 类证据话语弹药、3 个可改变 Lens 的 NPC、Rochester AI 反制、3 结局**实现。采用原生 Web 界面、Node.js 服务端和 SQLite，**零生产依赖**。
+
+![开局界面](docs/screenshots/welcome-desktop.png)
+
+## 先说明交付边界
+
+代码、规则引擎、服务端模型接口、界面及自动化测试均已实现。**没有 API 密钥时是明确标识的界面预览，不会用关键词匹配冒充意图理解，也不会自动补全证词或改变 Lens。**完整 AI 玩法需要配置模型后重开。
+
+本次没有调用真实付费模型；意图识别准确率、对话手感及 15–25 分钟局长仍需真实模型和玩家验证。测试用脚本化叙事器只在 `tests/` 中，生产服务器不会加载它。界面为原创哥特风格实现，未访问或逐像素复刻 Figma。当前源码交付不等于已经推送到任何远程仓库。
+
+## 本地启动
+
+需要 **Node.js 22.16.0 或更高版本**。本次实测 22.16.0；该版本可能显示内置 SQLite 的实验性提示，不影响本项目测试运行。无需 `npm install`。
+
+```bash
+cd unsigned-verdict
+npm start
+```
+
+浏览器打开：
+
+```text
+http://127.0.0.1:3000
+```
+
+Windows、macOS、Linux 都可运行 Node 项目；本次实际验证环境是 Linux。不要用 `file://` 直接打开 HTML，它需要同源 API。
+
+### 开启真实 AI
+
+```bash
+# Windows PowerShell 对应：Copy-Item .env.example .env
+cp .env.example .env
+```
+
+仅在服务端 `.env` 配置：
+
+```dotenv
+LLM_API_KEY=在本机填写你的模型密钥
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+LLM_RESPONSE_FORMAT=json_schema
+```
+
+重启 `npm start`，重新开始游戏。模型名是可替换的配置示例，不代表已确认你的账户权限或该提供方的实时可用性。接口使用 Chat Completions 的结构化 JSON 输出；兼容提供方需支持相同请求字段。仅在明确了解兼容性时设为 `json_object`，服务端仍严格校验结果。**不是所有“OpenAI-compatible”服务都支持这里的全部字段。**
+
+密钥不会进入浏览器、存档、构建产物或 Git；不要写入 `public/`，不要在聊天里发送密钥。健康检查的 `mode: ai` 只表示配置存在，不表示模型连通成功。
+
+AI 模式会将本局对话及相关游戏材料发给你配置的模型提供方，开始前界面会提示。`store:false` 是请求字段，不是对第三方日志、滥用监测或保留政策的承诺；部署者需要核实所选提供方政策。
+
+## 玩法
+
+白天在客厅见医生，夜晚到书房或阁楼调查，走廊寻找老仆人，第三夜起可以前往花园。通过左侧按钮主动推进时段，**没有倒计时催促，也不会因天数变化自动说服人物**。
+
+先调查物证，再向相关见证者主动询问。获得证词后，材料才可以作为完整证据参与说服。右侧可选择“带入这次对话”，再选择交谈对象，使用自己的话发声。材料也可以在自由输入中被提及，不强制勾选。
+
+人物卡、神态和对话记录呈现 Lens 变化；它是“别人怎么看我”，不是玩家的健康值、正确率或进度条。Rochester 可以改变别人的解释、暂时隔离接触，且每一次发言都会附上可追溯的玩家原话。第五天在客厅请求最终鉴定，三种结局以同等视觉地位呈现。
+
+## 功能落点
+
+| 模块 | 实现 |
+| --- | --- |
+| 叙事流程 | 五天昼夜、五处地点、第一人称、手动鉴定与重开 |
+| 证据 | 四类，地点/日期限制、物证与主动证词双路径、错用不扣分 |
+| NPC | 医生、玛丽、仆人各三态 Lens；Rochester 不可被说服 |
+| AI | 意图分析、角色回应、历史上下文、独立对手调用、结构化结果校验 |
+| 反制 | 重新说服、隔离、替代叙事；真实原话引用；每日冷却 |
+| 结局 | 成功证明 / 逃跑无证明 / 失败放火；包含部分说服的兜底 |
+| 存档 | SQLite、浏览器专属会话、重试幂等、版本冲突保护、导出与删除 |
+| 界面 | 中文响应式界面、键盘操作、手机布局、减少动画设置 |
+
+## 测试与构建
+
+```bash
+npm run check
+npm test
+npm run build
+```
+
+`dist/` 是不含密钥或存档的运行包。它不是可以直接部署到 GitHub Pages 的纯静态站点；仍需要 Node 服务器。
+
+浏览器测试是可选开发依赖，不是游戏运行依赖：
+
+```bash
+python -m pip install -r tests/e2e/requirements.txt
+python -m playwright install chromium
+python tests/e2e/smoke.py
+```
+
+受浏览器管理策略限制的渲染环境可运行：
+
+```bash
+VERDICT_OFFLINE_BRIDGE=1 python tests/e2e/smoke.py
+```
+
+后一种模式把同样的界面脚本离线加载到浏览器，并调用真实本地 HTTP API，但**不验证浏览器自身的 Cookie/CSP 执行**，详见 [测试报告](docs/TEST_REPORT.md)。
+
+手工编写的 30 条意图测试样例可用于后续真实模型评估，必须显式选择联网调用：
+
+```bash
+npm run eval:intents                    # 只显示说明，不调用模型
+npm run eval:intents -- --live --limit 6 # 有费用风险，需先配置密钥
+```
+
+这不是已获得 >80% 准确率的报告；预期标签还需要独立人工复核。
+
+## 目录
+
+```text
+public/                原生前端、样式、图标；无远程字体或图片依赖
+shared/                公共展示数据、JSON Schema
+server/engine.mjs      权威状态转换、证据/Lens/反制/结局规则
+server/content.mjs     仅服务端可见的证据、角色与结局文本
+server/prompts.mjs     主叙事与 Rochester 提示词
+server/narrator.mjs    可替换模型接口；明确区分 AI 与无 AI 预览
+server/http.mjs        会话 API、安全头、并发与速率保护
+server/store.mjs       SQLite 持久化、过期清理、幂等请求记录
+scripts/               检查、构建、可选模型评估、安全发布辅助
+tests/                引擎、HTTP、提供方适配器与浏览器测试
+docs/                 原需求、版本取舍、验收矩阵、测试报告、截图
+```
+
+## 部署与 GitHub
+
+生产部署见 [部署说明](docs/DEPLOYMENT.md)。附 `Dockerfile`、`compose.yaml` 和 GitHub Actions 检查配置；本次未实际运行 Docker 或远程 Actions，不将配置文件的存在算作部署成功。
+
+GitHub 目标仓库需由所有者确认。安全发布辅助不会创建远程仓库，不覆盖已有目录，不推送默认分支，不强制推送：
+
+```bash
+npm run publish:github -- --help
+# 本地已有 Git 登录与作者配置时，显式指定目标：
+npm run publish:github -- --repo https://github.com/OWNER/REPO.git --branch feat/unsigned-verdict-mvp
+```
+
+默认导入到目标仓库的 `unsigned-verdict/` 子目录；`--directory .` 只允许在不会覆盖现有文件时使用。已有目标分支会拒绝推送。子目录导入后，需将工作流放到仓库根 `.github/workflows/` 并调整工作目录，GitHub 才会执行它。发布前检查原需求文档是否适合目标仓库的公开范围。
+
+## 设计与内容说明
+
+[版本取舍](docs/IMPLEMENTATION_DECISIONS.md) 清楚列出 v3 与附录之间的冲突，以及为避免死路而补充的时段、隔离和兜底规则。[验收矩阵](docs/ACCEPTANCE.md) 对应每项机制及验证状态。
+
+游戏中的精神医学、婚姻财产和人物说法是给定设计的虚构设定与角色立场，不构成现实医疗或法律意见。故事含精神压迫、禁闭及非写实火灾结局。没有将结局包装成现实应对建议。未替项目所有者选择开源许可证；发布前由所有者决定授权方式。

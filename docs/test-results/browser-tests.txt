@@ -1,0 +1,13 @@
+test_01_desktop_render_dialogue_and_resume (__main__.BrowserSmoke.test_01_desktop_render_dialogue_and_resume) ... ok
+test_02_mobile_no_horizontal_overflow (__main__.BrowserSmoke.test_02_mobile_no_horizontal_overflow) ... ok
+test_03_literal_player_text_and_real_quoted_history (__main__.BrowserSmoke.test_03_literal_player_text_and_real_quoted_history) ... ok
+test_04_five_days_ending_review_restart (__main__.BrowserSmoke.test_04_five_days_ending_review_restart) ... ok
+test_05_material_selection_and_two_path_preview_boundary (__main__.BrowserSmoke.test_05_material_selection_and_two_path_preview_boundary) ... ok
+test_06_lost_response_retries_without_double_advancing (__main__.BrowserSmoke.test_06_lost_response_retries_without_double_advancing) ... ok
+test_07_keyboard_tabs_and_no_enter_autosubmit (__main__.BrowserSmoke.test_07_keyboard_tabs_and_no_enter_autosubmit) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 5.701s
+
+OK
+Browser mode: offline DOM loading + real local HTTP API bridge
