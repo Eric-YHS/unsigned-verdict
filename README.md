@@ -10,16 +10,19 @@
 
 代码、规则引擎、服务端模型接口、界面及自动化测试均已实现。**没有 API 密钥时是明确标识的界面预览，不会用关键词匹配冒充意图理解，也不会自动补全证词或改变 Lens。**完整 AI 玩法需要配置模型后重开。
 
-本次没有调用真实付费模型；意图识别准确率、对话手感及 15–25 分钟局长仍需真实模型和玩家验证。测试用脚本化叙事器只在 `tests/` 中，生产服务器不会加载它。界面为原创哥特风格实现，未访问或逐像素复刻 Figma。当前源码交付不等于已经推送到任何远程仓库。
+本次没有调用真实付费模型；意图识别准确率、对话手感及 15–25 分钟局长仍需真实模型和玩家验证。测试用脚本化叙事器只在 `tests/` 中，生产服务器不会加载它。界面为原创哥特风格实现，未访问或逐像素复刻 Figma。本项目已提交至私有仓库 [Eric-YHS/unsigned-verdict](https://github.com/Eric-YHS/unsigned-verdict) 的 `main` 分支；源码上传不等于网站已部署，发布与远程复验记录见 [发布报告](docs/PUBLISH_REPORT.md)。
 
 ## 本地启动
 
 需要 **Node.js 22.16.0 或更高版本**。本次实测 22.16.0；该版本可能显示内置 SQLite 的实验性提示，不影响本项目测试运行。无需 `npm install`。
 
 ```bash
+git clone https://github.com/Eric-YHS/unsigned-verdict.git
 cd unsigned-verdict
 npm start
 ```
+
+私有仓库克隆需要你的 GitHub 账户已在本机授权；解压源码包运行时可省略 `git clone`。
 
 浏览器打开：
 
@@ -125,9 +128,9 @@ docs/                 原需求、版本取舍、验收矩阵、测试报告、�
 
 ## 部署与 GitHub
 
-生产部署见 [部署说明](docs/DEPLOYMENT.md)。附 `Dockerfile`、`compose.yaml` 和 GitHub Actions 检查配置；本次未实际运行 Docker 或远程 Actions，不将配置文件的存在算作部署成功。
+生产部署见 [部署说明](docs/DEPLOYMENT.md)。附 `Dockerfile`、`compose.yaml` 和 GitHub Actions 检查配置。GitHub 上已执行源码校验和自动化复验，详见 [发布报告](docs/PUBLISH_REPORT.md)；Docker 和生产 HTTPS 部署仍未验证。
 
-GitHub 目标仓库需由所有者确认。安全发布辅助不会创建远程仓库，不覆盖已有目录，不推送默认分支，不强制推送：
+当前项目位于已确认的私有仓库根目录，默认分支为 `main`，不需要再运行发布辅助。以下命令仅供将来向其他已确认的仓库导入副本使用：辅助不会创建远程仓库、不覆盖已有目录、不推送默认分支、不强制推送。
 
 ```bash
 npm run publish:github -- --help

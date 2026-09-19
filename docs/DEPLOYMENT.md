@@ -60,7 +60,9 @@ MVP 的处理锁和速率限制在单进程内，SQLite 提供持久化事务与
 
 ## GitHub 发布
 
-交付 ZIP 不包含 `.git`，Git bundle 另含本地提交。远程仓库名称、公开范围和目标分支需要所有者确认；不能从过去的无关研究仓库推断。
+本项目现已提交至所有者确认的私有仓库 [Eric-YHS/unsigned-verdict](https://github.com/Eric-YHS/unsigned-verdict)，位于 `main` 分支根目录。发布校验和远程测试记录见 [发布报告](PUBLISH_REPORT.md)。GitHub 存储源码不等于已提供可访问的游戏服务。
+
+原交付 ZIP 不包含 `.git`，Git bundle 保留最初的本地提交。下面的发布辅助用于将来向其他仓库导入副本；目标及公开范围仍需所有者确认。
 
 `npm run publish:github -- --repo ...` 会克隆指定仓库，在新功能分支的未占用目录导入，再普通 push。不会强制推送、覆盖已有目录或默认分支，不创建远程仓库。要求本机已用可信方式登录 Git，并有全局作者名和邮箱。不要在 URL 中嵌入 token。
 
@@ -70,4 +72,4 @@ npm run publish:github -- --help
 npm run publish:github -- --repo https://github.com/OWNER/REPO.git --branch feat/unsigned-verdict-mvp --dry-run
 ```
 
-脚本运行日志只有成功 push 返回之后才会打印 `Pushed`。辅助脚本本身的存在不表示本次已经发布。
+脚本运行日志只有成功 push 返回之后才会打印 `Pushed`。辅助脚本本身的存在不构成发布证明；本项目的实际远程提交与复验以发布报告中的 GitHub 记录为准。

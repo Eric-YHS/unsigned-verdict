@@ -1,5 +1,7 @@
 # 验证报告
 
+> 本文保留首次本地交付时的测试记录。之后已向 `Eric-YHS/unsigned-verdict` 提交，并在 GitHub Actions 执行远程复验；最新发布状态与浏览器普通导航结果见 [发布报告](PUBLISH_REPORT.md)。下表中的“未执行”描述的是首次本地交付，不代表当前发布状态。
+
 验证日期：2026-09-19。运行环境：Linux，Node.js 22.16.0，Python 3.13.5，Playwright 1.57.0，系统 Chromium。
 
 ## 已实际执行
