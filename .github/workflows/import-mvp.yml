@@ -1,0 +1,90 @@
+name: Import verified MVP snapshot
+on:
+  push:
+    branches: ['upload/unsigned-verdict-mvp']
+    paths: ['.mvp-import/READY']
+permissions:
+  contents: read
+concurrency:
+  group: unsigned-verdict-initial-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.repository == 'Eric-YHS/unsigned-verdict'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify and restore original source snapshot
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64, hashlib, json, lzma
+          from pathlib import Path, PurePosixPath
+          root = Path.cwd().resolve()
+          parts = sorted((root / '.mvp-import').glob('part-*.b64'))
+          assert len(parts) == 14, 'Incomplete transfer'
+          encoded = ''.join(p.read_text(encoding='ascii').strip() for p in parts)
+          data = base64.b64decode(encoded, validate=True)
+          assert hashlib.sha256(data).hexdigest() == 'aee0430b73e6fa7e9716189ebb3d2211699d8c7f877bb243840a3f82f64ae559', 'Compressed snapshot checksum mismatch'
+          raw = lzma.decompress(data)
+          assert hashlib.sha256(raw).hexdigest() == '44df3c376acd55a085ec555f44ed77f701b663c14c42a5b07c21de53dd500877', 'Source snapshot checksum mismatch'
+          files = json.loads(raw)
+          assert len(files) == 42, 'Unexpected file count'
+          for name, text in files.items():
+              p = PurePosixPath(name)
+              assert not p.is_absolute() and '..' not in p.parts
+              assert p.parts[0] not in ('.git', '.github', '.mvp-import')
+              assert p.name != '.env'
+              assert not p.name.startswith('.env.') or p.name == '.env.example'
+              target = root / name
+              assert target.resolve().is_relative_to(root)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(text.encode('utf-8'))
+          print('Verified and restored 42 text files from source commit cb48545fe6d2924587cab83820d3cd27bd58edeb.')
+          PY
+      - name: Validate modules, contracts and runtime build
+        run: |
+          npm run check
+          npm test
+          npm run build
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install -r tests/e2e/requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Browser tests with transport-failure injection
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+        run: python tests/e2e/smoke.py
+      - name: Normal browser navigation and fresh screenshots
+        run: python tests/e2e/smoke.py
+      - name: Commit verified source and screenshots to import branch
+        shell: bash
+        run: |
+          test "${GITHUB_REF}" = 'refs/heads/upload/unsigned-verdict-mvp'
+          test -f docs/screenshots/welcome-desktop.png
+          test -f docs/screenshots/game-desktop.png
+          test -f docs/screenshots/welcome-mobile.png
+          test -f docs/screenshots/game-mobile.png
+          test -f docs/screenshots/ending-fire.png
+          test -f docs/screenshots/investigation-desktop.png
+          git diff --exit-code -- .github/workflows
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- . ':!.github/workflows/**' ':!.mvp-import/**'
+          git diff --cached --stat
+          git commit -m 'feat: import Unsigned Verdict v3 MVP with verified source and browser screenshots' -m 'Source snapshot: cb48545fe6d2924587cab83820d3cd27bd58edeb. Text files verified by SHA-256; six screenshots freshly rendered by this workflow. No model API calls or secrets are included.'
+          git push origin HEAD:refs/heads/upload/unsigned-verdict-mvp
