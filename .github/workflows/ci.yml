@@ -37,4 +37,11 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r tests/e2e/requirements.txt
       - run: python -m playwright install --with-deps chromium
-      - run: python tests/e2e/smoke.py
+      - name: Normal browser navigation and tab-storage recovery
+        run: python tests/e2e/smoke.py
+      - name: Response-loss injection and idempotent retry
+        run: python tests/e2e/smoke.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Browser tests must not modify tracked files
+        run: git diff --exit-code
