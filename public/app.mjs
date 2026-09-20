@@ -4,7 +4,47 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&
 let health = null, game = null, busy = false, tab = 'dialogue', target = 'doctor';
 let selectedEvidence = [], draft = '', error = '', savedAvailable = false, endingOpen = true;
 let pendingEnvelope = null, accessCode = '', consent = false;
-let lastMessageCount = 0;
+let lastMessageCount = 0, needsRefresh = true, recoveryRequired = false, draftPersistent = true;
+const expandedEvidence = new Map();
+let renderedStory = null;
+const DRAFT_KEY = 'unsigned-verdict:composer:v1';
+const storyKey = state => state ? `${state.id}:${state.messages[0]?.id}` : null;
+function persistComposer() {
+  if (!game) return;
+  try {
+    if (!draft && !selectedEvidence.length) sessionStorage.removeItem(DRAFT_KEY);
+    else sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ story: storyKey(game), draft, selectedEvidence, target }));
+    draftPersistent = true;
+  } catch { draftPersistent = false; } // Storage denial/quota must never break gameplay.
+}
+function clearComposer() {
+  draft = ''; selectedEvidence = []; expandedEvidence.clear();
+  try { sessionStorage.removeItem(DRAFT_KEY); } catch { draftPersistent = false; }
+}
+function restoreComposer() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+    if (!saved) return;
+    if (saved.story !== storyKey(game)) { clearComposer(); return; }
+    draft = typeof saved.draft === 'string' ? saved.draft.slice(0, 1200) : '';
+    selectedEvidence = Array.isArray(saved.selectedEvidence) ? [...new Set(saved.selectedEvidence)]
+      .filter(id => game.evidence.some(ev => ev.id === id)).slice(0, 4) : [];
+    if (Object.hasOwn(NPCS, saved.target)) target = saved.target;
+  } catch { draftPersistent = false; }
+}
+function sessionError(err) {
+  if (err.status === 401) {
+    game = null; savedAvailable = false; pendingEnvelope = null; recoveryRequired = false;
+    clearComposer(); needsRefresh = false;
+    return true;
+  }
+  if (err.status === 422 && ['SAVE_CORRUPT', 'SAVE_INCOMPATIBLE'].includes(err.code)) {
+    game = null; savedAvailable = false; pendingEnvelope = null;
+    recoveryRequired = true; needsRefresh = false;
+    return true;
+  }
+  return false;
+}
 const dayNames = ['一', '二', '三', '四', '五'];
 const phaseName = phase => phase === 'day' ? '白昼' : '夜晚';
 const modeLabel = () => health?.mode === 'ai' ? 'AI 已配置' : '无 AI · 预览';
@@ -12,13 +52,13 @@ const announce = text => { $('#announcer').textContent = text; };
 
 async function api(path, method = 'GET', body) {
   const response = await fetch(`/api${path}`, {
-    method, credentials: 'same-origin', signal: AbortSignal.timeout(140000),
+    method, credentials: 'same-origin', signal: AbortSignal.timeout(path === '/action' ? Math.min(60000, Math.max(1000, health?.actionTimeoutMs || 30000)) + 10000 : 10000),
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'UnsignedVerdict' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   let data;
   try { data = await response.json(); } catch { throw new Error('服务器没有返回完整响应。可安全重试同一行动。'); }
-  if (!response.ok) { const err = new Error(data.error || '请求暂未完成。'); err.status = response.status; throw err; }
+  if (!response.ok) { const err = new Error(data.error || '请求暂未完成。'); err.status = response.status; err.code = data.code; throw err; }
   return data;
 }
 function archArt(className = '') {
@@ -34,7 +74,9 @@ function header(inGame = false) {
   return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? '<button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
 }
 function errorBox() {
-  return error ? `<div class="error-banner" role="alert"><span>${escape(error)}</span>${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}<button class="text-button" data-action="refresh">刷新存档</button><button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>` : '';
+  if (!error) return '';
+  const recovery = recoveryRequired ? '<button class="small-button" data-action="backup">下载原存档备份</button><button class="text-button" data-action="delete">删除存档并重开</button>' : '';
+  return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
   return `${header()}${errorBox()}<main id="main" class="welcome"><section class="welcome-copy"><div class="eyebrow"><span class="fine-line"></span> THORNFIELD · 一份未完成的记录</div><p class="welcome-kicker">他们说，你天生会疯。</p><h1>未签的<br><em>判决</em><span class="title-star">✳</span></h1><p class="welcome-description">你是阁楼里的 Bertha。<br>第五天，医生将签下你的命运。<br>在那之前，让自己的版本被听见。</p><div class="welcome-rule"></div><p class="welcome-motto">不是寻找唯一的真相。<br>而是争取，讲述自己的权利。</p><form id="start-form" class="start-form">${health?.requiresAccessCode ? `<label class="field-label" for="access-code">内测访问口令</label><input id="access-code" type="password" autocomplete="current-password" placeholder="输入部署者提供的口令" value="${escape(accessCode)}" required>` : ''}${health?.mode === 'ai' ? `<label class="consent"><input type="checkbox" id="consent" ${consent ? 'checked' : ''} required><span>我了解：游戏对话将发送至部署者配置的 AI 服务商，请勿输入个人敏感信息。</span></label>` : ''}<div class="welcome-actions"><button class="primary-button" type="submit" ${busy || !health ? 'disabled' : ''}>${busy ? '正在翻开记录…' : savedAvailable ? '继续我的故事' : '推开这扇门'}<span>↗</span></button><span class="small-note">五天 · 单人 · 三种命运</span></div></form><p class="preview-note">${health?.mode === 'ai' ? 'AI 可用性以每轮响应为准。你的故事自动保存在服务器。' : '当前可预览调查与界面；自由对话的理解与立场变化需要服务端配置 AI。'}</p></section><section class="welcome-visual" aria-label="阁楼的窗、月光与一份空白的判决">${archArt('hero-art')}<div class="visual-caption"><span>THE ATTIC / 阁楼</span><p>“如果他们不听见我，<br>我的记忆还算不算发生过？”</p><span class="caption-cross">＋</span></div></section></main><footer class="welcome-footer"><span>一个关于声音、记忆与被相信的故事</span><span>内容提示：禁闭、污名化与非图解的火灾叙事</span><span>没有正确答案，只有留下的版本。</span></footer>`;
@@ -42,7 +84,7 @@ function welcome() {
 function locationPanel() {
   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(DAYS[game.day - 1].title)}</p></div><div class="day-marks" aria-label="当前为第五天叙事中的第${game.day}天">${DAYS.map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
     const open = placeOpen(id, game.day, game.phase);
-    return `<button class="location-button ${game.location === id ? 'active' : ''}" data-action="move" data-id="${id}" ${!open || busy || game.ending ? 'disabled' : ''} ${game.location === id ? 'aria-current="location"' : ''}><span class="place-icon">${place.mark}</span><span><strong>${place.name}</strong><small>${!open ? id === 'study' ? '夜间开放' : id === 'garden' && game.day < 3 ? '第三夜起开放' : '此时无法前往' : place.english}</small></span>${game.location === id ? '<span class="active-dot"></span>' : ''}</button>`;
+    return `<button class="location-button ${game.location === id ? 'active' : ''}" data-action="move" data-id="${id}" ${!open || busy || game.ending || game.location === id ? 'disabled' : ''} ${game.location === id ? 'aria-current="location"' : ''}><span class="place-icon">${place.mark}</span><span><strong>${place.name}</strong><small>${!open ? id === 'study' ? '夜间开放' : id === 'garden' && game.day < 3 ? '第三夜起开放' : '此时无法前往' : place.english}</small></span>${game.location === id ? '<span class="active-dot"></span>' : ''}</button>`;
   }).join('')}</nav><div class="time-panel"><span class="tiny-star">✳</span><p>${game.day === 5 ? '纸已铺好。<br>最后的话，仍由我说。' : game.phase === 'day' ? '白昼留给他们的问询，<br>夜晚留给我的寻找。' : '夜色会过去。<br>未问出的话，可以留到明天。'}</p>${game.day < 5 ? `<button class="secondary-button advance-button" data-action="advance" ${busy || game.ending ? 'disabled' : ''}>${game.phase === 'day' ? '等到夜晚' : '迎来明日'} <span>→</span></button>` : `<button class="secondary-button advance-button" data-action="adjudicate" ${busy || game.ending || game.location !== 'parlor' ? 'disabled' : ''}>请求最终鉴定 <span>→</span></button>`}<small>${game.day === 5 ? '请求鉴定前，仍可继续对话。' : '推进时段不会自动改变任何人的立场。'}</small></div><div class="save-note"><i></i> 自动存档 · 闲置七天过期<button class="text-button" data-action="delete">删除我的存档</button></div></aside>`;
 }
 function sceneBanner() {
@@ -60,7 +102,7 @@ function composer() {
   const npc = game.npcs[target];
   const available = npc?.available;
   const disabled = busy || !available || !!game.ending;
-  return `<form class="composer" id="speak-form"><div class="composer-heading"><label for="speech">${available ? `对 <strong>${escape(NPCS[target].name)}</strong> 说` : '先选择一位此刻可以接触的人'}</label><span>不必选择语气，用自己的话说。</span></div>${selectedEvidence.length ? `<div class="selected-evidence">${selectedEvidence.map(id => `<button type="button" class="evidence-chip" data-action="unselect" data-id="${escape(id)}">${escape(game.evidence.find(e => e.id === id)?.title)} <span>×</span></button>`).join('')}</div>` : ''}<textarea id="speech" name="speech" maxlength="1200" rows="3" placeholder="我记得…… / 你是否见过…… / 我希望你……" ${disabled ? 'disabled' : ''} aria-describedby="speech-hint">${escape(draft)}</textarea><div class="composer-footer"><span id="speech-hint">${!available ? '点击人物卡片可查看或前往所在地点。' : '可携带右侧证据，也可以直接谈起已知的事。'}</span><button type="submit" class="send-button" ${disabled || !draft.trim() ? 'disabled' : ''}>${busy ? '<span class="thinking-dots">正在倾听</span>' : '让话被听见'}<span>↗</span></button></div></form>`;
+  return `<form class="composer" id="speak-form"><div class="composer-heading"><label for="speech">${available ? `对 <strong>${escape(NPCS[target].name)}</strong> 说` : '先选择一位此刻可以接触的人'}</label><span>不必选择语气，用自己的话说。</span></div>${selectedEvidence.length ? `<div class="selected-evidence">${selectedEvidence.map(id => `<button type="button" class="evidence-chip" data-action="unselect" data-id="${escape(id)}">${escape(game.evidence.find(e => e.id === id)?.title)} <span>×</span></button>`).join('')}</div>` : ''}<textarea id="speech" name="speech" maxlength="1200" rows="3" placeholder="我记得…… / 你是否见过…… / 我希望你……" ${disabled ? 'disabled' : ''} aria-describedby="speech-hint">${escape(draft)}</textarea><p class="panel-caption" data-draft-status>${draftPersistent ? '草稿保存在本标签页的会话存储；刷新可恢复，重开或删档会清除。' : '浏览器未允许保存草稿；刷新前请自行复制正文。'}</p><div class="composer-footer"><span id="speech-hint">${!available ? '点击人物卡片可查看或前往所在地点。' : '可携带右侧证据，也可以直接谈起已知的事。'}</span><button type="submit" class="send-button" ${disabled || !draft.trim() ? 'disabled' : ''}>${busy ? '<span class="thinking-dots">正在倾听</span>' : '让话被听见'}<span>↗</span></button></div></form>`;
 }
 function dialogueTab() {
   return `<div class="transcript" id="transcript" role="log" aria-label="对话记录" aria-live="off">${game.messages.map(messageHtml).join('')}${busy ? '<div class="thinking-message"><span class="thinking-dots">这个房间正在回应你的话</span></div>' : ''}</div>${composer()}`;
@@ -69,10 +111,10 @@ function investigateTab() {
   return `<section class="investigate-content"><div class="tab-introduction"><span class="eyebrow">LOOK CLOSER</span><h2>在${escape(LOCATIONS[game.location].name)}，再看一眼。</h2><p>纸张不会自己开口。先观察，再向记得这些事的人询问。</p></div>${game.objects.length ? `<div class="object-grid">${game.objects.map((item, i) => `<button class="object-card" data-action="investigate" data-id="${escape(item.id)}" ${busy || game.ending ? 'disabled' : ''}><span class="object-illustration"><i class="paper-line"></i><i class="paper-line"></i><i class="paper-line short"></i><b>${['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'][i] ?? '◇'}</b></span><span class="object-title">${escape(item.title)} <span>↗</span></span><small>${item.examined ? '再看一次，也许会有不同的问题。' : '靠近，观察这件物品。'}</small></button>`).join('')}</div>` : '<div class="empty-state"><span>⌁</span><p>此处暂时没有可调查的物品。</p><small>有时，一段对话会比一张纸留下更多。</small></div>'}<p class="investigation-note">物证只是开始。完整材料需要你主动询问，并获得可以印证它的证词。</p></section>`;
 }
 function journalTab() {
-  return `<section class="journal-content"><div class="tab-introduction"><span class="eyebrow">MY VERSION</span><h2>这是我留下的记录。</h2><p>没有分数，也没有被系统标记的真相。只有说过的话与看法的变化。</p></div>${game.evidence.length ? game.evidence.map(ev => `<article class="journal-evidence"><h3>${escape(ev.title)}</h3><small>${ev.status === 'complete' ? '物证与证词已放在一起' : '仍待印证的物证'}</small>${ev.fragments.map(f => `<h4>${escape(f.title)}</h4><p>${escape(f.text)}</p>`).join('')}${ev.testimony ? `<blockquote><strong>${escape(NPCS[ev.testimony.speaker].name)}的证词</strong><p>${escape(ev.testimony.text)}</p></blockquote>` : '<p class="muted">我还需要询问相关的见证者。</p>'}${ev.content ? `<p class="journal-reflection">${escape(ev.content)}</p>` : ''}</article>`).join('') : '<div class="empty-state"><span>✎</span><p>手记还没有夹进任何材料。</p><small>先去看看这所房子留下了什么。</small></div>'}<h3 class="history-title">我感受到的变化</h3>${Object.entries(game.npcs).filter(([, npc]) => npc.history.length).map(([id, npc]) => `<article class="lens-history"><h4>${escape(NPCS[id].name)}</h4>${npc.history.map(item => `<p><small>第${dayNames[item.day - 1]}天 · ${item.source === 'bertha' ? '我的话之后' : 'Rochester 介入之后'}</small>${escape(item.reason)}</p>`).join('')}</article>`).join('') || '<p class="muted">目前还没有明确可感的立场变化。</p>'}</section>`;
+  return `<section class="journal-content"><div class="tab-introduction"><span class="eyebrow">MY VERSION</span><h2>这是我留下的记录。</h2><p>没有分数，也没有被系统标记的真相。只有说过的话与看法的变化。</p><div class="journal-downloads"><button class="small-button" data-action="export">下载可读手记（Markdown）</button><button class="text-button" data-action="export-json">下载原始记录（JSON）</button></div></div>${game.evidence.length ? game.evidence.map(ev => `<article class="journal-evidence"><h3>${escape(ev.title)}</h3><small>${ev.status === 'complete' ? '物证与证词已放在一起' : '仍待印证的物证'}</small>${ev.fragments.map(f => `<h4>${escape(f.title)}</h4><p>${escape(f.text)}</p>`).join('')}${ev.testimony ? `<blockquote><strong>${escape(NPCS[ev.testimony.speaker].name)}的证词</strong><p>${escape(ev.testimony.text)}</p></blockquote>` : '<p class="muted">我还需要询问相关的见证者。</p>'}${ev.content ? `<p class="journal-reflection">${escape(ev.content)}</p>` : ''}</article>`).join('') : '<div class="empty-state"><span>✎</span><p>手记还没有夹进任何材料。</p><small>先去看看这所房子留下了什么。</small></div>'}<h3 class="history-title">我感受到的变化</h3>${Object.entries(game.npcs).filter(([, npc]) => npc.history.length).map(([id, npc]) => `<article class="lens-history"><h4>${escape(NPCS[id].name)}</h4>${npc.history.map(item => `<p><small>第${dayNames[item.day - 1]}天 · ${item.source === 'bertha' ? '我的话之后' : 'Rochester 介入之后'}</small>${escape(item.reason)}</p>`).join('')}</article>`).join('') || '<p class="muted">目前还没有明确可感的立场变化。</p>'}</section>`;
 }
 function peoplePanel() {
-  return `<aside class="people-panel" aria-label="人物与证据"><div class="section-heading"><span>他人眼中的我</span><span>LENS</span></div><p class="panel-caption">这是他们的看法，不是我的清醒度。</p><div class="people-list">${Object.entries(game.npcs).map(([id, npc]) => `<button class="person-card ${target === id ? 'selected' : ''} ${npc.isolated ? 'isolated' : ''}" data-action="person" data-id="${id}" ${busy || npc.isolated || !npc.place || game.ending ? 'disabled' : ''} aria-pressed="${target === id}">${portrait(id, npc.lens)}<span class="person-info"><span class="person-name">${escape(NPCS[id].name)}${target === id ? '<i></i>' : ''}</span><span class="person-role">${escape(NPCS[id].role)}</span><span class="lens-description">${escape(npc.presentation.label)}</span><span class="person-location">${npc.isolated ? '暂被支开 · 次日再寻机会' : npc.available ? '此刻在场' : npc.place ? `前往${LOCATIONS[npc.place].name} →` : id === 'mary' ? '夜晚来访阁楼' : '此时无法接触'}</span></span></button>`).join('')}</div><div class="lens-observation"><span>我留意到</span><p>${escape(game.npcs[target].presentation.expression)}</p></div><div class="evidence-heading"><div class="section-heading"><span>我的话语材料</span><span>EVIDENCE</span></div><p class="panel-caption">选一份材料，再想想要对谁说。</p></div><div class="evidence-list">${game.evidence.length ? game.evidence.map(ev => `<details class="evidence-card" ${selectedEvidence.includes(ev.id) ? 'open' : ''}><summary><span class="evidence-symbol">▤</span><span><strong>${escape(ev.title)}</strong><small>${ev.status === 'complete' ? '物证与证词' : ev.physicalReady ? '有物证，等待证词' : '还需更多物证'}</small></span><span class="detail-plus">＋</span></summary><div class="evidence-body"><p>${escape(ev.subtitle)}</p>${ev.fragments.map(f => `<p class="fragment-text">${escape(f.text)}</p>`).join('')}${ev.testimony ? `<p class="testimony-text">${escape(NPCS[ev.testimony.speaker].name)}：“${escape(ev.testimony.text)}”</p>` : ''}<label class="evidence-select"><input type="checkbox" data-evidence="${ev.id}" ${selectedEvidence.includes(ev.id) ? 'checked' : ''} ${busy || game.ending ? 'disabled' : ''}>带入这次对话${ev.status === 'fragment' ? '（可用于询问）' : ''}</label></div></details>`).join('') : '<div class="empty-evidence"><span>▤</span><p>此刻，只有我的记忆。</p><small>调查环境，让那些被遗漏的事有迹可循。</small></div>'}</div></aside>`;
+  return `<aside class="people-panel" aria-label="人物与证据"><div class="section-heading"><span>他人眼中的我</span><span>LENS</span></div><p class="panel-caption">这是他们的看法，不是我的清醒度。</p><div class="people-list">${Object.entries(game.npcs).map(([id, npc]) => `<button class="person-card ${target === id ? 'selected' : ''} ${npc.isolated ? 'isolated' : ''}" data-action="person" data-id="${id}" ${busy || npc.isolated || !npc.place || game.ending ? 'disabled' : ''} aria-pressed="${target === id}">${portrait(id, npc.lens)}<span class="person-info"><span class="person-name">${escape(NPCS[id].name)}${target === id ? '<i></i>' : ''}</span><span class="person-role">${escape(NPCS[id].role)}</span><span class="lens-description">${escape(npc.presentation.label)}</span><span class="person-location">${npc.isolated ? '暂被支开 · 次日再寻机会' : npc.available ? '此刻在场' : npc.place ? `前往${LOCATIONS[npc.place].name} →` : id === 'mary' ? '夜晚来访阁楼' : '此时无法接触'}</span></span></button>`).join('')}</div><div class="lens-observation"><span>我留意到</span><p>${escape(game.npcs[target].presentation.expression)}</p></div><div class="evidence-heading"><div class="section-heading"><span>我的话语材料</span><span>EVIDENCE</span></div><p class="panel-caption">选一份材料，再想想要对谁说。</p></div><div class="evidence-list">${game.evidence.length ? game.evidence.map(ev => `<details class="evidence-card" data-evidence-id="${ev.id}" ${(expandedEvidence.get(ev.id) ?? selectedEvidence.includes(ev.id)) ? 'open' : ''}><summary><span class="evidence-symbol">▤</span><span><strong>${escape(ev.title)}</strong><small>${ev.status === 'complete' ? '物证与证词' : ev.physicalReady ? '有物证，等待证词' : '还需更多物证'}</small></span><span class="detail-plus">＋</span></summary><div class="evidence-body"><p>${escape(ev.subtitle)}</p>${ev.fragments.map(f => `<p class="fragment-text">${escape(f.text)}</p>`).join('')}${ev.testimony ? `<p class="testimony-text">${escape(NPCS[ev.testimony.speaker].name)}：“${escape(ev.testimony.text)}”</p>` : ''}<label class="evidence-select"><input type="checkbox" data-evidence="${ev.id}" ${selectedEvidence.includes(ev.id) ? 'checked' : ''} ${busy || game.ending ? 'disabled' : ''}>带入这次对话${ev.status === 'fragment' ? '（可用于询问）' : ''}</label></div></details>`).join('') : '<div class="empty-evidence"><span>▤</span><p>此刻，只有我的记忆。</p><small>调查环境，让那些被遗漏的事有迹可循。</small></div>'}</div></aside>`;
 }
 function gameScreen() {
   return `${header(true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status"><span>◌</span>${escape(game.notice)}</div>` : ''}<main id="main" class="game-layout">${locationPanel()}<section class="story-panel">${sceneBanner()}<div class="story-tabs" role="tablist" aria-label="游戏视图">${[['dialogue','对话'],['investigate','调查'],['journal','手记']].map(([id, label]) => `<button role="tab" id="tab-${id}" aria-controls="story-content" aria-selected="${tab === id}" data-action="tab" data-id="${id}">${label}<span>${{ dialogue: 'DIALOGUE', investigate: 'INVESTIGATE', journal: 'JOURNAL' }[id]}</span></button>`).join('')}<span class="perspective-label">BERTHA · 第一人称</span></div><div id="story-content" role="tabpanel" aria-labelledby="tab-${tab}">${tab === 'dialogue' ? dialogueTab() : tab === 'investigate' ? investigateTab() : journalTab()}</div>${game.ending ? '<div class="finished-note">这一版故事已经留下。<button class="text-button" data-action="show-ending">回看结局 ↗</button></div>' : ''}</section>${peoplePanel()}</main><footer class="game-footer"><span>未签的判决 / ${modeLabel()}</span><span>调查 → 询问 → 发声。没有唯一的说服路径。</span><span>你的话，不会被兑换成分数。</span></footer>`;
@@ -82,6 +124,9 @@ function endingScreen() {
   return `${header(true)}${errorBox()}<main id="main" class="ending-screen"><div class="ending-margin">THERE IS MORE THAN ONE VERSION</div><article class="ending-paper"><span class="eyebrow">第五天 · 鉴定之后</span><div class="ending-seal">未</div><h1>${escape(ending.title)}</h1><p class="ending-subtitle">${escape(ending.subtitle)}</p><div class="ending-rule"></div>${ending.text.split('\n\n').map(p => `<p class="ending-prose">${escape(p)}</p>`).join('')}<div class="signature-line"><span>鉴定书：${ending.signed ? '已签署' : '未签署'}</span><span>${ending.helpers.length ? `愿意帮助我的人：${ending.helpers.map(id => NPCS[id].name).join('、')}` : '没有人愿意替我打开门'}</span></div><p class="ending-note">不是通关评级。只是这一次，被留下的版本。</p><div class="ending-actions"><button class="primary-button" data-action="review">翻回我的手记 <span>↗</span></button><button class="secondary-button" data-action="restart">写下另一种可能</button></div></article></main>`;
 }
 function render({ scroll = false, focusSpeech = false } = {}) {
+  if (renderedStory === storyKey(game)) document.querySelectorAll('.evidence-card[data-evidence-id]').forEach(el => expandedEvidence.set(el.dataset.evidenceId, el.open));
+  else expandedEvidence.clear();
+  renderedStory = storyKey(game);
   const oldTranscript = $('#transcript');
   const scrollTop = oldTranscript?.scrollTop ?? 0;
   $('#app').innerHTML = game ? game.ending && endingOpen ? endingScreen() : gameScreen() : welcome();
@@ -99,38 +144,56 @@ function reconcileTarget() {
 }
 async function start() {
   if (busy) return;
-  busy = true; error = ''; render();
-  try { game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); reconcileTarget(); endingOpen = true; announce('故事已打开。'); }
-  catch (err) { error = err.message; }
+  busy = true; error = ''; needsRefresh = true;
+  try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); endingOpen = true; announce('故事已打开。'); }
+  catch (err) { error = err.message; sessionError(err); }
   finally { busy = false; render({ scroll: true }); }
 }
 async function runAction(action, retry = false) {
   if (busy || !game) return;
-  if (!retry) pendingEnvelope = { requestId: crypto.randomUUID(), expectedRevision: game.revision, action };
-  busy = true; error = ''; render({ scroll: true });
+  if (retry && !pendingEnvelope) {
+    error = '没有待重试的行动，可以继续操作。'; needsRefresh = false; render(); return;
+  }
+  if (!retry && (!action || typeof action.type !== 'string')) return;
+  busy = true; error = ''; needsRefresh = true;
+  let performed = action;
   try {
-    const performed = pendingEnvelope.action;
-    game = await api('/action', 'POST', pendingEnvelope);
+    if (!retry) pendingEnvelope = { requestId: crypto.randomUUID(), expectedRevision: game.revision, action };
+    const envelope = pendingEnvelope;
+    performed = envelope.action;
+    render({ scroll: true });
+    game = await api('/action', 'POST', envelope);
     pendingEnvelope = null;
-    if (performed.type === 'speak') draft = '';
+    if (performed.type === 'speak' && draft.trim() === performed.text) draft = ''; // Do not erase a new draft edited after a lost response.
     if (performed.type === 'investigate') tab = 'dialogue';
-    if (performed.type === 'restart') { tab = 'dialogue'; draft = ''; selectedEvidence = []; endingOpen = true; }
-    reconcileTarget(); announce(game.notice || '行动已记录。');
+    if (performed.type === 'restart') { tab = 'dialogue'; clearComposer(); endingOpen = true; }
+    reconcileTarget(); persistComposer(); announce(game.notice || '行动已记录。');
   } catch (err) {
     error = err.message;
-    if (err.status) pendingEnvelope = null; // Only transport failures retain their idempotency key.
-    if (err.status === 409) { try { game = await api('/session'); reconcileTarget(); } catch { /* Preserve visible snapshot. */ } }
-    if (err.status === 401) { game = null; savedAvailable = false; }
-  } finally { busy = false; render({ scroll: true, focusSpeech: action?.type === 'speak' && !error }); }
+    if (err.status) pendingEnvelope = null; // Transport loss alone keeps the same idempotency key.
+    if (err.status === 409) {
+      try {
+        const oldStory = storyKey(game);
+        game = await api('/session');
+        if (oldStory !== storyKey(game)) clearComposer();
+        reconcileTarget(); persistComposer(); needsRefresh = false;
+        error = err.code === 'ACTION_BUSY' ? '另一轮对话仍在处理。已同步当前存档，请在回应结束后继续。'
+          : '已同步另一页的最新存档；这次行动未执行。草稿已保留，请确认当前场景后再操作。';
+      } catch (refreshError) {
+        if (sessionError(refreshError)) error = refreshError.message;
+        else { needsRefresh = true; error = '存档冲突，自动同步未完成。草稿已保留，请刷新存档后再试。'; }
+      }
+    } else sessionError(err);
+  } finally { busy = false; render({ scroll: true, focusSpeech: performed?.type === 'speak' && !error }); }
 }
 $('#app').addEventListener('input', event => {
-  if (event.target.id === 'speech') { draft = event.target.value; const button = $('#speak-form button[type="submit"]'); if (button) button.disabled = busy || !draft.trim() || !!game.ending || !game.npcs[target]?.available; }
+  if (event.target.id === 'speech') { draft = event.target.value; persistComposer(); const status = $('[data-draft-status]'); if (status && !draftPersistent) status.textContent = '浏览器未允许保存草稿；刷新前请自行复制正文。'; const button = $('#speak-form button[type="submit"]'); if (button) button.disabled = busy || !draft.trim() || !!game.ending || !game.npcs[target]?.available; }
   if (event.target.id === 'access-code') accessCode = event.target.value;
 });
 $('#app').addEventListener('change', event => {
   if (event.target.id === 'consent') consent = event.target.checked;
   const id = event.target.dataset.evidence;
-  if (id) { selectedEvidence = event.target.checked ? [...new Set([...selectedEvidence, id])] : selectedEvidence.filter(key => key !== id); render(); }
+  if (id) { selectedEvidence = event.target.checked ? [...new Set([...selectedEvidence, id])] : selectedEvidence.filter(key => key !== id); persistComposer(); render(); }
 });
 $('#app').addEventListener('submit', event => {
   event.preventDefault();
@@ -154,7 +217,7 @@ $('#app').addEventListener('click', async event => {
   if (action === 'tab') { tab = id; render(); $(`#tab-${tab}`)?.focus(); }
   if (action === 'move') runAction({ type: 'move', location: id });
   if (action === 'person' && !busy) {
-    target = id; tab = 'dialogue';
+    target = id; tab = 'dialogue'; persistComposer();
     if (!game.npcs[id].available && game.npcs[id].place) await runAction({ type: 'move', location: game.npcs[id].place });
     else render({ focusSpeech: true });
   }
@@ -163,24 +226,39 @@ $('#app').addEventListener('click', async event => {
   if (action === 'adjudicate' && confirm('请医生作最终鉴定？这会结束本局。你也可以取消，继续最后的对话。')) runAction({ type: 'adjudicate' });
   if (action === 'restart' && confirm('重新开始会替换当前存档。需要保留记录时，请先导出手记。确定重开？')) runAction({ type: 'restart' });
   if (action === 'retry') runAction(pendingEnvelope?.action, true);
-  if (action === 'unselect') { selectedEvidence = selectedEvidence.filter(key => key !== id); render(); }
-  if (action === 'export') window.location.assign('/api/export');
+  if (action === 'unselect') { selectedEvidence = selectedEvidence.filter(key => key !== id); persistComposer(); render(); }
+  if (action === 'export') window.location.assign('/api/export?format=markdown');
+  if (action === 'export-json') window.location.assign('/api/export');
+  if (action === 'backup') window.location.assign('/api/session/backup');
   if (action === 'review') { endingOpen = false; tab = 'journal'; render(); }
   if (action === 'show-ending') { endingOpen = true; render(); }
   if (action === 'dismiss-error') { error = ''; render(); }
   if (action === 'refresh' && !busy) {
-    try { health = await api('/health'); game = await api('/session'); pendingEnvelope = null; error = ''; reconcileTarget(); }
-    catch (err) { if (err.status === 401) { game = null; savedAvailable = false; } else error = err.message; }
-    render();
+    busy = true; needsRefresh = true;
+    try {
+      const oldStory = storyKey(game);
+      health = await api('/health'); game = await api('/session');
+      if (oldStory && oldStory !== storyKey(game)) clearComposer();
+      if (!oldStory) restoreComposer();
+      pendingEnvelope = null; error = ''; recoveryRequired = false; reconcileTarget(); persistComposer();
+    } catch (err) { error = err.message; sessionError(err); }
+    finally { busy = false; render(); }
   }
-  if (action === 'delete' && !busy && confirm('永久删除这个浏览器的服务器存档与对话？此操作不能撤销。')) {
-    try { await api('/session', 'DELETE'); game = null; draft = ''; selectedEvidence = []; savedAvailable = false; error = ''; pendingEnvelope = null; }
-    catch (err) { error = err.message; }
-    render();
+  if (action === 'delete' && !busy && confirm('永久删除这个浏览器的服务器存档与对话？此操作不能撤销；需要保留时请先下载备份。')) {
+    busy = true;
+    try {
+      await api('/session', 'DELETE'); clearComposer(); game = null; savedAvailable = false;
+      error = ''; pendingEnvelope = null; recoveryRequired = false;
+    } catch (err) { error = err.message; sessionError(err); }
+    finally { busy = false; render(); }
   }
 });
+window.addEventListener('pagehide', persistComposer);
 try {
   health = await api('/health');
-  try { const saved = await api('/session'); savedAvailable = !!saved; } catch { savedAvailable = false; }
+  try { const saved = await api('/session'); savedAvailable = !!saved; } catch (err) {
+    savedAvailable = false; if (err.status !== 401) { error = err.message; sessionError(err); }
+    else { clearComposer(); }
+  }
 } catch { error = '暂时无法连接游戏服务。请检查服务是否启动，再刷新页面。'; }
 render();

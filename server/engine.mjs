@@ -3,9 +3,9 @@ import { DAYS, LENSES, LENS_COPY, MUTABLE_NPCS, NPCS, npcPlace, placeOpen } from
 import { validate, TURN_SCHEMA, COUNTER_SCHEMA } from '../shared/schema.mjs';
 import { AMBIENCE, EVIDENCE, ENDINGS, OBJECTS, PERSONAS } from './content.mjs';
 
-export class GameError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
-}
+import { GameError } from './errors.mjs';
+import { withinSignal } from './deadline.mjs';
+export { GameError } from './errors.mjs';
 export function addMessage(state, kind, text, extra = {}) {
   const message = { id: randomUUID(), day: state.day, phase: state.phase, kind, text, at: new Date().toISOString(), ...extra };
   state.messages.push(message);
@@ -117,12 +117,12 @@ function rochesterMessage(state, text, ids, currentId, extra = {}) {
   if (!quotes.length) throw new GameError('Rochester 的回应缺少可引用的话语。', 500);
   return addMessage(state, 'counter', alternativeNarrative(text), { speaker: 'rochester', quotes, ...extra });
 }
-async function counterTurn(state, action, narrator, currentMessage, changedNpc) {
+async function counterTurn(state, action, narrator, currentMessage, changedNpc, signal) {
   if (state.day < 2 || state.day > 4 || state.lastCounterDay === state.day) return;
   let proposal;
   let fallback = false;
   try {
-    proposal = validate(COUNTER_SCHEMA, await narrator.counter({ ...buildContext(state, action), changedNpc }));
+    proposal = validate(COUNTER_SCHEMA, await withinSignal(() => narrator.counter({ ...buildContext(state, action), changedNpc }, { signal }), signal));
   } catch {
     fallback = true;
     proposal = { strategy: 'reframe', target: changedNpc, reply: '也许同一段经历，在不同的人心里有不同的样子。我担心，她正把所有事情都放进同一种解释里。', reason: '反制服务暂不可用；保留立场与可用性，仅呈现替代叙述。', lens: null, quotedMessageIds: [currentMessage.id] };
@@ -148,7 +148,7 @@ async function counterTurn(state, action, narrator, currentMessage, changedNpc) 
   state.audit.push({ kind: 'counter', day: state.day, strategy: proposal.strategy, target: proposal.target, applied, fallback });
   if (fallback) state.notice = 'Rochester 的 AI 反制暂不可用；本次使用明确的安全回退，不回退 Lens，也不隔离人物。';
 }
-async function speak(state, action, narrator) {
+async function speak(state, action, narrator, signal) {
   if (!availableNpc(state, action.target)) throw new GameError('这个人现在不在这里，或已被支开。请先查看人物所在的位置。');
   const known = knownEvidenceIds(state);
   if (action.evidenceIds.some(id => !known.includes(id))) throw new GameError('只能携带已经调查到的材料。');
@@ -156,7 +156,7 @@ async function speak(state, action, narrator) {
   const player = addMessage(state, 'player', action.text, { speaker: 'bertha', target: action.target, evidenceIds: action.evidenceIds });
   let proposal;
   let fallback = false;
-  try { proposal = validate(TURN_SCHEMA, await narrator.analyze(buildContext(state, action))); }
+  try { proposal = validate(TURN_SCHEMA, await withinSignal(() => narrator.analyze(buildContext(state, action), { signal }), signal)); }
   catch { fallback = true; proposal = neutralProposal(state, action); }
   if (narrator.mode === 'preview') fallback = true;
   const reliable = !fallback && proposal.intent.confidence >= 0.8 && proposal.intent.strategy !== 'off_topic';
@@ -205,7 +205,7 @@ async function speak(state, action, narrator) {
   if (fallback) state.notice = narrator.mode === 'preview'
     ? '当前为无 AI 预览：对话已记录，但不会识别意图、补全证词或改变 Lens。配置服务端密钥后重开，才能验证叙事玩法。'
     : 'AI 暂不可用或返回格式不完整：本轮对话已保留，证据、Lens 和援助状态没有因此改变。';
-  if (changed) await counterTurn(state, action, narrator, player, action.target);
+  if (changed) await counterTurn(state, action, narrator, player, action.target, signal);
 }
 export function determineEnding(state) {
   if (state.npcs.doctor.lens === 'lucid') return { id: 'proof', signed: false, helpers: ['doctor'], ...ENDINGS.proof };
@@ -214,7 +214,7 @@ export function determineEnding(state) {
   return { id: 'fire', signed: true, helpers: [], ...ENDINGS.fire };
 }
 /** Pure snapshot transform except the explicit Narrator port. Never mutate the stored input. */
-export async function applyAction(original, action, narrator) {
+export async function applyAction(original, action, narrator, { signal } = {}) {
   if (action.type === 'restart') {
     const fresh = createGame(narrator.mode);
     fresh.id = original.id;
@@ -223,6 +223,7 @@ export async function applyAction(original, action, narrator) {
   }
   const state = structuredClone(original);
   if (state.ending) throw new GameError('这一版故事已经结束。可以导出手记，或重新开始。');
+  if (action.type === 'move' && action.location === state.location) throw new GameError('你已经在这个房间，无需重复前往。', 400, 'ALREADY_HERE');
   if (state.actions >= 500) throw new GameError('本局已达到服务保护上限，请导出手记后重开。', 429);
   state.notice = null;
   state.mode = narrator.mode;
@@ -236,7 +237,7 @@ export async function applyAction(original, action, narrator) {
     const repeat = state.messages.some(m => m.objectId === action.objectId);
     if (item.evidence && !state.fragments.includes(action.objectId)) state.fragments.push(action.objectId);
     addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${item.text}`, { objectId: action.objectId, evidenceId: item.evidence });
-  } else if (action.type === 'speak') await speak(state, action, narrator);
+  } else if (action.type === 'speak') await speak(state, action, narrator, signal);
   else if (action.type === 'advance') {
     if (state.day === 5) throw new GameError('今天是鉴定日。请在客厅作最后陈述，或请求鉴定。');
     if (state.phase === 'day') {

@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
-import { GameError } from './engine.mjs';
+import { GameError } from './errors.mjs';
+import { decodeSavedState, validateSavedState } from './save-schema.mjs';
 const hash = text => createHash('sha256').update(text).digest('hex');
 export const requestHash = body => hash(JSON.stringify({ expectedRevision: body.expectedRevision, action: body.action }));
 export class Store {
@@ -18,15 +19,20 @@ export class Store {
     this.cleanup.unref();
   }
   create(token, state) {
+    validateSavedState(state);
     this.purge();
     this.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token), state.revision, JSON.stringify(state), Date.now());
   }
-  get(token) {
+  getRaw(token) {
     if (!token) return null;
-    const row = this.db.prepare('SELECT state,updated FROM sessions WHERE token=?').get(hash(token));
+    const row = this.db.prepare('SELECT state,revision,updated FROM sessions WHERE token=?').get(hash(token));
     if (!row) return null;
     if (row.updated < Date.now() - 7 * 86400000) { this.delete(token); return null; }
-    return JSON.parse(row.state);
+    return row;
+  }
+  get(token) {
+    const row = this.getRaw(token);
+    return row ? decodeSavedState(row.state, row.revision) : null;
   }
   replay(token, id, digest) {
     const row = this.db.prepare('SELECT digest FROM requests WHERE token=? AND id=?').get(hash(token), id);
@@ -35,6 +41,7 @@ export class Store {
     return true;
   }
   commit(token, state, expectedRevision, id, digest) {
+    validateSavedState(state);
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = this.db.prepare('UPDATE sessions SET state=?,revision=?,updated=? WHERE token=? AND revision=?')
@@ -46,5 +53,5 @@ export class Store {
   }
   delete(token) { this.db.prepare('DELETE FROM sessions WHERE token=?').run(hash(token)); }
   purge() { this.db.prepare('DELETE FROM sessions WHERE updated<?').run(Date.now() - 7 * 86400000); }
-  close() { clearInterval(this.cleanup); this.db.close(); }
+  close() { if (this.closed) return; this.closed = true; clearInterval(this.cleanup); this.db.close(); }
 }

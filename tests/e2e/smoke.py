@@ -7,6 +7,8 @@ Python urllib. This does not test browser cookie/CSP enforcement; the Node HTTP
 suite tests those response contracts separately. Browser policy is never changed.
 """
 from __future__ import annotations
+import hashlib
+import sqlite3
 import http.cookiejar
 import json
 import os
@@ -22,7 +24,11 @@ import urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[2]
-SCREENSHOTS = ROOT / 'docs' / 'screenshots'
+# Reference images change only via an explicit developer opt-in.
+UPDATE_REFERENCES = os.getenv('VERDICT_UPDATE_SCREENSHOTS') == '1'
+SCREENSHOTS = (ROOT / 'docs' / 'screenshots') if UPDATE_REFERENCES else Path(os.getenv('VERDICT_SCREENSHOT_DIR', str(ROOT / 'test-results' / 'screenshots')))
+if not UPDATE_REFERENCES and SCREENSHOTS.resolve().is_relative_to((ROOT / 'docs').resolve()):
+    raise ValueError('Use VERDICT_UPDATE_SCREENSHOTS=1 to update checked-in reference images.')
 BRIDGE = os.getenv('VERDICT_OFFLINE_BRIDGE') == '1'
 
 class LocalApi:
@@ -51,12 +57,14 @@ class LocalApi:
 class BrowserSmoke(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.reference_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'docs/screenshots').glob('*.png')}
         cls.temp = tempfile.TemporaryDirectory(prefix='unsigned-verdict-e2e-')
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
         cls.base = f'http://127.0.0.1:{port}'
         env = {**os.environ, 'PORT': str(port), 'HOST': '127.0.0.1', 'NODE_ENV': 'development',
-               'LLM_API_KEY': '', 'SITE_ACCESS_CODE': '', 'PUBLIC_ORIGIN': '',
+               'LLM_API_KEY': '', 'SITE_ACCESS_CODE': '', 'PUBLIC_ORIGIN': '', 'COOKIE_SECURE': 'false',
+               'RATE_NEW_SESSIONS_PER_HOUR': '200', 'RATE_GLOBAL_NEW_SESSIONS_PER_HOUR': '300',
                'DATABASE_PATH': str(Path(cls.temp.name) / 'save.sqlite')}
         cls.server = subprocess.Popen(['node', 'server/index.mjs'], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(60):
@@ -76,6 +84,10 @@ class BrowserSmoke(unittest.TestCase):
         try: cls.server.wait(timeout=10)
         except subprocess.TimeoutExpired: cls.server.kill(); cls.server.wait()
         cls.temp.cleanup()
+        if not UPDATE_REFERENCES:
+            after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'docs/screenshots').glob('*.png')}
+            if cls.reference_hashes != after:
+                raise AssertionError('Browser tests modified checked-in screenshot references')
     def setUp(self):
         self.context = self.browser.new_context(viewport={'width':1440, 'height':1050}, reduced_motion='reduce')
         self.page = self.context.new_page()
@@ -193,6 +205,155 @@ class BrowserSmoke(unittest.TestCase):
         self.page.locator('#speech').fill('中文输入尚未结束'); self.page.locator('#speech').press('Enter')
         expect(self.page.locator('.player-message')).to_have_count(0)
         self.assertIn('\n', self.page.locator('#speech').input_value())
+
+
+    def request(self, path, method='GET', body=None):
+        options = {'method': method, 'headers': {'Content-Type': 'application/json', 'X-Requested-With': 'UnsignedVerdict'}}
+        if body is not None: options['body'] = json.dumps(body)
+        if BRIDGE:
+            response = self.api(path, options)
+            return {'status': response['status'], 'body': json.loads(response['body'])}
+        return self.page.evaluate('''async ({path, options}) => {
+          const r = await fetch(path, options); return {status: r.status, body: await r.json()};
+        }''', {'path': path, 'options': options})
+    def discover_motive(self):
+        for _ in range(3): self.advance()
+        self.page.locator('[data-action=move][data-id=study]').click()
+        self.page.get_by_role('tab', name='调查').click()
+        self.page.locator('[data-action=investigate][data-id=father-letter]').click()
+        expect(self.page.locator('.evidence-card[data-evidence-id=motive]')).to_be_visible()
+    def test_08_current_room_disabled_and_empty_retry_safe(self):
+        self.start()
+        expect(self.page.locator('[data-action=move][data-id=parlor]')).to_be_disabled()
+        before = self.request('/api/session')['body']
+        # Exercise the defensive handler without relying on normally unreachable DOM.
+        self.page.evaluate('''() => {
+          const b = document.createElement('button'); b.dataset.action = 'retry';
+          b.id = 'empty-retry-probe'; b.textContent = 'test'; document.querySelector('#app').append(b);
+        }''')
+        self.page.locator('#empty-retry-probe').click()
+        expect(self.page.locator('.error-banner')).to_contain_text('没有待重试')
+        expect(self.page.locator('#speech')).to_be_enabled()
+        after = self.request('/api/session')['body']
+        self.assertEqual((before['revision'], before['messages']), (after['revision'], after['messages']))
+    @unittest.skipIf(BRIDGE, 'Tab sessionStorage requires a normal same-origin document')
+    def test_09_draft_evidence_refresh_and_restart_cleanup(self):
+        self.start(); self.discover_motive()
+        self.page.locator('.evidence-card summary').click()
+        self.page.locator('input[data-evidence=motive]').check()
+        self.page.locator('[data-action=person][data-id=mary]').click()
+        expect(self.page.locator('#speech')).to_be_enabled()
+        text = '尚未发送的长信：我记得这封信。\n请让我把这段话写完。'
+        self.page.locator('#speech').fill(text)
+        before = self.request('/api/session')['body']
+        self.load(); self.start()
+        expect(self.page.locator('#speech')).to_have_value(text)
+        expect(self.page.locator('input[data-evidence=motive]')).to_be_checked()
+        self.assertEqual(self.request('/api/session')['body']['revision'], before['revision'])
+        self.page.locator('[data-action=restart]').click()
+        expect(self.page.locator('.chapter-heading h2')).to_contain_text('第一天')
+        expect(self.page.locator('#speech')).to_have_value('')
+        self.assertEqual(self.request('/api/session')['body']['id'], before['id'])
+        self.load(); self.start()
+        expect(self.page.locator('#speech')).to_have_value('')
+        expect(self.page.locator('.evidence-chip')).to_have_count(0)
+        self.page.locator('#speech').fill('删除存档时也要删除的草稿。')
+        self.page.locator('[data-action=delete]').click()
+        expect(self.page.locator('#start-form')).to_be_visible()
+        self.assertIsNone(self.page.evaluate("sessionStorage.getItem('unsigned-verdict:composer:v1')"))
+        self.start(); expect(self.page.locator('#speech')).to_have_value('')
+    def test_10_manual_details_state_survives_rerender(self):
+        self.start(); self.discover_motive()
+        card = self.page.locator('.evidence-card[data-evidence-id=motive]')
+        card.locator('summary').click()
+        self.page.get_by_role('tab', name='手记').click()
+        expect(card).to_have_attribute('open', '')
+        self.page.locator('input[data-evidence=motive]').check()
+        card.locator('summary').click()  # Explicitly closed, even though selected.
+        self.page.get_by_role('tab', name='对话').click()
+        self.assertFalse(card.evaluate('(el) => el.open'))
+        self.page.get_by_role('tab', name='调查').click()
+        self.assertFalse(card.evaluate('(el) => el.open'))
+    def test_11_conflict_sync_preserves_draft_without_redundant_refresh(self):
+        import uuid
+        self.start()
+        self.page.locator('#speech').fill('另一页变更后，仍应保留的正文。')
+        state = self.request('/api/session')['body']
+        other = self.request('/api/action', 'POST', {'requestId': str(uuid.uuid4()), 'expectedRevision': state['revision'], 'action': {'type': 'advance'}})
+        self.assertEqual(other['status'], 200)
+        self.page.locator('#speak-form button[type=submit]').click()
+        expect(self.page.locator('.error-banner')).to_contain_text('已同步另一页')
+        expect(self.page.locator('[data-action=refresh]')).to_have_count(0)
+        expect(self.page.locator('.chapter-heading h2')).to_contain_text('夜晚')
+        expect(self.page.locator('#speech')).to_have_value('另一页变更后，仍应保留的正文。')
+        self.assertEqual(self.request('/api/session')['body']['revision'], other['body']['revision'])
+    @unittest.skipIf(BRIDGE, 'Browser download and persistent cookie recovery use normal navigation')
+    def test_12_corrupt_save_recovery_and_markdown_download(self):
+        self.page.set_viewport_size({'width': 390, 'height': 844})
+        self.start(); self.speak('这段记录应该可以直接阅读。')
+        with self.page.expect_download() as result:
+            self.page.locator('.topbar [data-action=export]').click()
+        download = result.value
+        self.assertTrue(download.suggested_filename.endswith('.md'))
+        self.assertIn('这段记录应该可以直接阅读。', Path(download.path()).read_text())
+        self.page.get_by_role('tab', name='手记').click()
+        self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
+        with self.page.expect_download() as result:
+            self.page.locator('.journal-downloads [data-action=export-json]').click()
+        exported = json.loads(Path(result.value.path()).read_text())
+        self.assertNotIn('audit', exported)
+        self.assertTrue(any(m['text'] == '这段记录应该可以直接阅读。' for m in exported['messages']))
+        cookie = next(c['value'] for c in self.context.cookies() if c['name'] == 'verdict_session')
+        with sqlite3.connect(Path(self.temp.name) / 'save.sqlite') as db:
+            db.execute('UPDATE sessions SET state=? WHERE token=?', ('{"schemaVersion":99}', hashlib.sha256(cookie.encode()).hexdigest()))
+        self.load()
+        expect(self.page.locator('.error-banner')).to_contain_text('不兼容')
+        self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
+        expect(self.page.locator('[data-action=refresh]')).to_have_count(0)
+        with self.page.expect_download() as result:
+            self.page.locator('[data-action=backup]').click()
+        self.assertEqual(Path(result.value.path()).read_text(), '{"schemaVersion":99}')
+        self.page.locator('[data-action=delete]').click()
+        expect(self.page.locator('.error-banner')).to_have_count(0)
+        expect(self.page.locator('#start-form')).to_contain_text('推开这扇门')
+        self.start(); expect(self.page.locator('#speech')).to_be_enabled()
+    @unittest.skipIf(BRIDGE, 'Storage denial injection uses normal browser origin')
+    def test_13_storage_denial_does_not_break_ui(self):
+        self.page.add_init_script("Object.defineProperty(window, 'sessionStorage', {get(){throw new DOMException('Disabled', 'SecurityError')}})")
+        self.load(); self.start()
+        self.page.locator('#speech').fill('存储关闭，正文仍可在本页编辑。')
+        expect(self.page.locator('[data-draft-status]')).to_contain_text('未允许保存草稿')
+        self.page.get_by_role('tab', name='手记').click()
+        self.page.get_by_role('tab', name='对话').click()
+        expect(self.page.locator('#speech')).to_have_value('存储关闭，正文仍可在本页编辑。')
+        self.speak('没有本地存储也能发送。')
+    @unittest.skipUnless(BRIDGE, 'Transport loss injection is available in the offline API bridge harness')
+    def test_14_retry_does_not_clear_a_newer_unsent_draft(self):
+        self.start(); self.page.locator('#speech').fill('第一封信已发送，响应丢失。')
+        self.api.fail_after_commit = True
+        self.page.locator('#speak-form button[type=submit]').click()
+        expect(self.page.get_by_role('button', name='重试同一行动')).to_be_visible()
+        self.page.locator('#speech').fill('第二封信尚未发送，不能被重试清空。')
+        self.page.get_by_role('button', name='重试同一行动').click()
+        expect(self.page.locator('.error-banner')).to_have_count(0)
+        expect(self.page.locator('#speech')).to_have_value('第二封信尚未发送，不能被重试清空。')
+        expect(self.page.locator('.player-message')).to_have_count(1)
+
+    @unittest.skipIf(BRIDGE, 'One-shot failed auto-sync is injected in browser network routing')
+    def test_15_failed_auto_sync_offers_refresh_and_recovers(self):
+        import uuid
+        self.start(); self.page.locator('#speech').fill('同步暂时失败，也不要丢失正文。')
+        state = self.request('/api/session')['body']
+        self.request('/api/action', 'POST', {'requestId': str(uuid.uuid4()), 'expectedRevision': state['revision'], 'action': {'type': 'advance'}})
+        self.page.route('**/api/session', lambda route: route.fulfill(status=503, content_type='application/json', body='{"error":"test outage"}'), times=1)
+        self.page.locator('#speak-form button[type=submit]').click()
+        expect(self.page.locator('.error-banner')).to_contain_text('自动同步未完成')
+        expect(self.page.locator('[data-action=refresh]')).to_be_visible()
+        expect(self.page.locator('#speech')).to_have_value('同步暂时失败，也不要丢失正文。')
+        self.page.locator('[data-action=refresh]').click()
+        expect(self.page.locator('.error-banner')).to_have_count(0)
+        expect(self.page.locator('.chapter-heading h2')).to_contain_text('夜晚')
+        expect(self.page.locator('#speech')).to_have_value('同步暂时失败，也不要丢失正文。')
 
 if __name__ == '__main__':
     print('Browser mode:', 'offline DOM loading + real local HTTP API bridge' if BRIDGE else 'normal browser navigation')

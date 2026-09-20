@@ -2,6 +2,8 @@ services:
   game:
     build: .
     init: true
+    # Allows request receipt + the maximum 60s action budget + cleanup.
+    stop_grace_period: 100s
     restart: unless-stopped
     env_file: .env
     environment:

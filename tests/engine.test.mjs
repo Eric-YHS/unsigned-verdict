@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, applyAction, publicState, completeEvidence, determineEnding, buildContext, availableNpc } from '../server/engine.mjs';
+import { validateSavedState } from '../server/save-schema.mjs';
 import { PreviewNarrator } from '../server/narrator.mjs';
 import { ScriptedNarrator, turn, persuade, testimony } from './fixtures/narrator.mjs';
 
@@ -8,7 +9,7 @@ function harness(mode = 'ai') {
   const narrator = mode === 'ai' ? new ScriptedNarrator() : new PreviewNarrator();
   let state = createGame(mode);
   return { narrator, get state() { return state; }, set state(s) { state = s; },
-    async do(action, proposal) { if (proposal) narrator.enqueue(proposal); state = await applyAction(state, action, narrator); return state; },
+    async do(action, proposal) { if (proposal) narrator.enqueue(proposal); state = await applyAction(state, action, narrator); validateSavedState(state); return state; },
     async talk(target, text, proposal, evidenceIds = []) { return this.do({ type: 'speak', target, text, evidenceIds }, proposal); },
     async move(location) { return this.do({ type: 'move', location }); },
     async advance() { return this.do({ type: 'advance' }); },
@@ -261,4 +262,23 @@ test('low-confidence mutating proposal cannot narrate an unearned commitment', a
   assert.equal(h.state.npcs.doctor.lens, 'madness');
   assert.doesNotMatch(h.state.messages.at(-1).text, /已经决定/);
   assert.equal(h.state.audit.at(-1).rejected, true);
+});
+
+test('analysis and Rochester counter share the same whole-turn deadline', async () => {
+  const h = harness(); await day2Materials(h);
+  let analysisSignal, counterSignal;
+  h.narrator.analyze = async (_, { signal }) => {
+    analysisSignal = signal;
+    await new Promise(resolve => setTimeout(resolve, 70));
+    return persuade('motive');
+  };
+  h.narrator.counter = (_, { signal }) => { counterSignal = signal; return new Promise(() => {}); };
+  const signal = AbortSignal.timeout(130), keepAlive = setTimeout(() => {}, 2000), start = performance.now();
+  try {
+    const next = await applyAction(h.state, { type: 'speak', target: 'mary', text: '愿意把这封信传出去吗？', evidenceIds: ['motive'] }, h.narrator, { signal });
+    assert.equal(analysisSignal, signal); assert.equal(counterSignal, signal);
+    assert.equal(signal.aborted, true); assert.ok(performance.now() - start < 1500);
+    assert.equal(next.npcs.mary.lens, 'doubt'); assert.match(next.notice, /安全回退/);
+    assert.equal(next.messages.at(-1).quotes.length, 1); validateSavedState(next);
+  } finally { clearTimeout(keepAlive); }
 });
