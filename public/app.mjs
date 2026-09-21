@@ -1,4 +1,7 @@
+import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
 import { DAYS, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
+let entryPage = new URLSearchParams(window.location.search).get('screen') === 'dossier' ? 'dossier' : 'title';
+let prologueOpen = false, prologueCharacter = 'bertha';
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 let health = null, game = null, busy = false, tab = 'dialogue', target = 'doctor';
@@ -71,7 +74,7 @@ function portrait(id, lens) {
   return `<svg class="portrait portrait-${id}" data-lens="${escape(lens)}" viewBox="0 0 80 90" role="img" aria-label="${escape(NPCS[id].name)}的神态"><rect width="80" height="90" rx="4" fill="currentColor" opacity=".07"/><path d="M5 90Q9 67 31 65L40 75 50 65Q72 68 76 90" fill="currentColor" opacity=".35"/><path d="M32 57v13l8 9 9-9V57" fill="#9c8e75"/><ellipse cx="40" cy="39" rx="21" ry="27" fill="#b6a88e"/><path d="${hair}" fill="#3e4038"/><path d="${brows}" stroke="#43453d" fill="none" stroke-width="2"/><path d="M28 39h3m18 0h3M40 40l-3 9h5${mouth}" stroke="#5a594b" fill="none" stroke-width="1.6"/>${id === 'doctor' ? '<g fill="none" stroke="#4b5149"><ellipse cx="29" cy="40" rx="10" ry="7"/><ellipse cx="51" cy="40" rx="10" ry="7"/><path d="M39 40h2"/></g>' : ''}<path d="M24 68l16 11-9 10M56 68L40 79l9 10" stroke="#c7bea8" opacity=".5" fill="none"/></svg>`;
 }
 function header(inGame = false) {
-  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? '<button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
+  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? '<button class="text-button" data-action="open-prologue">人物档案</button><button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
 }
 function errorBox() {
   if (!error) return '';
@@ -79,7 +82,7 @@ function errorBox() {
   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
-  return `${header()}${errorBox()}<main id="main" class="welcome"><section class="welcome-copy"><div class="eyebrow"><span class="fine-line"></span> THORNFIELD · 一份未完成的记录</div><p class="welcome-kicker">他们说，你天生会疯。</p><h1>未签的<br><em>判决</em><span class="title-star">✳</span></h1><p class="welcome-description">你是阁楼里的 Bertha。<br>第五天，医生将签下你的命运。<br>在那之前，让自己的版本被听见。</p><div class="welcome-rule"></div><p class="welcome-motto">不是寻找唯一的真相。<br>而是争取，讲述自己的权利。</p><form id="start-form" class="start-form">${health?.requiresAccessCode ? `<label class="field-label" for="access-code">内测访问口令</label><input id="access-code" type="password" autocomplete="current-password" placeholder="输入部署者提供的口令" value="${escape(accessCode)}" required>` : ''}${health?.mode === 'ai' ? `<label class="consent"><input type="checkbox" id="consent" ${consent ? 'checked' : ''} required><span>我了解：游戏对话将发送至部署者配置的 AI 服务商，请勿输入个人敏感信息。</span></label>` : ''}<div class="welcome-actions"><button class="primary-button" type="submit" ${busy || !health ? 'disabled' : ''}>${busy ? '正在翻开记录…' : savedAvailable ? '继续我的故事' : '推开这扇门'}<span>↗</span></button><span class="small-note">五天 · 单人 · 三种命运</span></div></form><p class="preview-note">${health?.mode === 'ai' ? 'AI 可用性以每轮响应为准。你的故事自动保存在服务器。' : '当前可预览调查与界面；自由对话的理解与立场变化需要服务端配置 AI。'}</p></section><section class="welcome-visual" aria-label="阁楼的窗、月光与一份空白的判决">${archArt('hero-art')}<div class="visual-caption"><span>THE ATTIC / 阁楼</span><p>“如果他们不听见我，<br>我的记忆还算不算发生过？”</p><span class="caption-cross">＋</span></div></section></main><footer class="welcome-footer"><span>一个关于声音、记忆与被相信的故事</span><span>内容提示：禁闭、污名化与非图解的火灾叙事</span><span>没有正确答案，只有留下的版本。</span></footer>`;
+  return `${header()}${errorBox()}<nav class="entry-navigation" aria-label="序章导航"><button class="text-button" data-prologue-action="dossier">← 人物档案</button><span>第五天鉴定 · 四类证据 · 三种结局</span></nav><main id="main" class="welcome"><section class="welcome-copy"><div class="eyebrow"><span class="fine-line"></span> THORNFIELD · 一份未完成的记录</div><p class="welcome-kicker">他们说，你天生会疯。</p><h1>未签的<br><em>判决</em><span class="title-star">✳</span></h1><p class="welcome-description">你是阁楼里的 Bertha。<br>第五天，医生将签下你的命运。<br>在那之前，让自己的版本被听见。</p><div class="welcome-rule"></div><p class="welcome-motto">不是寻找唯一的真相。<br>而是争取，讲述自己的权利。</p><form id="start-form" class="start-form">${health?.requiresAccessCode ? `<label class="field-label" for="access-code">内测访问口令</label><input id="access-code" type="password" autocomplete="current-password" placeholder="输入部署者提供的口令" value="${escape(accessCode)}" required>` : ''}${health?.mode === 'ai' ? `<label class="consent"><input type="checkbox" id="consent" ${consent ? 'checked' : ''} required><span>我了解：游戏对话将发送至部署者配置的 AI 服务商，请勿输入个人敏感信息。</span></label>` : ''}<div class="welcome-actions"><button class="primary-button" type="submit" ${busy || !health ? 'disabled' : ''}>${busy ? '正在翻开记录…' : savedAvailable ? '继续我的故事' : '推开这扇门'}<span>↗</span></button><span class="small-note">五天 · 单人 · 三种命运</span></div></form><p class="preview-note">${health?.mode === 'ai' ? 'AI 可用性以每轮响应为准。你的故事自动保存在服务器。' : '当前可预览调查与界面；自由对话的理解与立场变化需要服务端配置 AI。'}</p></section><section class="welcome-visual" aria-label="阁楼的窗、月光与一份空白的判决">${archArt('hero-art')}<div class="visual-caption"><span>THE ATTIC / 阁楼</span><p>“如果他们不听见我，<br>我的记忆还算不算发生过？”</p><span class="caption-cross">＋</span></div></section></main><footer class="welcome-footer"><span>一个关于声音、记忆与被相信的故事</span><span>内容提示：禁闭、污名化与非图解的火灾叙事</span><span>没有正确答案，只有留下的版本。</span></footer>`;
 }
 function locationPanel() {
   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(DAYS[game.day - 1].title)}</p></div><div class="day-marks" aria-label="当前为第五天叙事中的第${game.day}天">${DAYS.map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
@@ -129,7 +132,9 @@ function render({ scroll = false, focusSpeech = false } = {}) {
   renderedStory = storyKey(game);
   const oldTranscript = $('#transcript');
   const scrollTop = oldTranscript?.scrollTop ?? 0;
-  $('#app').innerHTML = game ? game.ending && endingOpen ? endingScreen() : gameScreen() : welcome();
+  $('#app').innerHTML = prologueOpen || (!game && entryPage !== 'setup' && !recoveryRequired)
+    ? `${errorBox()}${prologueView({ page: entryPage, selected: prologueCharacter, hasGame: !!game, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode })}`
+    : game ? game.ending && endingOpen ? endingScreen() : gameScreen() : welcome();
   const transcript = $('#transcript');
   if (transcript) {
     if (scroll || game.messages.length !== lastMessageCount) transcript.scrollTop = transcript.scrollHeight;
@@ -143,7 +148,7 @@ function reconcileTarget() {
   selectedEvidence = selectedEvidence.filter(id => game.evidence.some(ev => ev.id === id));
 }
 async function start() {
-  if (busy) return;
+  if (busy || !health || (health.mode === 'ai' && !consent)) return;
   busy = true; error = ''; needsRefresh = true;
   try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); endingOpen = true; announce('故事已打开。'); }
   catch (err) { error = err.message; sessionError(err); }
@@ -203,17 +208,41 @@ $('#app').addEventListener('submit', event => {
 $('#app').addEventListener('keydown', event => {
   // Enter alone never submits during Chinese IME composition.
   if (event.target.id === 'speech' && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) { event.preventDefault(); $('#speak-form')?.requestSubmit(); }
+  if (event.key === 'Escape' && (prologueOpen || (!game && entryPage === 'dossier'))) {
+    event.preventDefault(); if (game) prologueOpen = false; else entryPage = 'title'; render(); (game ? $('[data-action=open-prologue]') : $('#enter-button'))?.focus(); return;
+  }
+  if (event.target.hasAttribute('data-character')) {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault(); prologueCharacter = nextPrologueCharacter(prologueCharacter, event.key); render(); $(`#prologue-tab-${prologueCharacter}`)?.focus();
+    }
+    return;
+  }
+
   if (event.target.getAttribute('role') === 'tab' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
     event.preventDefault(); const ids = ['dialogue', 'investigate', 'journal']; const next = (ids.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
     tab = ids[next]; render(); $(`#tab-${tab}`).focus();
   }
 });
 $('#app').addEventListener('click', async event => {
+  const character = event.target.closest('[data-character]');
+  if (character && !busy) { prologueCharacter = character.dataset.character; render(); $(`#prologue-tab-${prologueCharacter}`)?.focus(); return; }
+  const navigation = event.target.closest('[data-prologue-action]');
+  if (navigation) {
+    if (busy || navigation.disabled) return;
+    const destination = navigation.dataset.prologueAction;
+    if (destination === 'continue') {
+      if (game) prologueOpen = false; else entryPage = 'setup';
+    } else entryPage = destination === 'dossier' ? 'dossier' : 'title';
+    render(); window.scrollTo(0, 0);
+    (game && !prologueOpen ? $('[data-action=open-prologue]') : entryPage === 'dossier' ? $(`#prologue-tab-${prologueCharacter}`) : entryPage === 'setup' ? $('#access-code') || $('#consent') || $('#start-form button') : $('#enter-button'))?.focus({ preventScroll: true });
+    return;
+  }
   const quoted = event.target.closest('[data-quote]');
   if (quoted) { event.preventDefault(); $(`#m-${CSS.escape(quoted.dataset.quote)}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   const action = button.dataset.action, id = button.dataset.id;
+  if (action === 'open-prologue' && !busy) { prologueOpen = true; entryPage = 'dossier'; render(); $(`#prologue-tab-${prologueCharacter}`)?.focus(); return; }
   if (action === 'tab') { tab = id; render(); $(`#tab-${tab}`)?.focus(); }
   if (action === 'move') runAction({ type: 'move', location: id });
   if (action === 'person' && !busy) {
@@ -248,7 +277,7 @@ $('#app').addEventListener('click', async event => {
     busy = true;
     try {
       await api('/session', 'DELETE'); clearComposer(); game = null; savedAvailable = false;
-      error = ''; pendingEnvelope = null; recoveryRequired = false;
+      error = ''; pendingEnvelope = null; recoveryRequired = false; entryPage = 'setup'; prologueOpen = false;
     } catch (err) { error = err.message; sessionError(err); }
     finally { busy = false; render(); }
   }
@@ -256,7 +285,7 @@ $('#app').addEventListener('click', async event => {
 window.addEventListener('pagehide', persistComposer);
 try {
   health = await api('/health');
-  try { const saved = await api('/session'); savedAvailable = !!saved; } catch (err) {
+  try { const saved = await api('/session'); savedAvailable = !!saved; if (savedAvailable) entryPage = 'setup'; } catch (err) {
     savedAvailable = false; if (err.status !== 401) { error = err.message; sessionError(err); }
     else { clearComposer(); }
   }

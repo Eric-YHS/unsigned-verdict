@@ -9,6 +9,7 @@ suite tests those response contracts separately. Browser policy is never changed
 from __future__ import annotations
 import hashlib
 import sqlite3
+import base64
 import http.cookiejar
 import json
 import os
@@ -101,14 +102,21 @@ class BrowserSmoke(unittest.TestCase):
     def tearDown(self):
         self.context.close()
         self.assertEqual(self.errors, [], 'Unexpected browser JavaScript errors')
-    def load(self):
+    def load(self, enter=True, suffix=""):
         if not BRIDGE:
-            self.page.goto(self.base, wait_until='networkidle')
+            self.page.goto(self.base + suffix, wait_until='networkidle')
         else:
             html = (ROOT / 'public/index.html').read_text()
-            html = html.replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
+            html = html.replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
             self.page.set_content(html)
             self.page.add_style_tag(content=(ROOT / 'public/styles.css').read_text())
+            prologue_css = (ROOT / 'public/prologue.css').read_text()
+            asset_urls = {}
+            for asset in (ROOT / 'public/assets/prologue').iterdir():
+                mime = 'image/avif' if asset.suffix == '.avif' else 'image/webp'
+                asset_urls['/assets/prologue/' + asset.name] = 'data:' + mime + ';base64,' + base64.b64encode(asset.read_bytes()).decode()
+            for url, data in asset_urls.items(): prologue_css = prologue_css.replace(url, data)
+            self.page.add_style_tag(content=prologue_css)
             self.page.evaluate('''() => {
               window.fetch = async (url, options = {}) => {
                 const result = await window.__verdictLocalApi(url, {method: options.method || 'GET', headers: options.headers || {}, body: options.body});
@@ -117,8 +125,14 @@ class BrowserSmoke(unittest.TestCase):
               if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
             }''')
             catalog = (ROOT / 'shared/catalog.mjs').read_text().replace('export ', '')
-            app = '\n'.join((ROOT / 'public/app.mjs').read_text().splitlines()[1:])
-            self.page.evaluate(f'async () => {{ {catalog}\n{app}\n }}')
+            prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
+            for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
+            app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{app}\n }}')
+        if not enter: return
+        if self.page.locator('#enter-button').is_visible():
+            self.page.locator('#enter-button').click()
+            self.page.locator('#consultation-button').click()
         expect(self.page.locator('#start-form')).to_be_visible()
     def start(self):
         self.page.locator('#start-form button[type=submit]').click()
@@ -354,6 +368,96 @@ class BrowserSmoke(unittest.TestCase):
         expect(self.page.locator('.error-banner')).to_have_count(0)
         expect(self.page.locator('.chapter-heading h2')).to_contain_text('夜晚')
         expect(self.page.locator('#speech')).to_have_value('同步暂时失败，也不要丢失正文。')
+
+
+    def test_16_prologue_flow_keyboard_and_no_save_side_effects(self):
+        self.load(enter=False)
+        expect(self.page.locator('#enter-button')).to_be_visible()
+        expect(self.page.locator('.game-promise')).to_contain_text('5 天')
+        expect(self.page.locator('.game-promise')).to_contain_text('4 类证据')
+        expect(self.page.locator('.game-promise')).to_contain_text('3 种结局')
+        self.page.screenshot(path=str(SCREENSHOTS / 'prologue-home-desktop.png'), full_page=True)
+        self.page.locator('#enter-button').click()
+        expect(self.page.locator('#prologue-tab-bertha')).to_be_focused()
+        expect(self.page.locator('#character-title')).to_have_text('Bertha Mason')
+        self.page.locator('#prologue-tab-bertha').press('ArrowRight')
+        expect(self.page.locator('#prologue-tab-rochester')).to_be_focused()
+        expect(self.page.locator('#character-title')).to_have_text('Edward Rochester')
+        expect(self.page.locator('[data-character][tabindex="0"]')).to_have_count(1)
+        self.page.locator('#prologue-tab-rochester').press('End')
+        expect(self.page.locator('#character-title')).to_have_text('The House Servant')
+        self.page.locator('#prologue-tab-servant').press('Home')
+        expect(self.page.locator('#character-title')).to_have_text('Bertha Mason')
+        if not BRIDGE:
+            self.assertTrue(self.page.locator('.scene-art').evaluate('(img) => img.complete && img.naturalWidth === 1536'))
+        self.page.screenshot(path=str(SCREENSHOTS / 'prologue-dossier-desktop.png'), full_page=True)
+        if BRIDGE:
+            self.assertEqual(self.api('/api/session')['status'], 401)
+        else:
+            self.assertFalse(any(c['name'] == 'verdict_session' for c in self.context.cookies()))
+        self.page.locator('#back-button').click()
+        expect(self.page.locator('#enter-button')).to_be_focused()
+        self.page.locator('#enter-button').click()
+        self.page.locator('#consultation-button').click()
+        self.start()
+        expect(self.page.locator('.chapter-heading h2')).to_contain_text('第一天')
+        expect(self.page.locator('.empty-evidence')).to_be_visible()
+        expect(self.page.locator('[data-action=person][data-id=mary]')).to_have_count(1)
+
+    def test_17_prologue_revisit_preserves_game_and_unsent_draft(self):
+        self.start()
+        self.advance()
+        self.page.locator('#speech').fill('这封尚未发出的信不能因查看人物档案而丢失。')
+        before = self.page.locator('.chapter-heading h2').inner_text()
+        messages = self.page.locator('#transcript').inner_text()
+        self.page.locator('[data-action=open-prologue]').click()
+        expect(self.page.locator('#consultation-button')).to_contain_text('返回当前进度')
+        self.page.locator('#prologue-tab-doctor').click()
+        self.page.locator('#consultation-button').click()
+        expect(self.page.locator('#speech')).to_have_value('这封尚未发出的信不能因查看人物档案而丢失。')
+        self.assertEqual(self.page.locator('.chapter-heading h2').inner_text(), before)
+        self.assertEqual(self.page.locator('#transcript').inner_text(), messages)
+        self.page.locator('[data-action=open-prologue]').click()
+        self.page.locator('#prologue-tab-doctor').press('Escape')
+        expect(self.page.locator('[data-action=open-prologue]')).to_be_focused()
+
+    def test_18_prologue_portrait_has_reachable_controls(self):
+        self.page.set_viewport_size({'width':390, 'height':844})
+        self.load(enter=False)
+        self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
+        self.page.screenshot(path=str(SCREENSHOTS / 'prologue-home-mobile.png'), full_page=True)
+        self.page.locator('#enter-button').click()
+        self.page.locator('#prologue-tab-servant').click()
+        expect(self.page.locator('#character-title')).to_have_text('The House Servant')
+        self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
+        self.page.screenshot(path=str(SCREENSHOTS / 'prologue-dossier-mobile.png'), full_page=True)
+        self.page.locator('#consultation-button').click()
+        self.start()
+        self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
+
+    @unittest.skipIf(BRIDGE, 'Consent, query routing and network assertions use normal origin')
+    def test_19_dossier_query_cannot_bypass_consent_or_access_form(self):
+        posts = []
+        def advertised_ai(route):
+            response = route.fetch()
+            body = response.json()
+            body.update(mode='ai', requiresAccessCode=True)
+            route.fulfill(response=response, json=body)
+        self.page.route('**/api/health', advertised_ai)
+        self.page.on('request', lambda request: posts.append(request.post_data_json) if request.method == 'POST' and request.url.endswith('/api/session') else None)
+        self.load(enter=False, suffix='?screen=dossier')
+        expect(self.page.locator('#dossier-title')).to_be_visible()
+        self.page.locator('#consultation-button').click()
+        expect(self.page.locator('#consent')).not_to_be_checked()
+        self.page.locator('#start-form button[type=submit]').click()
+        self.assertEqual(posts, [])
+        self.page.locator('#access-code').fill('integration-test-only')
+        self.page.locator('#start-form button[type=submit]').click()
+        self.assertEqual(posts, [])
+        self.page.locator('#consent').check()
+        self.start()
+        self.assertEqual(posts, [{'accessCode': 'integration-test-only'}])
+        # No LLM call: the real fixture server is still PreviewNarrator; only health presentation is stubbed.
 
 if __name__ == '__main__':
     print('Browser mode:', 'offline DOM loading + real local HTTP API bridge' if BRIDGE else 'normal browser navigation')
