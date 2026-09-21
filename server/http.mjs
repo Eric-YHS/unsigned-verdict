@@ -8,7 +8,7 @@ import { requestHash } from './store.mjs';
 import { journalMarkdown } from './journal.mjs';
 import { validateActionEnvelope } from '../shared/schema.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.avif': 'image/avif', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const hash = str => createHash('sha256').update(str).digest();
 const safeEqual = (a, b) => timingSafeEqual(hash(a), hash(b));
 function cookieToken(req) {
@@ -178,7 +178,7 @@ export function createApplication({ store, narrator, config, rateLimits = true }
         let decoded;
         try { decoded = decodeURIComponent(path); } catch { throw new GameError('路径无效。'); }
         file = resolve(ROOT, 'public', `.${decoded}`);
-        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !['/app.mjs', '/styles.css', '/favicon.svg'].includes(decoded)) throw new GameError('未找到页面。', 404);
+        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !["/app.mjs", "/styles.css", "/favicon.svg", "/prologue.mjs", "/prologue.css", "/assets/prologue/bertha-mask.webp", "/assets/prologue/doctor-mask.webp", "/assets/prologue/dossier.avif", "/assets/prologue/manor.avif", "/assets/prologue/rochester-mask.webp", "/assets/prologue/servant-mask.webp"].includes(decoded)) throw new GameError('未找到页面。', 404);
       }
       let bytes;
       try { bytes = await readFile(file); } catch { throw new GameError('未找到页面。', 404); }

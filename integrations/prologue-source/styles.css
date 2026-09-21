@@ -1,0 +1,86 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400&family=Noto+Serif+SC:wght@400;500;600&display=swap");
+
+:root { --ink: #171513; --paper: #e4ddd0; --bone: #f5f0e7; --rust: #8f2e19; --mist: #adb4ae; }
+* { box-sizing: border-box; }
+html, body { width: 100%; min-height: 100%; margin: 0; background: #111; }
+body { color: var(--bone); font-family: "Noto Serif SC", Georgia, serif; }
+button { font: inherit; }
+.game-shell { position: relative; width: 100vw; height: 100svh; min-height: 600px; overflow: hidden; background: #171614; }
+.screen { position: absolute; inset: 0; isolation: isolate; opacity: 0; pointer-events: none; transition: opacity 480ms ease; }
+.screen.is-visible { opacity: 1; pointer-events: auto; }
+.screen[hidden] { display: none !important; }
+.title-screen { display: grid; place-items: center start; text-align: left; background: #d2c9b9 url("./assets/manor.png") center 48% / cover no-repeat; }
+.title-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(247,242,230,.96) 0%, rgba(246,241,229,.83) 27%, rgba(246,241,229,.26) 50%, rgba(20,19,16,.08) 100%), linear-gradient(0deg, rgba(24,22,18,.18), transparent 48%); }
+.screen-vignette, .dossier-vignette { position: absolute; inset: 0; z-index: -1; box-shadow: inset 0 0 110px 25px rgba(33,27,20,.2); pointer-events: none; }
+.title-copy { width: min(530px, calc(100vw - 48px)); margin-left: clamp(40px, 5.8vw, 96px); transform: translateY(-1vh); }
+.eyebrow { margin: 0 0 16px; color: #4c4238; font-family: "DM Mono", monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weight: 600; letter-spacing: .055em; line-height: 1.06; }
+.title-rule { display: flex; justify-content: flex-start; margin: 17px 0 20px; }.title-rule span { width: 48px; height: 1px; background: #9e7556; }
+.english-title { margin: 8px 0 38px; color: #5d5449; font-family: Georgia, serif; font-size: 15px; letter-spacing: .05em; }.title-question { margin: 0; color: #3c3730; font-size: clamp(17px, 1.65vw, 23px); font-weight: 500; line-height: 1.72; }.game-promise { display: flex; align-items: center; gap: 11px; margin-top: 23px; color: #5e554a; font-size: 12px; letter-spacing: .05em; }.game-promise i { display: block; width: 3px; height: 3px; border-radius: 50%; background: #9e7556; }
+.primary-button, .consultation-button { border: 1px solid rgba(112,78,52,.48); border-radius: 0; background: rgba(241,228,201,.88); color: #29251f; cursor: pointer; transition: background 160ms ease, transform 160ms ease; }.primary-button { min-width: 258px; margin-top: 35px; padding: 15px 21px; font-size: 19px; }.primary-button span, .consultation-button span { margin-left: 8px; font-family: Arial, sans-serif; }.primary-button:hover, .consultation-button:hover { background: #d2ad81; transform: translateY(-2px); }.corner-note { position: absolute; bottom: 24px; left: clamp(40px, 5.8vw, 96px); margin: 0; color: #675e54; font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: .08em; }
+
+/* The scene and every emphasis layer share one canvas and one object-fit.
+   No independently scaled silhouettes, translated copies, or label-cover bars. */
+.game-shell:has(.dossier-screen.is-visible) { min-height: 0; }
+.dossier-screen {
+  --card-height: 27%;
+  width: min(100vw, calc(100svh * 16 / 9));
+  height: min(100svh, calc(100vw * 9 / 16));
+  margin: auto;
+  container-type: inline-size;
+  background: #171614;
+}
+.dossier-heading { position: absolute; z-index: 5; top: 3.5%; left: 4.4%; pointer-events: none; text-shadow: 0 1px 7px #14120f; }
+.dossier-heading .eyebrow { margin-bottom: 5px; color: #d3c3ad; font-size: clamp(8px, .75cqw, 11px); }
+.instruction { margin: 0; color: #f2e9dc; font-size: clamp(16px, 1.6cqw, 23px); font-weight: 500; letter-spacing: .08em; }
+.dossier-hint { margin: 5px 0 0; color: #c8bcab; font-size: clamp(9px, .8cqw, 12px); }
+.character-stage { position: absolute; z-index: 2; inset: 0 0 var(--card-height); display: grid; grid-template-columns: 28% 20% 29% 23%; overflow: hidden; }
+.scene-art, .character-emphasis { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; pointer-events: none; user-select: none; }
+.scene-art { z-index: 0; }
+.character-emphasis { z-index: 1; opacity: 0; filter: brightness(1.10) saturate(1.02); transition: opacity 180ms ease; }
+.emphasis-servant { filter: brightness(1.07) saturate(1.01); }
+.character-stage:has(.character-bertha.is-selected) .emphasis-bertha,
+.character-stage:has(.character-rochester.is-selected) .emphasis-rochester,
+.character-stage:has(.character-doctor.is-selected) .emphasis-doctor,
+.character-stage:has(.character-servant.is-selected) .emphasis-servant { opacity: 1; }
+.character { position: relative; z-index: 2; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.character::after { content: ""; position: absolute; bottom: 0; left: 34%; width: 32%; height: 2px; background: #cfa66f; opacity: 0; transition: opacity 180ms ease; pointer-events: none; }
+.character.is-selected::after { opacity: 1; }
+.character:hover::after { opacity: .65; }
+.character:focus-visible { outline: 1px solid #dec097; outline-offset: -4px; }
+.character-card { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; height: var(--card-height); padding: 22px clamp(24px, 5vw, 76px) 24px; display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; background: #121211; border-top: 1px solid rgba(224,209,187,.12); }
+.card-copy { max-width: 690px; }
+.card-index { margin: 0 0 6px; color: #bb8564; font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: .1em; }
+.character-card h2 { margin: 0 0 5px; font-family: Arial, sans-serif; font-size: clamp(19px, 2vw, 26px); font-weight: 500; }
+.card-role { margin: 0 0 8px; color: #e0c6ac; font-size: 13px; }
+.card-body { margin: 0; color: #dfdbd2; font-size: 13px; line-height: 1.75; }
+.card-actions { align-self: stretch; min-width: 215px; width: 25%; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.card-quote { margin: 0; color: rgba(232,224,208,.7); font-size: 12px; font-style: italic; line-height: 1.7; }
+.consultation-button { padding: 11px 16px; font-size: 13px; flex-shrink: 0; }
+.back-button { position: absolute; z-index: 5; top: 3.5%; right: 4.4%; padding: 8px 0; border: 0; border-bottom: 1px solid rgba(238,229,213,.5); background: transparent; color: rgba(248,241,230,.84); cursor: pointer; font-size: 12px; text-shadow: 0 1px 5px #111; }
+.coming-soon { position: absolute; z-index: 6; right: 31px; bottom: calc(var(--card-height) + 16px); margin: 0; padding: 8px 11px; max-width: 260px; color: #faeee0; background: rgba(104,38,22,.94); font-size: 12px; opacity: 0; transform: translateY(4px); transition: opacity 180ms ease, transform 180ms ease; pointer-events: none; }
+.coming-soon.is-visible { opacity: 1; transform: translateY(0); }
+@media (max-width: 760px), (max-height: 650px) {
+  .game-shell { min-height: 430px; }
+  .title-copy { width: min(440px, calc(100vw - 40px)); margin-left: 28px; transform: translateY(-1vh); }
+  .eyebrow { margin-bottom: 10px; font-size: 9px; }
+  .title-rule { margin: 10px 0 13px; }.title-rule span { width: 33px; }
+  .english-title { margin: 5px 0 16px; font-size: 11px; }.title-question { font-size: 14px; }
+  .game-promise { margin-top: 13px; font-size: 9px; }
+  .primary-button { min-width: 180px; margin-top: 19px; padding: 9px 14px; font-size: 14px; }
+  .corner-note { bottom: 14px; left: 28px; }
+  .dossier-screen { --card-height: 32%; }
+  .dossier-heading { top: 10px; left: 20px; }.dossier-heading .eyebrow { margin-bottom: 2px; font-size: 8px; }
+  .instruction { font-size: 14px; }.dossier-hint { margin-top: 2px; font-size: 9px; }
+  .character-card { padding: 10px 20px 12px; gap: 14px; }
+  .card-index { margin-bottom: 3px; font-size: 8px; }
+  .character-card h2 { margin-bottom: 2px; font-size: 17px; }
+  .card-role { margin-bottom: 4px; font-size: 11px; }
+  .card-body { font-size: 10px; line-height: 1.55; }
+  .card-actions { min-width: 130px; }.card-quote { font-size: 10px; }
+  .consultation-button { padding: 8px 10px; font-size: 11px; }
+  .back-button { top: 12px; right: 18px; font-size: 10px; }
+  .coming-soon { right: 18px; bottom: calc(var(--card-height) + 10px); font-size: 10px; }
+}
+@media (orientation: portrait) and (max-width: 760px) { .game-shell::after { content: "建议横屏浏览"; position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; background: rgba(18,17,15,.94); color: #f4eadb; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .character-emphasis, .character::after { transition: none; } }

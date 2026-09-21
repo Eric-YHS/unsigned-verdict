@@ -1,0 +1,71 @@
+{
+  "archive_sha256": "947a0e460f73ba616e28b5081673f528e12cd43272318010a2ee7ee91f76dc76",
+  "assets": [
+    {
+      "source": "assets/manor.png",
+      "source_sha256": "b39025f363c2d04f1a640fa7677f90401eaacbfc0e83f16e401c226fe92bdfef",
+      "derivative": "public/assets/prologue/manor.avif",
+      "sha256": "a2d53867a7d6bdcfa2ea3f14173e71f24f1a4984c750b09340c3ccfe9df78b43",
+      "size": [
+        1376,
+        768
+      ],
+      "encoding": "AVIF quality=45, speed=2; lossy derivative, original dimensions"
+    },
+    {
+      "source": "assets/dossier-scene-clean.png",
+      "source_sha256": "ff1819837163dfbbf172d6bb0077e250894637b505ef66b0fca022080a502973",
+      "derivative": "public/assets/prologue/dossier.avif",
+      "sha256": "c4e47806079ae591ad2e263f850b34123caa075874019e52131e24e8e3a7b3fe",
+      "size": [
+        1536,
+        740
+      ],
+      "encoding": "AVIF quality=45, speed=2; lossy derivative, original dimensions"
+    },
+    {
+      "source": "assets/bertha-aligned-mask.png",
+      "source_sha256": "85bee4199f116a33df8b5f7eb140bf7f9f587086f008d75988cf9ffb664dcd9a",
+      "derivative": "public/assets/prologue/bertha-mask.webp",
+      "sha256": "6ab234799682a429dfbb6ef80d2cacd0838bcba0a555c67f3b4fe7897d6220ed",
+      "size": [
+        1536,
+        740
+      ],
+      "encoding": "Lossless WebP alpha; pixel-identical to supplied grayscale mask"
+    },
+    {
+      "source": "assets/rochester-aligned-mask.png",
+      "source_sha256": "c9256faf5a58b79d48fd4a4a010e4162a8649d40802fea16a03aa1202ab33f00",
+      "derivative": "public/assets/prologue/rochester-mask.webp",
+      "sha256": "f9e8bfeb47e723f180548c0f427d6cbefdb5ae274684abf38c41ec497f98e281",
+      "size": [
+        1536,
+        740
+      ],
+      "encoding": "Lossless WebP alpha; pixel-identical to supplied grayscale mask"
+    },
+    {
+      "source": "assets/doctor-aligned-mask.png",
+      "source_sha256": "79300df44d424f51801b084892737814642255a6fcced61062e87dd66e72499b",
+      "derivative": "public/assets/prologue/doctor-mask.webp",
+      "sha256": "b5295146256dd66d0bb705199a3259a608c5a279b71d494f0d0bfd37e3a75ea3",
+      "size": [
+        1536,
+        740
+      ],
+      "encoding": "Lossless WebP alpha; pixel-identical to supplied grayscale mask"
+    },
+    {
+      "source": "assets/servant-aligned-mask.png",
+      "source_sha256": "55c6a8f54d0ff7b4ac9af6cc8279792401ceb20d282695718f4a8816e2a02bd9",
+      "derivative": "public/assets/prologue/servant-mask.webp",
+      "sha256": "1fd7af75a93594152e5b8a578f56d444fd3fdd7dd94dbe8e26f956e4139e5bc7",
+      "size": [
+        1536,
+        740
+      ],
+      "encoding": "Lossless WebP alpha; pixel-identical to supplied grayscale mask"
+    }
+  ]
+}
