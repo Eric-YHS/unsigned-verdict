@@ -1,0 +1,57 @@
+name: Validate prologue integration
+on:
+  push:
+    branches: ['upload/prologue-merge-20260921']
+    paths: ['.prologue-import/READY', '.github/workflows/prologue-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-and-stage:
+    if: github.ref == 'refs/heads/upload/prologue-merge-20260921'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Apply only checksum-verified files to pinned base
+        run: |
+          cp -R .prologue-import "$RUNNER_TEMP/prologue-import"
+          git checkout --detach 74f6d2affdb9adbc0163b589170131f18e1c8504
+          python "$RUNNER_TEMP/prologue-import/materialize.py" apply
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: python -m pip install -r tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Normal browser navigation and prologue integration
+        run: python tests/e2e/smoke.py
+      - name: Response loss and idempotent retry
+        run: python tests/e2e/smoke.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Recheck all files and clean test output
+        run: python "$RUNNER_TEMP/prologue-import/materialize.py" verify
+      - name: Publish tested candidate without import files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: integrate supplied manor home and character dossiers into v3'
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/feat/prologue-integration-20260921
+          echo 'Candidate commit:'
+          git rev-parse HEAD
+          echo 'Candidate tree:'
+          git rev-parse HEAD^{tree}
+          git diff --stat 74f6d2affdb9adbc0163b589170131f18e1c8504 HEAD
+          echo 'Verified 19-file integration; original gameplay/server internals preserved.' >> "$GITHUB_STEP_SUMMARY"

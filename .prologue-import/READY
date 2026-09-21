@@ -1,0 +1,2 @@
+Pinned base: 74f6d2affdb9adbc0163b589170131f18e1c8504
+Only publish a clean candidate after checksum verification, Node tests and both browser modes.
