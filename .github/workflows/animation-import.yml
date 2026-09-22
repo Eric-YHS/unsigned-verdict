@@ -1,0 +1,60 @@
+name: Validate animated presentation
+on:
+  push:
+    branches: ['upload/animation-20260922']
+permissions:
+  contents: write
+jobs:
+  verify-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Apply only checksum-verified animation changes
+        run: |
+          cp -R .animation-import "$RUNNER_TEMP/animation-import"
+          git checkout --detach 6432ecc8a031a6139ee5a990f6d83c527b6595e3
+          python "$RUNNER_TEMP/animation-import/materialize.py" apply
+      - name: Syntax and runtime dependency check
+        run: npm run check 2>&1 | tee "$RUNNER_TEMP/animation-check.log"
+      - name: All existing and animation unit contracts
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/animation-node.log"
+      - run: npm run build
+      - run: python -m pip install -r tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Retained reading presentation, normal browser
+        run: python tests/e2e/smoke.py 2>&1 | tee "$RUNNER_TEMP/animation-normal.log"
+      - name: Retained reading presentation, response loss
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+        run: python tests/e2e/smoke.py 2>&1 | tee "$RUNNER_TEMP/animation-bridge.log"
+      - name: Default animated presentation, real navigation and Day 2
+        run: python tests/e2e/animation.py 2>&1 | tee "$RUNNER_TEMP/animation-animated-normal.log"
+      - name: Animated response loss, safe retry and keyboard controls
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+        run: python tests/e2e/animation.py 2>&1 | tee "$RUNNER_TEMP/animation-animated-bridge.log"
+      - name: Verify source integrity and record actual results
+        run: python "$RUNNER_TEMP/animation-import/materialize.py" report
+      - name: Publish a clean tested candidate, never overwrite a branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: refactor into interactive animated visual-novel presentation'
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/feat/animated-presentation-20260922
+          git rev-parse HEAD
+          git rev-parse HEAD^{tree}
+          cat docs/ANIMATION_VALIDATION.md >> "$GITHUB_STEP_SUMMARY"
