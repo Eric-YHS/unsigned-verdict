@@ -15,6 +15,7 @@ def changes():
  tracked=git('diff','--name-only').splitlines()
  new=git('ls-files','--others','--exclude-standard').splitlines()
  return set(tracked+new)
+FOLLOWUP = {'public/cinema.css': {'before': 'eca721c18de192a3f172ce0edc054a7bb5aca9c1', 'after': 'f4a53b5f930f6c989d0f59e2c527d55d99ffbb03', 'append': '\n/* Keep the fixed-height stage inside narrow viewports: aspect-ratio must not\n   derive a wider intrinsic width from min-height on a 320px device. */\n.cinema-shot { width: 100%; }\n@media (max-width: 640px) {\n  /* The extra presentation control needs its own wrapping header row. Do not\n     hide overflow or discard navigation to make a width assertion pass. */\n  .topbar:has([data-action="presentation"]) { height: auto; min-height: 74px; flex-wrap: wrap; padding: 12px 19px; }\n  .topbar:has([data-action="presentation"]) .brand { flex-shrink: 0; }\n  .topbar:has([data-action="presentation"]) .topbar-right { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px 12px; min-width: 0; }\n  .topbar:has([data-action="presentation"]) .text-button { min-height: 44px; font-size: 11px; }\n}\n'}, 'tests/e2e/animation.py': {'before': 'acdd70d2e68a12f7d07f5e877b192c81b12a2613', 'after': '8f25bd3efe58fe3042c5a71fc8193d53801a79a1', 'replacements': [["            self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), width)\n", "            self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), width)\n            for selector in ['.cinema-shot', '[data-action=presentation]', '[data-action=open-prologue]', '[data-action=export]']:\n                box = self.page.locator(selector).bounding_box()\n                self.assertIsNotNone(box, selector)\n                self.assertGreaterEqual(box['x'], 0, selector)\n                self.assertLessEqual(box['x'] + box['width'], width, selector)\n", 1]]}, 'docs/ANIMATION_REFACTOR.md': {'before': 'e08c8927b337f8535d4d5fac83e3e1f933a1a2d9', 'after': '8591f1458cdeb0a80b2abb1a7f58c05cf0e03331', 'append': '\n### 窄屏验收修复\n\n首轮集成运行 35690258111 在 320px 屏幕报告正文宽度 328px。定位到新增模式按钮让顶栏超宽，同时舞台最小高度与 aspect-ratio 可能推导出过宽舞台。顶栏改为真实换行，舞台明确占父容器宽度；没有用 body overflow-x:hidden 掩盖问题。原零横向溢出断言保留，并额外检查舞台和关键顶栏控件均在视口内。\n'}}
 if sys.argv[1]=='apply':
  p=loaded();assert git('rev-parse','HEAD')==p['base']==M['base']
  assert not git('status','--porcelain'),'Base checkout must be clean'
@@ -37,6 +38,14 @@ if sys.argv[1]=='apply':
   if 'after' in item:assert blob(text.encode())==item['after']
   path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
   after[name]=blob(path.read_bytes())
+ # Follow-up to the measured 320px failure; all original assertions remain.
+ for name,item in FOLLOWUP.items():
+  assert name in after and after[name]==item['before'],f'Unexpected follow-up base: {name}'
+  path=Path(name);text=path.read_text()+item.get('append','')
+  for old,new,count in item.get('replacements',[]):
+   assert text.count(old)==count; text=text.replace(old,new)
+  assert blob(text.encode())==item['after'],f'Follow-up checksum mismatch: {name}'
+  path.write_text(text);after[name]=item['after']
  assert changes()==set(entries),f'Unexpected changes: {changes() ^ set(entries)}'
  (HERE/'after.json').write_text(json.dumps(after))
  print(f'Applied {len(after)} verified files to {p["base"]}')
