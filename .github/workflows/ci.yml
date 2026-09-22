@@ -43,5 +43,11 @@ jobs:
         run: python tests/e2e/smoke.py
         env:
           VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Default animated presentation and Day 2 route
+        run: python tests/e2e/animation.py
+      - name: Animated response-loss recovery and controls
+        run: python tests/e2e/animation.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
       - name: Browser tests must not modify tracked files
         run: git diff --exit-code

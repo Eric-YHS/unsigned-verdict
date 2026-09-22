@@ -44,6 +44,7 @@ export function validateSavedState(s, rowRevision = s?.revision) {
   requireValid(s.messages.length > 0 && new Set(s.messages.map(m => m.id)).size === s.messages.length);
   const messages = new Map(s.messages.map(m => [m.id, m]));
   for (const m of s.messages) {
+    requireValid(optional(m, 'location', v => typeof v === 'string' && Object.hasOwn(LOCATIONS, v)));
     requireValid(optional(m, 'stageDirection', v => text(v)));
     requireValid(optional(m, 'speaker', v => member(v, [...NPC_IDS, 'bertha'])));
     requireValid(optional(m, 'target', v => member(v, NPC_IDS)));

@@ -1,0 +1,183 @@
+import { CinemaPlayback, glyphs } from './cinema-model.mjs';
+import { LOCATIONS, NPCS, LENS_COPY } from '../shared/catalog.mjs';
+
+const cEscape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const cDay = ['一', '二', '三', '四', '五'];
+const cNames = { bertha: '我 · Bertha', doctor: '医生', rochester: 'Rochester', mary: '玛丽', servant: '老仆人' };
+const cTitles = { parlor: '尚未落笔的会诊', attic: '阁楼里的记忆', study: '纸页背后的名字', corridor: '门边的见证者', garden: '墙外的风声', memory: '已经留下的记忆' };
+const CURSOR_KEY = 'unsigned-verdict:cinema-cursor:v1';
+const MOTION_KEY = 'unsigned-verdict:cinema-motion:v1';
+function cRead(storage, key) { try { return JSON.parse(storage?.getItem(key) || 'null'); } catch { return null; } }
+function cWrite(storage, key, value) { try { storage?.setItem(key, JSON.stringify(value)); return !!storage; } catch { return false; } }
+export function presentationMode(storage) {
+  try { return storage?.getItem('unsigned-verdict:presentation:v1') === 'reading' ? 'reading' : 'cinema'; } catch { return 'cinema'; }
+}
+export function savePresentation(storage, mode) {
+  try { storage?.setItem('unsigned-verdict:presentation:v1', mode); } catch { /* Presentation must work without storage. */ }
+}
+export function frameView(shot, portrait = () => '') {
+  if (!shot) return '';
+  const loc = shot.ending === 'fire' ? 'attic' : shot.ending === 'escape' ? 'corridor' : shot.location, speaker = shot.speaker, lens = shot.lenses[speaker] || null;
+  const title = shot.ending ? '鉴定之后' : loc === 'parlor' && shot.day <= 2 && shot.phase === 'day' ? (shot.day === 1 ? '第一次会诊' : '第二次会诊') : cTitles[loc];
+  const observation = lens ? LENS_COPY[speaker]?.[lens] : null;
+  const parlor = loc === 'parlor';
+  const actor = speaker !== 'bertha' && ['npc', 'counter', 'lens'].includes(shot.kind);
+  const effect = shot.ending ? `ending-${shot.ending}` : ['counter', 'lens', 'discovery'].includes(shot.kind) ? shot.kind : 'quiet';
+  return `<section class="cinema-shot shot-${cEscape(effect)}" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
+    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">
+      ${parlor ? `<img class="cinema-ensemble" src="/assets/prologue/dossier.avif" width="1536" height="740" alt="">${['bertha', 'rochester', 'doctor', 'servant'].map(id => `<div class="cinema-mask mask-${id} ${id === speaker ? 'is-speaking' : ''}"></div>`).join('')}` : '<div class="cinema-wall"></div><div class="cinema-window"><i></i></div><div class="cinema-door"><i></i></div><div class="cinema-desk"></div><div class="cinema-shelves"></div><div class="cinema-tree"></div><div class="cinema-chest"></div>'}
+      <div class="cinema-light"></div><div class="cinema-mist"></div><div class="cinema-dust"><i></i><i></i><i></i></div>
+    </div><div class="cinema-shade"></div></div>
+    <header class="cinema-caption"><p>${shot.ending ? '第五天 · 鉴定之后 / 结局演出' : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
+    ${actor ? `<figure class="cinema-actor" data-actor="${speaker}" aria-label="${cNames[speaker]}${observation ? `：${cEscape(observation.label)}` : ''}">${portrait(speaker, lens)}<figcaption>${cNames[speaker]}${observation ? `<small>${cEscape(observation.label)}</small>` : ''}</figcaption></figure>` : ''}
+    ${shot.kind === 'discovery' ? `<div class="cinema-evidence-prop" aria-hidden="true"><span>夹进手记</span><i></i><i></i><i></i><b>▤</b></div>` : ''}
+    ${shot.kind === 'lens' ? `<div class="cinema-reaction"><span>我察觉到 · ${cNames[speaker]}</span><strong>${cEscape(LENS_COPY[speaker]?.[shot.from]?.label || '')} → ${cEscape(observation?.label || '')}</strong></div>` : ''}
+    ${shot.kind === 'counter' ? '<div class="cinema-counter-cue">Rochester · 另一种解释</div>' : ''}
+  </section>`;
+}
+export function cinemaPlayerView() {
+  return `<section class="cinema" id="cinema" aria-label="互动动画播放器"><div id="cinema-frame" tabindex="0" aria-label="动画舞台；空格显示整句或继续"></div>
+    <section class="cinema-dialogue" aria-label="本句对白"><div class="cinema-dialogue-heading"><strong id="cinema-speaker"></strong><span id="cinema-kind"></span></div>
+      <p id="cinema-direction"></p><p class="cinema-line" id="cinema-line" aria-hidden="true"></p><p id="cinema-accessible" class="sr-only"></p><div id="cinema-quotes"></div>
+    </section><nav class="cinema-controls" aria-label="演出控制">
+      <button type="button" data-cinema="next" class="cinema-next">显示整句 →</button>
+      <button type="button" data-cinema="auto" aria-pressed="false">自动播放</button>
+      <button type="button" data-cinema="pause" aria-pressed="false">暂停动画</button>
+      <button type="button" data-cinema="skip">跳过本段</button>
+      <button type="button" data-cinema="replay">重播本场</button>
+      <button type="button" data-cinema="reduce" aria-pressed="false">减少动态</button>
+    </nav><p class="cinema-status" id="cinema-status"></p></section>`;
+}
+
+/** Owns precisely one RAF; detaching, pausing and hiding the page cancel it.
+ * Per-glyph updates touch a single text node, not the form or the app tree. */
+export class CinemaDirector {
+  playback = new CinemaPlayback();
+  auto = false;
+  paused = false;
+  reduced = false;
+  root = null;
+  raf = null;
+  epoch = 0;
+  elapsed = 0;
+  dwell = 0;
+  last = null;
+  lastAnnounced = null;
+  renderedShot = null;
+  cursorPersistent = true;
+  constructor({ storage, reduced = false, window: win = globalThis.window } = {}) {
+    this.storage = storage; this.win = win; this.systemReduced = reduced;
+    const settings = cRead(storage, MOTION_KEY);
+    this.userReduced = settings?.reduced === true; this.paused = settings?.paused === true;
+    this.reduced = reduced || this.userReduced;
+  }
+  get active() { return this.playback.active; }
+  sync(state, options = {}) {
+    const changed = this.playback.sync(state, { saved: cRead(this.storage, CURSOR_KEY), ...options });
+    if (changed) { this.elapsed = 0; this.dwell = 0; this.persist(); }
+    return changed;
+  }
+  persist() { if (!this.playback.story) return; this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, this.playback.serialize()); }
+  clear() {
+    this.detach(); this.playback.clear(); this.auto = false; this.lastAnnounced = null;
+    try { this.storage?.removeItem(CURSOR_KEY); } catch { /* Denial is nonfatal. */ }
+  }
+  detach() {
+    this.cancel(); this.root = null; this.renderedShot = null;
+  }
+  cancel() {
+    this.epoch++;
+    if (this.raf !== null) this.win.cancelAnimationFrame(this.raf);
+    this.raf = null; this.last = null;
+  }
+  attach(root, { portrait, announce = () => {}, onBoundary = () => {}, busy = false, suspended = false } = {}) {
+    this.detach(); if (!root) return;
+    this.root = root; this.portrait = portrait; this.announce = announce; this.onBoundary = onBoundary; this.busy = busy; this.suspended = suspended;
+    this.draw(); this.schedule();
+  }
+  draw() {
+    if (!this.root || !this.playback.current) return;
+    const shot = this.playback.current, root = this.root;
+    if (this.reduced) this.playback.reveal();
+    root.classList.toggle('is-talking', this.active && !this.playback.lineComplete);
+    root.dataset.playing = String(this.active); root.dataset.auto = String(this.auto);
+    root.classList.toggle('is-paused', this.paused || this.busy || this.suspended || !!this.win.document.hidden);
+    root.classList.toggle('is-reduced', this.reduced);
+    if (this.renderedShot !== shot.id) {
+      const frame = root.querySelector('#cinema-frame');
+      const focused = this.win.document.activeElement === frame;
+      frame.innerHTML = frameView(shot, this.portrait); this.renderedShot = shot.id;
+      root.querySelector('#cinema-speaker').textContent = ['narrative', 'discovery'].includes(shot.kind) ? '我的记忆 · Bertha' : cNames[shot.speaker];
+      root.querySelector('#cinema-kind').textContent = ({ narrative: '旁白', discovery: '调查记录', player: '我的原话', npc: '对话记录', counter: '反制 · 真实引用', lens: '看法变化' })[shot.kind] || '记录';
+      root.querySelector('#cinema-direction').textContent = shot.stageDirection;
+      root.querySelector('#cinema-accessible').textContent = shot.text;
+      root.querySelector('#cinema-quotes').innerHTML = shot.quotes.map(q => `<blockquote><a href="#m-${cEscape(q.id)}" data-quote="${cEscape(q.id)}">你曾说 · 第${cDay[q.day - 1]}天</a><p>${cEscape(q.text)}</p></blockquote>`).join('');
+      if (this.lastAnnounced !== shot.id && !this.busy) {
+        this.announce(`${root.querySelector('#cinema-speaker').textContent}：${shot.text}`); this.lastAnnounced = shot.id;
+      }
+      if (focused) frame.focus({ preventScroll: true });
+    }
+    root.querySelector('#cinema-line').textContent = glyphs(shot.text).slice(0, this.playback.revealed).join('');
+    root.querySelector('[data-cinema=next]').textContent = !this.playback.lineComplete ? '显示整句 →' : this.playback.index === this.playback.shots.length - 1 ? '结束本段 →' : '下一句 →';
+    root.querySelector('[data-cinema=next]').disabled = !this.active || this.busy;
+    root.querySelector('[data-cinema=skip]').disabled = !this.active || this.busy;
+    root.querySelector('[data-cinema=replay]').disabled = this.active || this.busy;
+    const auto = root.querySelector('[data-cinema=auto]');
+    auto.setAttribute('aria-pressed', String(this.auto)); auto.textContent = this.auto ? '关闭自动' : '自动播放'; auto.disabled = !this.active || this.reduced || this.busy;
+    const pause = root.querySelector('[data-cinema=pause]');
+    pause.setAttribute('aria-pressed', String(this.paused)); pause.textContent = this.paused ? '恢复动画' : '暂停动画'; pause.disabled = this.reduced || this.busy;
+    const reduce = root.querySelector('[data-cinema=reduce]');
+    reduce.setAttribute('aria-pressed', String(this.reduced)); reduce.textContent = this.systemReduced ? '系统：减少动态' : this.userReduced ? '恢复动态效果' : '减少动态'; reduce.disabled = this.systemReduced || this.busy;
+    root.querySelector('#cinema-status').textContent = (this.busy ? '正在等待服务端确认；不会预演尚未发生的结果。' : this.active ? (this.paused ? '演出已暂停。仍可手动继续或跳过。' : '演出中 · 空格或按钮继续；跳过只结束播放，不消耗行动。') : '轮到我了。调查、选材料，再用自己的话说。') + (!this.cursorPersistent ? ' 浏览器未允许记住播放位置；不影响服务器存档。' : '');
+  }
+  schedule() {
+    if (!this.root || this.raf !== null || !this.active || this.paused || this.busy || this.suspended || this.reduced || this.win.document.hidden) return;
+    const epoch = this.epoch;
+    this.raf = this.win.requestAnimationFrame(now => {
+      this.raf = null;
+      if (epoch !== this.epoch || !this.root) return;
+      const dt = this.last === null ? 0 : Math.min(100, Math.max(0, now - this.last)); this.last = now;
+      if (!this.playback.lineComplete) {
+        this.elapsed += dt;
+        if (this.elapsed >= 28) {
+          this.playback.reveal(this.playback.revealed + Math.floor(this.elapsed / 28)); this.elapsed %= 28;
+          this.draw();
+          if (this.playback.lineComplete) this.persist();
+        }
+      } else if (this.auto) {
+        this.dwell += dt;
+        // Autoplay never calls game actions, and waits for all visible prose,
+        // including quotations, before proceeding. Manual control has no timer.
+        const quoteLength = this.playback.current.quotes.reduce((n, q) => n + glyphs(q.text).length, 0);
+        const wait = Math.max(1800, (this.playback.length + quoteLength) * 90);
+        if (this.dwell >= wait) { this.handle('next'); return; }
+      }
+      if (!this.playback.lineComplete || this.auto) this.schedule();
+    });
+  }
+  handle(action) {
+    if (this.busy) return;
+    const wasActive = this.active;
+    this.cancel(); this.elapsed = 0; this.dwell = 0;
+    if (action === 'next') this.playback.next();
+    if (action === 'skip') { this.playback.skip(); this.auto = false; }
+    if (action === 'replay') { this.playback.replayScene(); this.auto = false; }
+    if (action === 'auto' && !this.reduced) { this.auto = !this.auto; this.paused = false; }
+    if (action === 'pause') this.paused = !this.paused;
+    if (action === 'reduce' && !this.systemReduced) {
+      this.userReduced = !this.userReduced; this.reduced = this.userReduced; this.auto = false;
+    }
+    if (!this.active) this.auto = false;
+    if (['reduce', 'pause', 'auto'].includes(action)) cWrite(this.storage, MOTION_KEY, { paused: this.paused, reduced: this.userReduced });
+    this.persist();
+    if (wasActive !== this.active) this.onBoundary();
+    else { this.draw(); this.schedule(); }
+  }
+  setSystemReduced(value) {
+    this.systemReduced = value; this.reduced = value || this.userReduced; this.auto = false;
+    this.cancel(); this.draw(); this.persist(); this.schedule();
+  }
+  visibilityChanged() {
+    this.cancel(); this.auto = false; this.persist(); this.draw(); this.schedule();
+  }
+}
