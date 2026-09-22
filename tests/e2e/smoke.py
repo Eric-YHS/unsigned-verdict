@@ -8,6 +8,7 @@ suite tests those response contracts separately. Browser policy is never changed
 """
 from __future__ import annotations
 import hashlib
+from contextlib import closing
 import sqlite3
 import base64
 import http.cookiejar
@@ -17,6 +18,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -49,7 +51,8 @@ class LocalApi:
             response = self.opener.open(request, timeout=140)
         except urllib.error.HTTPError as exc:
             response = exc
-        result = {'status': response.status, 'body': response.read().decode(), 'headers': dict(response.headers)}
+        with response:
+            result = {'status': response.status, 'body': response.read().decode(), 'headers': dict(response.headers)}
         if self.fail_after_commit and path == '/api/action' and result['status'] == 200:
             self.fail_after_commit = False
             raise RuntimeError('测试注入：行动已记录，但网络响应丢失。可重试同一行动。')
@@ -60,6 +63,7 @@ class BrowserSmoke(unittest.TestCase):
     def setUpClass(cls):
         cls.reference_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'docs/screenshots').glob('*.png')}
         cls.temp = tempfile.TemporaryDirectory(prefix='unsigned-verdict-e2e-')
+        cls.addClassCleanup(cls.temp.cleanup)
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
         cls.base = f'http://127.0.0.1:{port}'
@@ -68,29 +72,38 @@ class BrowserSmoke(unittest.TestCase):
                'RATE_NEW_SESSIONS_PER_HOUR': '200', 'RATE_GLOBAL_NEW_SESSIONS_PER_HOUR': '300',
                'DATABASE_PATH': str(Path(cls.temp.name) / 'save.sqlite')}
         cls.server = subprocess.Popen(['node', 'server/index.mjs'], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.addClassCleanup(cls.stop_server)
         for _ in range(60):
             try:
-                urllib.request.urlopen(cls.base + '/api/health', timeout=1); break
+                with urllib.request.urlopen(cls.base + '/api/health', timeout=1) as response:
+                    response.read()
+                break
             except Exception:
                 time.sleep(.1)
         else:
-            cls.server.terminate(); raise RuntimeError('Test server failed to start')
+            raise RuntimeError('Test server failed to start')
         cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
         executable = os.getenv('CHROME_PATH') or shutil.which('chromium') or shutil.which('google-chrome')
         cls.browser = cls.pw.chromium.launch(headless=True, **({'executable_path': executable} if executable else {}), args=['--no-sandbox'])
+        cls.addClassCleanup(cls.browser.close)
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     @classmethod
+    def stop_server(cls):
+        # Only this suite's child PID, never process-name-wide cleanup.
+        if cls.server.poll() is None:
+            cls.server.terminate()
+            try: cls.server.wait(timeout=10)
+            except subprocess.TimeoutExpired: cls.server.kill(); cls.server.wait(timeout=10)
+    @classmethod
     def tearDownClass(cls):
-        cls.browser.close(); cls.pw.stop(); cls.server.terminate()
-        try: cls.server.wait(timeout=10)
-        except subprocess.TimeoutExpired: cls.server.kill(); cls.server.wait()
-        cls.temp.cleanup()
         if not UPDATE_REFERENCES:
             after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'docs/screenshots').glob('*.png')}
             if cls.reference_hashes != after:
                 raise AssertionError('Browser tests modified checked-in screenshot references')
     def setUp(self):
         self.context = self.browser.new_context(viewport={'width':1440, 'height':1050}, reduced_motion='reduce')
+        self.addCleanup(self.context.close)
         self.page = self.context.new_page()
         self.page.set_default_timeout(8000)
         self.errors = []
@@ -100,14 +113,13 @@ class BrowserSmoke(unittest.TestCase):
         if BRIDGE: self.page.expose_function('__verdictLocalApi', self.api)
         self.load()
     def tearDown(self):
-        self.context.close()
         self.assertEqual(self.errors, [], 'Unexpected browser JavaScript errors')
     def load(self, enter=True, suffix=""):
         if not BRIDGE:
             self.page.goto(self.base + suffix, wait_until='networkidle')
         else:
             html = (ROOT / 'public/index.html').read_text()
-            html = html.replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
+            html = html.replace('<link rel="stylesheet" href="/scenes.css">', '').replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
             self.page.set_content(html)
             self.page.add_style_tag(content=(ROOT / 'public/styles.css').read_text())
             prologue_css = (ROOT / 'public/prologue.css').read_text()
@@ -117,6 +129,9 @@ class BrowserSmoke(unittest.TestCase):
                 asset_urls['/assets/prologue/' + asset.name] = 'data:' + mime + ';base64,' + base64.b64encode(asset.read_bytes()).decode()
             for url, data in asset_urls.items(): prologue_css = prologue_css.replace(url, data)
             self.page.add_style_tag(content=prologue_css)
+            scenes_css = (ROOT / 'public/scenes.css').read_text()
+            for url, data in asset_urls.items(): scenes_css = scenes_css.replace(url, data)
+            self.page.add_style_tag(content=scenes_css)
             self.page.evaluate('''() => {
               window.fetch = async (url, options = {}) => {
                 const result = await window.__verdictLocalApi(url, {method: options.method || 'GET', headers: options.headers || {}, body: options.body});
@@ -127,8 +142,11 @@ class BrowserSmoke(unittest.TestCase):
             catalog = (ROOT / 'shared/catalog.mjs').read_text().replace('export ', '')
             prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
+            request_module = (ROOT / 'public/request.mjs').read_text().replace('export ', '')
+            scenes_module = (ROOT / 'public/scenes.mjs').read_text().replace('export ', '')
+            for url, data in asset_urls.items(): scenes_module = scenes_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{app}\n }}')
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{app}\n }}')
         if not enter: return
         if self.page.locator('#enter-button').is_visible():
             self.page.locator('#enter-button').click()
@@ -318,8 +336,9 @@ class BrowserSmoke(unittest.TestCase):
         self.assertNotIn('audit', exported)
         self.assertTrue(any(m['text'] == '这段记录应该可以直接阅读。' for m in exported['messages']))
         cookie = next(c['value'] for c in self.context.cookies() if c['name'] == 'verdict_session')
-        with sqlite3.connect(Path(self.temp.name) / 'save.sqlite') as db:
+        with closing(sqlite3.connect(Path(self.temp.name) / 'save.sqlite')) as db:
             db.execute('UPDATE sessions SET state=? WHERE token=?', ('{"schemaVersion":99}', hashlib.sha256(cookie.encode()).hexdigest()))
+            db.commit()
         self.load()
         expect(self.page.locator('.error-banner')).to_contain_text('不兼容')
         self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
@@ -458,6 +477,133 @@ class BrowserSmoke(unittest.TestCase):
         self.start()
         self.assertEqual(posts, [{'accessCode': 'integration-test-only'}])
         # No LLM call: the real fixture server is still PreviewNarrator; only health presentation is stubbed.
+
+    def test_20_transport_errors_are_chinese_and_retry_keeps_draft(self):
+        self.start()
+        for name in ['TypeError', 'AbortError', 'TimeoutError']:
+            self.page.evaluate('''name => {
+              const realFetch = window.fetch;
+              window.fetch = async (...args) => {
+                if (String(args[0]) === '/api/action') {
+                  window.fetch = realFetch;
+                  throw name === 'TypeError' ? new TypeError('Failed to fetch') : new DOMException('This operation was aborted', name);
+                }
+                return realFetch(...args);
+              };
+            }''', name)
+            draft = '网络测试原话 · ' + name
+            self.page.locator('#speech').fill(draft)
+            self.page.locator('#speak-form button[type=submit]').click()
+            expect(self.page.locator('.error-banner')).to_contain_text('重试同一行动')
+            text = self.page.locator('.error-banner').inner_text()
+            self.assertNotIn('Failed to fetch', text); self.assertNotIn('aborted', text)
+            expect(self.page.locator('#speech')).to_have_value(draft)
+            expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
+            self.page.locator('[data-action=retry]').click()
+            expect(self.page.locator('.player-message').last).to_contain_text(draft)
+            expect(self.page.locator('#speech')).to_have_value('')
+
+    def test_21_busy_navigation_is_disabled_and_recovers(self):
+        self.start()
+        self.page.evaluate('''() => {
+          const realFetch = window.fetch;
+          window.fetch = async (...args) => {
+            if (String(args[0]) === '/api/action') {
+              await new Promise(resolve => { window.releaseAction = resolve; });
+              window.fetch = realFetch;
+            }
+            return realFetch(...args);
+          };
+        }''')
+        self.page.locator('#speech').fill('忙态期间保留这一句话。')
+        self.page.locator('#speak-form button[type=submit]').click()
+        expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'true')
+        expect(self.page.locator('[data-action=open-prologue]')).to_be_disabled()
+        expect(self.page.locator('.brand')).to_have_attribute('aria-disabled', 'true')
+        expect(self.page.locator('[data-scene-action=speak]')).to_be_disabled()
+        expect(self.page.locator('#announcer')).to_contain_text('正在处理')
+        expect(self.page.locator('.request-status')).to_be_visible()
+        self.page.locator('[data-action=open-prologue]').dispatch_event('click')
+        expect(self.page.locator('.consultation')).to_be_visible()
+        expect(self.page.locator('#dossier-title')).to_have_count(0)
+        self.page.evaluate('window.releaseAction()')
+        expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
+        expect(self.page.locator('[data-action=open-prologue]')).to_be_enabled()
+        self.page.locator('[data-action=open-prologue]').click()
+        expect(self.page.locator('#dossier-title')).to_be_visible()
+
+    def test_22_day2_notes_diary_and_servant_are_real_actions(self):
+        self.start()
+        expect(self.page.locator('[data-scene=day1-consultation]')).to_be_visible()
+        self.advance(); self.advance()
+        expect(self.page.locator('[data-scene=day2-consultation]')).to_be_visible()
+        expect(self.page.locator('.consultation-line')).to_contain_text('你今天觉得自己怎样')
+        self.page.locator('[data-scene-action=notes]').click()
+        expect(self.page.locator('.discovery-message').last).to_contain_text('家属转述')
+        self.advance()
+        expect(self.page.locator('[data-scene=day2-attic]')).to_be_visible()
+        expect(self.page.locator('[data-scene-action=servant]')).to_be_disabled()
+        self.page.locator('[data-scene-action=diary]').click()
+        expect(self.page.locator('.discovery-message').last).to_contain_text('今天也没有人来')
+        expect(self.page.locator('[data-scene-action=servant]')).to_be_enabled()
+        self.page.locator('[data-scene-action=servant]').click()
+        expect(self.page.locator('[data-scene=day2-corridor]')).to_be_visible()
+        expect(self.page.locator('.person-card[data-id=servant]')).to_have_attribute('aria-pressed', 'true')
+        expect(self.page.locator('.evidence-chip')).to_contain_text('家族遗传论')
+        self.speak('我找到母亲的日记了，你见过当年门外的人吗？')
+        expect(self.page.locator('.notice-banner')).to_contain_text('无 AI 预览')
+        expect(self.page.locator('.evidence-card[data-evidence-id=heredity] summary')).not_to_contain_text('物证与证词')
+        self.page.screenshot(path=str(SCREENSHOTS / 'day2-servant.png'), full_page=True)
+        self.load(); self.start()
+        expect(self.page.locator('[data-scene=day2-corridor]')).to_be_visible()
+        expect(self.page.locator('.player-message').last).to_contain_text('母亲的日记')
+
+    def test_23_scene_portrait_and_prologue_contrast(self):
+        self.load(enter=False)
+        ratios = self.page.evaluate('''() => {
+          const rgb = value => value.match(/[\\d.]+/g).slice(0,3).map(Number);
+          const lum = value => rgb(value).map(v=>{v/=255; return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+          return ['.game-promise','.corner-note','.title-screen .mode-note'].map(selector=>{
+            const c=getComputedStyle(document.querySelector(selector));
+            const a=lum(c.color),b=lum(c.backgroundColor);
+            return {selector,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),background:c.backgroundColor,opacity:c.opacity};
+          });
+        }''')
+        for item in ratios:
+            self.assertGreaterEqual(item['ratio'], 4.5, item)
+            self.assertNotEqual(item['background'], 'rgba(0, 0, 0, 0)')
+            self.assertEqual(item['opacity'], '1')
+        self.page.locator('#enter-button').click(); self.page.locator('#consultation-button').click(); self.start()
+        self.page.set_viewport_size({'width':390, 'height':844})
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
+        self.advance(); self.advance()
+        expect(self.page.locator('[data-scene-action=notes]')).to_be_visible()
+        self.page.locator('[data-scene-action=notes]').click()
+        self.page.screenshot(path=str(SCREENSHOTS / 'day2-consultation-mobile.png'), full_page=True)
+        self.advance(); self.page.locator('[data-scene-action=diary]').click(); self.page.locator('[data-scene-action=servant]').click()
+        expect(self.page.locator('#speech')).to_be_enabled()
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
+
+    def test_24_browser_launch_failure_reaps_only_its_child_server(self):
+        child = r"""
+import runpy
+cls = runpy.run_path('tests/e2e/smoke.py')['BrowserSmoke']
+try:
+    cls.setUpClass()
+except Exception:
+    server = cls.server
+    cls.doClassCleanups()
+    assert server.poll() is not None, 'Test server leaked after browser launch failure'
+    assert not cls.tearDown_exceptions, 'Class cleanup failed'
+else:
+    cls.doClassCleanups()
+    raise AssertionError('Expected invalid browser path to fail')
+"""
+        result = subprocess.run([sys.executable, '-c', child], cwd=ROOT,
+            env={**os.environ, 'CHROME_PATH':str(ROOT / 'missing-test-browser')},
+            capture_output=True, text=True, timeout=25)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(self.server.poll(), 'Must not stop a different suite server')
 
 if __name__ == '__main__':
     print('Browser mode:', 'offline DOM loading + real local HTTP API bridge' if BRIDGE else 'normal browser navigation')

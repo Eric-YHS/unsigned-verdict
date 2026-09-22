@@ -4,6 +4,7 @@ import { validate, TURN_SCHEMA, COUNTER_SCHEMA } from '../shared/schema.mjs';
 import { AMBIENCE, EVIDENCE, ENDINGS, OBJECTS, PERSONAS } from './content.mjs';
 
 import { GameError } from './errors.mjs';
+import { openingBeats } from './scenes.mjs';
 import { withinSignal } from './deadline.mjs';
 export { GameError } from './errors.mjs';
 export function addMessage(state, kind, text, extra = {}) {
@@ -19,13 +20,26 @@ export function createGame(mode = 'preview') {
     messages: [], audit: [], notice: null,
   };
   addMessage(state, 'narrative', DAYS[0].text);
-  addMessage(state, 'npc', 'Bertha 夫人，我听说你有些困扰。不必急着回答，我会在这里观察几天。', { speaker: 'doctor' });
-  addMessage(state, 'narrative', '他看我的眼神，像在看一个病例。Rochester 已经跟他讲过他的版本了。但我的话，还没有被写下。');
+  appendOpening(state);
   return state;
+}
+function appendOpening(state) {
+  for (const [kind, text, speaker] of openingBeats(state.day, state.phase)) {
+    addMessage(state, kind, text, speaker ? { speaker } : {});
+  }
+}
+// The phase restriction applies only to the first available day, so missed
+// investigations remain reachable later and old v1 saves require no migration.
+export function released(state, item) {
+  return !!item && (state.day > item.day || (state.day === item.day && (!item.phase || state.phase === item.phase)));
+}
+export function canAskTestimony(state, evidenceId) {
+  if (evidenceId === 'heredity') return released(state, EVIDENCE.heredity) && state.fragments.includes('mother-journal');
+  return physicalReady(state, evidenceId);
 }
 export function physicalReady(state, evidenceId) {
   const evidence = EVIDENCE[evidenceId];
-  return !!evidence && state.day >= evidence.day && evidence.groups.some(group => group.every(id => state.fragments.includes(id)));
+  return released(state, evidence) && evidence.groups.some(group => group.every(id => state.fragments.includes(id)));
 }
 export function completeEvidence(state, evidenceId) {
   return physicalReady(state, evidenceId) && !!state.testimonies[evidenceId];
@@ -56,10 +70,10 @@ export function publicState(state) {
       id, title: EVIDENCE[id].title, subtitle: EVIDENCE[id].subtitle,
       status: completeEvidence(state, id) ? 'complete' : 'fragment',
       content: completeEvidence(state, id) ? EVIDENCE[id].content : null,
-      physicalReady: physicalReady(state, id), testimony: state.testimonies[id] ?? null,
+      canAskTestimony: canAskTestimony(state, id), physicalReady: physicalReady(state, id), testimony: state.testimonies[id] ?? null,
       fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => ({ id: key, title: OBJECTS[key].title, text: OBJECTS[key].text })),
     })),
-    objects: Object.entries(OBJECTS).filter(([, item]) => item.day <= state.day && item.place === state.location)
+    objects: Object.entries(OBJECTS).filter(([, item]) => released(state, item) && item.place === state.location && placeOpen(item.place, state.day, state.phase))
       .map(([id, item]) => ({ id, title: item.title, examined: state.messages.some(m => m.objectId === id) })),
   };
 }
@@ -71,8 +85,8 @@ export function buildContext(state, action) {
     evidence: knownEvidenceIds(state).map(id => ({
       id, title: EVIDENCE[id].title, status: completeEvidence(state, id) ? 'complete' : 'fragment',
       fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => OBJECTS[key].text),
-      canAskTestimony: physicalReady(state, id), witnesses: EVIDENCE[id].witnesses,
-      witnessKnowledge: physicalReady(state, id) ? EVIDENCE[id].witnessKnowledge : null,
+      canAskTestimony: canAskTestimony(state, id), witnesses: EVIDENCE[id].witnesses,
+      witnessKnowledge: canAskTestimony(state, id) ? EVIDENCE[id].witnessKnowledge : null,
       content: completeEvidence(state, id) ? EVIDENCE[id].content : null,
       effective: EVIDENCE[id].effective, useNotes: EVIDENCE[id].useNotes,
     })),
@@ -170,10 +184,10 @@ async function speak(state, action, narrator, signal) {
     if (intent.strategy === 'ask_testimony') {
       for (const item of proposal.testimony) {
         const ev = EVIDENCE[item.evidenceId];
-        if (!physicalReady(state, item.evidenceId) || !ev.witnesses.includes(action.target) || !intent.evidenceIds.includes(item.evidenceId)) { rejected = true; continue; }
+        if (!canAskTestimony(state, item.evidenceId) || !ev.witnesses.includes(action.target) || !intent.evidenceIds.includes(item.evidenceId)) { rejected = true; continue; }
         if (!state.testimonies[item.evidenceId]) {
           state.testimonies[item.evidenceId] = { speaker: action.target, text: item.text, day: state.day, messageId: player.id };
-          addMessage(state, 'discovery', `我把${NPCS[action.target].name}的证词记在“${ev.title}”旁边。物证与证词现在可以一起被带入对话。`, { evidenceId: item.evidenceId });
+          addMessage(state, 'discovery', `我把${NPCS[action.target].name}的证词记在“${ev.title}”旁边。${completeEvidence(state, item.evidenceId) ? '物证与证词现在可以一起被带入对话。' : '证词已记下，但物证仍需对照补齐；此刻还不是完整证据。'}`, { evidenceId: item.evidenceId });
         }
       }
     }
@@ -233,7 +247,7 @@ export async function applyAction(original, action, narrator, { signal } = {}) {
     addMessage(state, 'narrative', AMBIENCE[action.location]);
   } else if (action.type === 'investigate') {
     const item = OBJECTS[action.objectId];
-    if (!item || item.place !== state.location || item.day > state.day || !placeOpen(item.place, state.day, state.phase)) throw new GameError('这件物品现在无法调查。');
+    if (!item || item.place !== state.location || !released(state, item) || !placeOpen(item.place, state.day, state.phase)) throw new GameError('这件物品现在无法调查。');
     const repeat = state.messages.some(m => m.objectId === action.objectId);
     if (item.evidence && !state.fragments.includes(action.objectId)) state.fragments.push(action.objectId);
     addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${item.text}`, { objectId: action.objectId, evidenceId: item.evidence });
@@ -241,12 +255,15 @@ export async function applyAction(original, action, narrator, { signal } = {}) {
   else if (action.type === 'advance') {
     if (state.day === 5) throw new GameError('今天是鉴定日。请在客厅作最后陈述，或请求鉴定。');
     if (state.phase === 'day') {
+      if (state.day === 1 && state.location === 'parlor') addMessage(state, 'npc', '今天就到这里。明天上午，我们继续。', { speaker: 'doctor' });
       state.phase = 'night'; state.location = 'attic';
-      addMessage(state, 'narrative', state.day === 1 ? '夜深了，玛丽来到阁楼门口。白天那些说不出口的话，此刻可以慢慢说。明夜，书房里的旧文件也许会给我新的问题。' : '客厅的灯熄了。我回到阁楼。夜里仍有纸页可翻，也有可能愿意停下的脚步声。');
+      if (state.day <= 2) appendOpening(state);
+      else addMessage(state, 'narrative', '客厅的灯熄了。我回到阁楼。夜里仍有纸页可翻，也有可能愿意停下的脚步声。');
     } else {
       state.day += 1; state.phase = 'day'; state.location = 'parlor';
       for (const npc of Object.values(state.npcs)) if (npc.isolatedUntilDay != null && npc.isolatedUntilDay < state.day) npc.isolatedUntilDay = null;
       addMessage(state, 'narrative', DAYS[state.day - 1].text);
+      appendOpening(state);
     }
   } else if (action.type === 'adjudicate') {
     if (state.day !== 5 || state.location !== 'parlor') throw new GameError('最终鉴定在第五天的客厅进行。');

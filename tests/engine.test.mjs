@@ -46,9 +46,10 @@ test('location and evidence day gates are server-authoritative', async () => {
   const h = harness();
   await assert.rejects(h.move('study'), /无法前往/);
   await h.advance(); await h.move('study');
-  await assert.rejects(h.inspect('father-letter'), /无法调查/);
+  await h.inspect('father-letter'); // Day 1 night prepares the Day 2 consultation.
   await assert.rejects(h.move('garden'), /无法前往/);
-  assert.equal(h.state.fragments.length, 0);
+  assert.deepEqual(h.state.fragments, ['father-letter']);
+  assert.equal(completeEvidence(h.state, 'motive'), false);
 });
 test('inspection cannot manufacture a full evidence item', async () => {
   const h = harness(); await h.advance(); await h.advance(); await h.advance(); await h.move('study'); await h.inspect('father-letter');
