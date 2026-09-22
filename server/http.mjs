@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { serveStatic } from './static.mjs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyAction, createGame, GameError, publicState } from './engine.mjs';
@@ -178,12 +178,9 @@ export function createApplication({ store, narrator, config, rateLimits = true }
         let decoded;
         try { decoded = decodeURIComponent(path); } catch { throw new GameError('路径无效。'); }
         file = resolve(ROOT, 'public', `.${decoded}`);
-        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !["/app.mjs", "/styles.css", "/favicon.svg", "/prologue.mjs", "/prologue.css", "/assets/prologue/bertha-mask.webp", "/assets/prologue/doctor-mask.webp", "/assets/prologue/dossier.avif", "/assets/prologue/manor.avif", "/assets/prologue/rochester-mask.webp", "/assets/prologue/servant-mask.webp"].includes(decoded)) throw new GameError('未找到页面。', 404);
+        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !["/request.mjs", "/scenes.mjs", "/scenes.css", "/app.mjs", "/styles.css", "/favicon.svg", "/prologue.mjs", "/prologue.css", "/assets/prologue/bertha-mask.webp", "/assets/prologue/doctor-mask.webp", "/assets/prologue/dossier.avif", "/assets/prologue/manor.avif", "/assets/prologue/rochester-mask.webp", "/assets/prologue/servant-mask.webp"].includes(decoded)) throw new GameError('未找到页面。', 404);
       }
-      let bytes;
-      try { bytes = await readFile(file); } catch { throw new GameError('未找到页面。', 404); }
-      res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream', 'Content-Length': bytes.length, 'Cache-Control': 'no-cache' });
-      return res.end(req.method === 'HEAD' ? undefined : bytes);
+      return await serveStatic(req, res, file, MIME[extname(file)] || 'application/octet-stream');
     } catch (error) {
       const status = error instanceof GameError ? error.status : 500;
       if (status === 429) res.setHeader('Retry-After', String(error.retryAfter || 60));

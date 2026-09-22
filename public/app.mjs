@@ -1,3 +1,5 @@
+import { requestJson } from '/request.mjs';
+import { sceneView } from '/scenes.mjs';
 import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
 import { DAYS, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
 let entryPage = new URLSearchParams(window.location.search).get('screen') === 'dossier' ? 'dossier' : 'title';
@@ -54,15 +56,11 @@ const modeLabel = () => health?.mode === 'ai' ? 'AI 已配置' : '无 AI · 预�
 const announce = text => { $('#announcer').textContent = text; };
 
 async function api(path, method = 'GET', body) {
-  const response = await fetch(`/api${path}`, {
+  return requestJson(`/api${path}`, {
     method, credentials: 'same-origin', signal: AbortSignal.timeout(path === '/action' ? Math.min(60000, Math.max(1000, health?.actionTimeoutMs || 30000)) + 10000 : 10000),
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'UnsignedVerdict' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  let data;
-  try { data = await response.json(); } catch { throw new Error('服务器没有返回完整响应。可安全重试同一行动。'); }
-  if (!response.ok) { const err = new Error(data.error || '请求暂未完成。'); err.status = response.status; err.code = data.code; throw err; }
-  return data;
 }
 function archArt(className = '') {
   return `<div class="arch-art ${className}" aria-hidden="true"><div class="art-grain"></div><div class="moon"></div><div class="far-tree tree-one"></div><div class="far-tree tree-two"></div><div class="arch-frame"><div class="arch-pane"><div class="crossbar"></div><div class="pane-mist"></div></div></div><div class="window-shadow"></div><div class="floor-line"></div><div class="letter-art"><span></span><span></span><span></span><i></i></div><div class="chair-art"></div><div class="art-number">V</div></div>`;
@@ -91,6 +89,8 @@ function locationPanel() {
   }).join('')}</nav><div class="time-panel"><span class="tiny-star">✳</span><p>${game.day === 5 ? '纸已铺好。<br>最后的话，仍由我说。' : game.phase === 'day' ? '白昼留给他们的问询，<br>夜晚留给我的寻找。' : '夜色会过去。<br>未问出的话，可以留到明天。'}</p>${game.day < 5 ? `<button class="secondary-button advance-button" data-action="advance" ${busy || game.ending ? 'disabled' : ''}>${game.phase === 'day' ? '等到夜晚' : '迎来明日'} <span>→</span></button>` : `<button class="secondary-button advance-button" data-action="adjudicate" ${busy || game.ending || game.location !== 'parlor' ? 'disabled' : ''}>请求最终鉴定 <span>→</span></button>`}<small>${game.day === 5 ? '请求鉴定前，仍可继续对话。' : '推进时段不会自动改变任何人的立场。'}</small></div><div class="save-note"><i></i> 自动存档 · 闲置七天过期<button class="text-button" data-action="delete">删除我的存档</button></div></aside>`;
 }
 function sceneBanner() {
+  const scene = sceneView(game, busy);
+  if (scene) return scene;
   return `<section class="scene-banner"><div class="scene-copy"><span class="eyebrow">${escape(LOCATIONS[game.location].english)} / ${phaseName(game.phase)}</span><h1>${escape(DAYS[game.day - 1].subtitle)}</h1><p>${game.location === 'parlor' ? '我坐在他们对面。我的声音，应该比笔尖更早抵达。' : escape(LOCATIONS[game.location].hint)}</p></div>${archArt('scene-art')}<span class="scene-index">0${game.day}</span></section>`;
 }
 function messageHtml(message) {
@@ -117,7 +117,7 @@ function journalTab() {
   return `<section class="journal-content"><div class="tab-introduction"><span class="eyebrow">MY VERSION</span><h2>这是我留下的记录。</h2><p>没有分数，也没有被系统标记的真相。只有说过的话与看法的变化。</p><div class="journal-downloads"><button class="small-button" data-action="export">下载可读手记（Markdown）</button><button class="text-button" data-action="export-json">下载原始记录（JSON）</button></div></div>${game.evidence.length ? game.evidence.map(ev => `<article class="journal-evidence"><h3>${escape(ev.title)}</h3><small>${ev.status === 'complete' ? '物证与证词已放在一起' : '仍待印证的物证'}</small>${ev.fragments.map(f => `<h4>${escape(f.title)}</h4><p>${escape(f.text)}</p>`).join('')}${ev.testimony ? `<blockquote><strong>${escape(NPCS[ev.testimony.speaker].name)}的证词</strong><p>${escape(ev.testimony.text)}</p></blockquote>` : '<p class="muted">我还需要询问相关的见证者。</p>'}${ev.content ? `<p class="journal-reflection">${escape(ev.content)}</p>` : ''}</article>`).join('') : '<div class="empty-state"><span>✎</span><p>手记还没有夹进任何材料。</p><small>先去看看这所房子留下了什么。</small></div>'}<h3 class="history-title">我感受到的变化</h3>${Object.entries(game.npcs).filter(([, npc]) => npc.history.length).map(([id, npc]) => `<article class="lens-history"><h4>${escape(NPCS[id].name)}</h4>${npc.history.map(item => `<p><small>第${dayNames[item.day - 1]}天 · ${item.source === 'bertha' ? '我的话之后' : 'Rochester 介入之后'}</small>${escape(item.reason)}</p>`).join('')}</article>`).join('') || '<p class="muted">目前还没有明确可感的立场变化。</p>'}</section>`;
 }
 function peoplePanel() {
-  return `<aside class="people-panel" aria-label="人物与证据"><div class="section-heading"><span>他人眼中的我</span><span>LENS</span></div><p class="panel-caption">这是他们的看法，不是我的清醒度。</p><div class="people-list">${Object.entries(game.npcs).map(([id, npc]) => `<button class="person-card ${target === id ? 'selected' : ''} ${npc.isolated ? 'isolated' : ''}" data-action="person" data-id="${id}" ${busy || npc.isolated || !npc.place || game.ending ? 'disabled' : ''} aria-pressed="${target === id}">${portrait(id, npc.lens)}<span class="person-info"><span class="person-name">${escape(NPCS[id].name)}${target === id ? '<i></i>' : ''}</span><span class="person-role">${escape(NPCS[id].role)}</span><span class="lens-description">${escape(npc.presentation.label)}</span><span class="person-location">${npc.isolated ? '暂被支开 · 次日再寻机会' : npc.available ? '此刻在场' : npc.place ? `前往${LOCATIONS[npc.place].name} →` : id === 'mary' ? '夜晚来访阁楼' : '此时无法接触'}</span></span></button>`).join('')}</div><div class="lens-observation"><span>我留意到</span><p>${escape(game.npcs[target].presentation.expression)}</p></div><div class="evidence-heading"><div class="section-heading"><span>我的话语材料</span><span>EVIDENCE</span></div><p class="panel-caption">选一份材料，再想想要对谁说。</p></div><div class="evidence-list">${game.evidence.length ? game.evidence.map(ev => `<details class="evidence-card" data-evidence-id="${ev.id}" ${(expandedEvidence.get(ev.id) ?? selectedEvidence.includes(ev.id)) ? 'open' : ''}><summary><span class="evidence-symbol">▤</span><span><strong>${escape(ev.title)}</strong><small>${ev.status === 'complete' ? '物证与证词' : ev.physicalReady ? '有物证，等待证词' : '还需更多物证'}</small></span><span class="detail-plus">＋</span></summary><div class="evidence-body"><p>${escape(ev.subtitle)}</p>${ev.fragments.map(f => `<p class="fragment-text">${escape(f.text)}</p>`).join('')}${ev.testimony ? `<p class="testimony-text">${escape(NPCS[ev.testimony.speaker].name)}：“${escape(ev.testimony.text)}”</p>` : ''}<label class="evidence-select"><input type="checkbox" data-evidence="${ev.id}" ${selectedEvidence.includes(ev.id) ? 'checked' : ''} ${busy || game.ending ? 'disabled' : ''}>带入这次对话${ev.status === 'fragment' ? '（可用于询问）' : ''}</label></div></details>`).join('') : '<div class="empty-evidence"><span>▤</span><p>此刻，只有我的记忆。</p><small>调查环境，让那些被遗漏的事有迹可循。</small></div>'}</div></aside>`;
+  return `<aside class="people-panel" aria-label="人物与证据"><div class="section-heading"><span>他人眼中的我</span><span>LENS</span></div><p class="panel-caption">这是他们的看法，不是我的清醒度。</p><div class="people-list">${Object.entries(game.npcs).map(([id, npc]) => `<button class="person-card ${target === id ? 'selected' : ''} ${npc.isolated ? 'isolated' : ''}" data-action="person" data-id="${id}" ${busy || npc.isolated || !npc.place || game.ending ? 'disabled' : ''} aria-pressed="${target === id}">${portrait(id, npc.lens)}<span class="person-info"><span class="person-name">${escape(NPCS[id].name)}${target === id ? '<i></i>' : ''}</span><span class="person-role">${escape(NPCS[id].role)}</span><span class="lens-description">${escape(npc.presentation.label)}</span><span class="person-location">${npc.isolated ? '暂被支开 · 次日再寻机会' : npc.available ? '此刻在场' : npc.place ? `前往${LOCATIONS[npc.place].name} →` : id === 'mary' ? '夜晚来访阁楼' : '此时无法接触'}</span></span></button>`).join('')}</div><div class="lens-observation"><span>我留意到</span><p>${escape(game.npcs[target].presentation.expression)}</p></div><div class="evidence-heading"><div class="section-heading"><span>我的话语材料</span><span>EVIDENCE</span></div><p class="panel-caption">选一份材料，再想想要对谁说。</p></div><div class="evidence-list">${game.evidence.length ? game.evidence.map(ev => `<details class="evidence-card" data-evidence-id="${ev.id}" ${(expandedEvidence.get(ev.id) ?? selectedEvidence.includes(ev.id)) ? 'open' : ''}><summary><span class="evidence-symbol">▤</span><span><strong>${escape(ev.title)}</strong><small>${ev.status === 'complete' ? '物证与证词' : ev.testimony ? '已有证词，仍需对照物证' : ev.physicalReady ? '有物证，等待证词' : ev.canAskTestimony ? '日记已找到，可向见证者询问' : '还需更多物证'}</small></span><span class="detail-plus">＋</span></summary><div class="evidence-body"><p>${escape(ev.subtitle)}</p>${ev.fragments.map(f => `<p class="fragment-text">${escape(f.text)}</p>`).join('')}${ev.testimony ? `<p class="testimony-text">${escape(NPCS[ev.testimony.speaker].name)}：“${escape(ev.testimony.text)}”</p>` : ''}<label class="evidence-select"><input type="checkbox" data-evidence="${ev.id}" ${selectedEvidence.includes(ev.id) ? 'checked' : ''} ${busy || game.ending ? 'disabled' : ''}>带入这次对话${ev.status === 'fragment' ? '（可用于询问）' : ''}</label></div></details>`).join('') : '<div class="empty-evidence"><span>▤</span><p>此刻，只有我的记忆。</p><small>调查环境，让那些被遗漏的事有迹可循。</small></div>'}</div></aside>`;
 }
 function gameScreen() {
   return `${header(true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status"><span>◌</span>${escape(game.notice)}</div>` : ''}<main id="main" class="game-layout">${locationPanel()}<section class="story-panel">${sceneBanner()}<div class="story-tabs" role="tablist" aria-label="游戏视图">${[['dialogue','对话'],['investigate','调查'],['journal','手记']].map(([id, label]) => `<button role="tab" id="tab-${id}" aria-controls="story-content" aria-selected="${tab === id}" data-action="tab" data-id="${id}">${label}<span>${{ dialogue: 'DIALOGUE', investigate: 'INVESTIGATE', journal: 'JOURNAL' }[id]}</span></button>`).join('')}<span class="perspective-label">BERTHA · 第一人称</span></div><div id="story-content" role="tabpanel" aria-labelledby="tab-${tab}">${tab === 'dialogue' ? dialogueTab() : tab === 'investigate' ? investigateTab() : journalTab()}</div>${game.ending ? '<div class="finished-note">这一版故事已经留下。<button class="text-button" data-action="show-ending">回看结局 ↗</button></div>' : ''}</section>${peoplePanel()}</main><footer class="game-footer"><span>未签的判决 / ${modeLabel()}</span><span>调查 → 询问 → 发声。没有唯一的说服路径。</span><span>你的话，不会被兑换成分数。</span></footer>`;
@@ -135,6 +135,14 @@ function render({ scroll = false, focusSpeech = false } = {}) {
   $('#app').innerHTML = prologueOpen || (!game && entryPage !== 'setup' && !recoveryRequired)
     ? `${errorBox()}${prologueView({ page: entryPage, selected: prologueCharacter, hasGame: !!game, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode })}`
     : game ? game.ending && endingOpen ? endingScreen() : gameScreen() : welcome();
+  // One busy policy for every rendered view, including title and dossier.
+  $('#app').setAttribute('aria-busy', String(busy));
+  if (busy) {
+    $('#app').insertAdjacentHTML('afterbegin', '<div class="request-status" id="request-status">正在处理这一轮操作；回应结束前，导航与行动暂不可用。</div>');
+    document.querySelectorAll('#app button, #app input, #app textarea').forEach(el => { el.disabled = true; el.setAttribute('aria-disabled', 'true'); });
+    document.querySelectorAll('#app a').forEach(el => { el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1'); });
+    announce('正在处理这一轮操作。请在回应结束后继续；草稿会保留。');
+  }
   const transcript = $('#transcript');
   if (transcript) {
     if (scroll || game.messages.length !== lastMessageCount) transcript.scrollTop = transcript.scrollHeight;
@@ -206,6 +214,7 @@ $('#app').addEventListener('submit', event => {
   if (event.target.id === 'speak-form' && draft.trim()) runAction({ type: 'speak', target, text: draft.trim(), evidenceIds: selectedEvidence });
 });
 $('#app').addEventListener('keydown', event => {
+  if (busy) return;
   // Enter alone never submits during Chinese IME composition.
   if (event.target.id === 'speech' && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) { event.preventDefault(); $('#speak-form')?.requestSubmit(); }
   if (event.key === 'Escape' && (prologueOpen || (!game && entryPage === 'dossier'))) {
@@ -224,6 +233,24 @@ $('#app').addEventListener('keydown', event => {
   }
 });
 $('#app').addEventListener('click', async event => {
+  if (busy) { event.preventDefault(); announce('这一轮仍在处理，导航暂不可用。'); return; }
+  const sceneButton = event.target.closest('[data-scene-action]');
+  if (sceneButton && !sceneButton.disabled && game) {
+    const destination = sceneButton.dataset.sceneAction;
+    if (destination === 'speak') { tab = 'dialogue'; target = 'doctor'; persistComposer(); render({ focusSpeech: true }); }
+    if (destination === 'notes') await runAction({ type: 'investigate', objectId: 'medical-notes' });
+    if (destination === 'diary') await runAction({ type: 'investigate', objectId: 'mother-journal' });
+    if (destination === 'attic') await runAction({ type: 'move', location: 'attic' });
+    if (destination === 'servant') {
+      // This explicit button carries a discovered document, never a scripted answer.
+      if (!game.evidence.some(ev => ev.fragments.some(f => f.id === 'mother-journal'))) return;
+      selectedEvidence = [...new Set([...selectedEvidence, 'heredity'])];
+      target = 'servant'; tab = 'dialogue'; persistComposer();
+      if (game.location !== 'corridor') await runAction({ type: 'move', location: 'corridor' });
+      else render({ focusSpeech: true });
+    }
+    return;
+  }
   const character = event.target.closest('[data-character]');
   if (character && !busy) { prologueCharacter = character.dataset.character; render(); $(`#prologue-tab-${prologueCharacter}`)?.focus(); return; }
   const navigation = event.target.closest('[data-prologue-action]');
@@ -265,6 +292,7 @@ $('#app').addEventListener('click', async event => {
   if (action === 'refresh' && !busy) {
     busy = true; needsRefresh = true;
     try {
+      render();
       const oldStory = storyKey(game);
       health = await api('/health'); game = await api('/session');
       if (oldStory && oldStory !== storyKey(game)) clearComposer();
@@ -276,6 +304,7 @@ $('#app').addEventListener('click', async event => {
   if (action === 'delete' && !busy && confirm('永久删除这个浏览器的服务器存档与对话？此操作不能撤销；需要保留时请先下载备份。')) {
     busy = true;
     try {
+      render();
       await api('/session', 'DELETE'); clearComposer(); game = null; savedAvailable = false;
       error = ''; pendingEnvelope = null; recoveryRequired = false; entryPage = 'setup'; prologueOpen = false;
     } catch (err) { error = err.message; sessionError(err); }

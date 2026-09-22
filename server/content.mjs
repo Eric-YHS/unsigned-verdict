@@ -1,7 +1,7 @@
 /** Authoring data. Not served to the browser before discovery. */
 export const EVIDENCE = {
   motive: {
-    title: '经济动机', subtitle: '一桩婚姻，两个版本', day: 2,
+    title: '经济动机', subtitle: '一桩婚姻，两个版本', day: 1, phase: 'night',
     groups: [['father-letter']], witnesses: ['mary', 'servant'],
     effective: ['doctor', 'mary'],
     content: '父亲的旧信把殖民地婚姻与家产连在一起。证人记得，Rochester 来时身无分文。对我而言，这使“为了照顾我”的叙述出现了另一种解释。',
@@ -9,7 +9,7 @@ export const EVIDENCE = {
     useNotes: '医生可质疑丈夫的经济利益；玛丽可把同情转为介入。单用金钱指控不足以让惧怕失业的仆人改变立场。',
   },
   name: {
-    title: '改名真相', subtitle: '被划掉的，只有一个名字吗', day: 2,
+    title: '改名真相', subtitle: '被划掉的，只有一个名字吗', day: 1, phase: 'night',
     groups: [['marriage-copy']], witnesses: ['mary', 'servant'],
     effective: ['doctor', 'mary', 'servant'],
     content: '契约副本上的名字与财产条款一起被修改。证人记得律师在场。这并非一份自动证明谁清醒的答案，却使“只是纪念母亲”的说法值得追问。',
@@ -17,7 +17,7 @@ export const EVIDENCE = {
     useNotes: '医生关注身份被代写；玛丽关注一个人的声音；仆人可被“只需说出亲眼所见，不独自承担指控”说服。',
   },
   heredity: {
-    title: '家族遗传论虚构', subtitle: '母亲的房门，曾经怎样关上', day: 3,
+    title: '家族遗传论虚构', subtitle: '母亲的房门，曾经怎样关上', day: 2, phase: 'night',
     groups: [['mother-journal', 'medical-notes']], witnesses: ['mary', 'servant'],
     effective: ['doctor', 'mary', 'servant'],
     content: '母亲日记的时间线与诊察摘要放在一起，呈现了禁闭之后的恶化。证人的记忆补上了她被隔离的经历。我可以质疑“遗传决定命运”，却不能把日记当作现代医学诊断。',
@@ -36,10 +36,10 @@ export const EVIDENCE = {
 export const OBJECTS = {
   'window': { title: '窗与门锁', place: 'attic', day: 1, evidence: null, text: '雨水沿着玻璃滑下。门锁在外面；窗上的倒影却只属于我。' },
   'blank-verdict': { title: '未签的鉴定书', place: 'parlor', day: 1, evidence: null, text: '姓名栏已经写好，签名处却还是空白。第五天，他们会在这里决定怎样称呼我。' },
-  'father-letter': { title: '父亲的旧信', place: 'study', day: 2, evidence: 'motive', text: '“你哥哥将继承家业……殖民地的那桩婚事，是另一条出路。”信到这里折起。出路是给谁的？我还需要一个记得当时情形的人。' },
-  'marriage-copy': { title: '婚约副本', place: 'study', day: 2, evidence: 'name', text: '旧名字旁留着一道墨痕。新名字、律师的见证栏、财产条款挤在同一页上。谁在签字那天看见了这张纸？' },
-  'mother-journal': { title: '母亲的日记', place: 'attic', day: 3, evidence: 'heredity', text: '“今天也没有人来。门外说，这是为了我的安宁。”后面的字越来越短。我想把这些日期与医生依据的记录放在一起。' },
-  'medical-notes': { title: '诊察记录摘要', place: 'parlor', day: 3, evidence: 'heredity', text: '“家族倾向”四字下面，来源一栏写着家属转述。没有母亲被禁闭之前的独立观察。这份摘要需要与她的日记、目击者的经历相互追问。' },
+  'father-letter': { title: '父亲的旧信', place: 'study', day: 1, phase: 'night', evidence: 'motive', text: '“你哥哥将继承家业……殖民地的那桩婚事，是另一条出路。”信到这里折起。出路是给谁的？我还需要一个记得当时情形的人。' },
+  'marriage-copy': { title: '婚约副本', place: 'study', day: 1, phase: 'night', evidence: 'name', text: '旧名字旁留着一道墨痕。新名字、律师的见证栏、财产条款挤在同一页上。谁在签字那天看见了这张纸？' },
+  'mother-journal': { title: '母亲的日记', place: 'attic', day: 2, phase: 'night', evidence: 'heredity', text: '“今天也没有人来。门外说，这是为了我的安宁。”后面的字越来越短。我想把这些日期与医生依据的记录放在一起。' },
+  'medical-notes': { title: '诊察记录摘要', place: 'parlor', day: 2, evidence: 'heredity', text: '“家族倾向”四字下面，来源一栏写着家属转述。没有母亲被禁闭之前的独立观察。这份摘要需要与她的日记、目击者的经历相互追问。' },
   'invitation': { title: '手提包旁的请柬', place: 'parlor', day: 4, evidence: 'connection', text: '“亲爱的老朋友……”日期在正式邀请鉴定之前。医生与 Rochester 的相识，似乎比他在客厅里告诉我的更早。' },
   'private-letter': { title: '花园石桌上的信', place: 'garden', day: 4, evidence: 'connection', text: '信封已经拆开。落款熟悉，称呼亲近。花园里刚刚消失的脚步声，让我想询问他们是什么时候认识的。' },
 };
