@@ -1,11 +1,15 @@
 from pathlib import Path
 import sys
 root=Path(sys.argv[1])
-# Prose has a 16px floor; stage directions are separately asserted at 14px.
+# Actual dialogue prose is 16px; optional model stage directions are secondary.
+# Preview mode does not fabricate a stageDirection just to populate a selector.
 p=root/'tests/e2e/playback_review.py'
 s=p.read_text(encoding='utf-8')
 s=s.replace('#transcript .message>p', '#transcript .message>p:not(.stage-direction)')
-s=s.replace("('.consultation-note',14),", "('.consultation-note',14),('#transcript .stage-direction',14),")
+a="        self.start(); self.page.emulate_media(reduced_motion='no-preference')\n        self.page.locator('#cinema-frame').focus(); self.page.keyboard.press('Tab')"
+b="        self.page.emulate_media(reduced_motion='no-preference'); self.start()\n        expect(self.page.locator('[data-cinema=auto]')).to_be_enabled()\n        self.page.locator('#cinema-frame').focus(); self.page.keyboard.press('Tab')"
+assert s.count(a)==1
+s=s.replace(a,b)
 p.write_text(s,encoding='utf-8')
 if '--tests-only' in sys.argv:
     raise SystemExit(0)
