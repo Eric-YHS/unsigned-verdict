@@ -18,7 +18,7 @@ let cinemaStorage;
 try { cinemaStorage = window.sessionStorage; } catch { /* Storage denial is supported. */ }
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const director = new CinemaDirector({ storage: cinemaStorage, reduced: motionPreference.matches });
-let presentation = presentationMode(cinemaStorage), cinemaDrawer = null;
+let presentation = presentationMode(cinemaStorage), cinemaDrawer = null, citationReturn = null;
 const animationActive = () => presentation === 'cinema' && director.active;
 const storyKey = state => state ? `${state.id}:${state.messages[0]?.id}` : null;
 function persistComposer() {
@@ -30,7 +30,7 @@ function persistComposer() {
   } catch { draftPersistent = false; } // Storage denial/quota must never break gameplay.
 }
 function clearComposer() {
-  director.clear(); cinemaDrawer = null;
+  director.clear(); cinemaDrawer = null; citationReturn = null;
   draft = ''; selectedEvidence = []; expandedEvidence.clear();
   try { sessionStorage.removeItem(DRAFT_KEY); } catch { draftPersistent = false; }
 }
@@ -79,8 +79,8 @@ function portrait(id, lens) {
   const hair = id === 'mary' ? 'M17 72V28Q18 6 41 8Q65 8 64 31V72L54 57V29Q40 17 28 29V55Z' : id === 'servant' ? 'M19 32Q17 10 40 10Q66 10 62 33L54 24 42 28 30 23Z' : id === 'rochester' ? 'M18 34Q11 6 44 7Q67 6 64 37L56 26 47 19 27 27Z' : 'M20 30Q15 12 40 9Q66 10 61 32L55 24 42 22 27 25Z';
   return `<svg class="portrait portrait-${id}" data-lens="${escape(lens)}" viewBox="0 0 80 90" role="img" aria-label="${escape(NPCS[id].name)}的神态"><rect width="80" height="90" rx="4" fill="currentColor" opacity=".07"/><path d="M5 90Q9 67 31 65L40 75 50 65Q72 68 76 90" fill="currentColor" opacity=".35"/><path d="M32 57v13l8 9 9-9V57" fill="#9c8e75"/><ellipse cx="40" cy="39" rx="21" ry="27" fill="#b6a88e"/><path d="${hair}" fill="#3e4038"/><path d="${brows}" stroke="#43453d" fill="none" stroke-width="2"/><g class="actor-eyes"><path d="M28 39h3m18 0h3" stroke="#5a594b" stroke-width="1.6"/></g><path d="M40 40l-3 9h5" stroke="#5a594b" fill="none" stroke-width="1.6"/><ellipse class="actor-speaking-mouth" cx="40" cy="57" rx="5" ry="1.6" fill="#5a594b"/><path class="actor-mouth" d="${mouth}" stroke="#5a594b" fill="none" stroke-width="1.6"/>${id === 'doctor' ? '<g fill="none" stroke="#4b5149"><ellipse cx="29" cy="40" rx="10" ry="7"/><ellipse cx="51" cy="40" rx="10" ry="7"/><path d="M39 40h2"/></g>' : ''}<path d="M24 68l16 11-9 10M56 68L40 79l9 10" stroke="#c7bea8" opacity=".5" fill="none"/></svg>`;
 }
-function header(inGame = false) {
-  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? `<button class="text-button" data-action="presentation">${presentation === 'cinema' ? '阅读模式' : '动画模式'}</button>` + '<button class="text-button" data-action="open-prologue">人物档案</button><button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
+function header(inGame = false, cinema = false) {
+  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? (cinema ? '' : `<button class="text-button" data-action="presentation">${presentation === 'cinema' ? '阅读模式' : '动画模式'}</button>`) + '<button class="text-button" data-action="open-prologue">人物档案</button><button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
 }
 function errorBox() {
   if (!error) return '';
@@ -137,7 +137,7 @@ function cinemaScreen() {
     : journalTab() + `<div id="transcript" class="transcript" role="log" aria-live="off" aria-label="完整对话记录">${game.messages.map(messageHtml).join('')}</div>`;
   const diary = game.evidence.some(ev => ev.fragments.some(f => f.id === 'mother-journal'));
   const shortcuts = game.objects.map(item => `<button class="small-button" data-action="investigate" data-id="${escape(item.id)}" ${busy ? 'disabled' : ''}>${item.examined ? '再看 · ' : '调查 · '}${escape(item.title)}</button>`).join('');
-  return `${header(true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status">${escape(game.notice)}</div>` : ''}
+  return `${header(true, true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status">${escape(game.notice)}</div>` : ''}
     <main id="main" class="cinema-layout"><header class="cinema-toolbar"><p>第${dayNames[game.day - 1]}天 / ${phaseName(game.phase)} · ${LOCATIONS[game.location].name}</p><nav aria-label="动画游戏菜单"><button data-cinema-drawer="places">场所与调查</button><button data-cinema-drawer="people">人物与材料</button><button data-cinema-drawer="journal">手记与记录</button></nav></header>
       ${cinemaPlayerView()}
       ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${shortcuts}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < 5 ? 'advance' : 'adjudicate'}" ${busy || (game.day === 5 && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === 5 ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${composer()}</section>`}
@@ -150,18 +150,17 @@ function endingScreen() {
 }
 // Remember logical controls, not detached DOM nodes. Never capture global
 // Space/Enter or focus on each glyph/shot: only render and explicit flow edges.
-function rememberFocus() {
-  const el = document.activeElement;
+function rememberFocus(el = document.activeElement) {
   if (!el || !$('#app').contains(el)) return null;
   const scope = el.closest('#cinema-drawer') ? '#cinema-drawer' : '#app';
   let selector = el.id ? `#${CSS.escape(el.id)}` : '';
   if (!selector) {
-    const attrs = ['data-action', 'data-id', 'data-cinema', 'data-cinema-drawer', 'data-cinema-close', 'data-cinema-resume', 'data-cinema-skip-from-drawer', 'data-scene-action', 'data-evidence'];
+    const attrs = ['data-quote', 'data-cinema-reference', 'data-action', 'data-id', 'data-cinema', 'data-cinema-drawer', 'data-cinema-close', 'data-cinema-resume', 'data-cinema-skip-from-drawer', 'data-scene-action', 'data-evidence'];
     selector = attrs.filter(name => el.hasAttribute(name)).map(name => `[${name}="${CSS.escape(el.getAttribute(name))}"]`).join('');
   }
   if (!selector && el.matches('button[type="submit"]') && el.form?.id) selector = `#${CSS.escape(el.form.id)} button[type="submit"]`;
   if (!selector) return null;
-  return { scope, selector, index: [...$(scope).querySelectorAll(selector)].indexOf(el),
+  return { scope, selector, quote: el.hasAttribute('data-quote'), shot: el.closest('#cinema') ? $('[data-shot]')?.dataset.shot : null, index: [...$(scope).querySelectorAll(selector)].indexOf(el),
     start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection };
 }
 function focusElement(el, preserveScroll = false) {
@@ -171,11 +170,15 @@ function focusElement(el, preserveScroll = false) {
   return document.activeElement === el;
 }
 function restoreFocus(saved) {
-  if (!saved || (cinemaDrawer && saved.scope !== '#cinema-drawer')) return false;
+  if (!saved || (cinemaDrawer && saved.scope !== '#cinema-drawer') || (saved.quote && saved.shot && saved.shot !== $('[data-shot]')?.dataset.shot)) return false;
   const el = $(saved.scope)?.querySelectorAll(saved.selector)[saved.index];
   if (!focusElement(el, true)) return false;
   if (Number.isInteger(saved.start) && el.setSelectionRange) el.setSelectionRange(saved.start, saved.end, saved.direction || 'none');
   return true;
+}
+function focusReferenceFallback() {
+  const selectors = presentation === 'cinema' ? ['[data-cinema-reference]:not(:disabled)', '[data-cinema-drawer=journal]'] : ['#transcript', '#story-content', '#tab-journal'];
+  for (const selector of selectors) if (focusElement($(selector))) return;
 }
 function focusCurrentView() {
   // Deletion/expiry removes the old invoker; choose the next valid step instead.
@@ -216,21 +219,26 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
   director.attach($('#cinema'), { portrait, announce, busy, suspended: !!cinemaDrawer,
     onBoundary: () => render({ focusFlow: true }),
   });
+  document.querySelectorAll('#app :disabled, #app [aria-disabled="true"]').forEach(el => { el.tabIndex = -1; });
   const drawer = $('#cinema-drawer');
   if (drawer) {
-    if (animationActive()) drawer.querySelectorAll('[data-action="move"], [data-action="person"], [data-action="investigate"], [data-action="advance"], [data-action="adjudicate"]').forEach(el => { el.disabled = true; });
+    if (animationActive()) drawer.querySelectorAll('[data-action="move"], [data-action="person"], [data-action="investigate"], [data-action="advance"], [data-action="adjudicate"]').forEach(el => { el.disabled = true; el.tabIndex = -1; el.setAttribute('aria-disabled', 'true'); });
     drawer.showModal();
     drawer.addEventListener('cancel', event => { event.preventDefault(); if (!busy) closeCinemaDrawer(); });
   }
   if (!busy) {
     if (focusFlow && !cinemaDrawer) focusCurrentView();
     else if (focusSpeech && !cinemaDrawer) { if (!focusElement($('#speech'))) focusCurrentView(); }
-    else if (savedFocus && !restoreFocus(savedFocus) && !cinemaDrawer) focusCurrentView();
+    else if (savedFocus && !restoreFocus(savedFocus) && !cinemaDrawer) {
+      if (savedFocus.quote) focusReferenceFallback(); else focusCurrentView();
+    }
   }
 }
 function closeCinemaDrawer() {
-  const previous = cinemaDrawer; cinemaDrawer = null; render();
-  document.querySelector(`[data-cinema-drawer="${previous}"]`)?.focus({ preventScroll: true });
+  const previous = cinemaDrawer, reference = citationReturn;
+  cinemaDrawer = null; citationReturn = null; citationReturn = null; render();
+  if (reference) { if (!restoreFocus(reference)) focusReferenceFallback(); }
+  else document.querySelector(`[data-cinema-drawer="${previous}"]`)?.focus({ preventScroll: true });
 }
 function reconcileTarget() {
   if (!game.npcs[target]?.available) target = Object.keys(game.npcs).find(id => game.npcs[id].available) || target;
@@ -246,7 +254,7 @@ async function start() {
 async function runAction(action, retry = false) {
   if (busy || !game) return;
   if (animationActive() && action?.type !== 'restart') { announce('请先继续或跳过当前演出，再进行行动。'); return; }
-  cinemaDrawer = null;
+  cinemaDrawer = null; citationReturn = null;
   if (retry && !pendingEnvelope) {
     error = '没有待重试的行动，可以继续操作。'; needsRefresh = false; render(); return;
   }
@@ -296,8 +304,13 @@ $('#app').addEventListener('submit', event => {
   if (event.target.id === 'start-form') { if (health?.mode === 'ai' && !consent) return; start(); }
   if (event.target.id === 'speak-form' && draft.trim()) runAction({ type: 'speak', target, text: draft.trim(), evidenceIds: selectedEvidence });
 });
+$('#app').addEventListener('focusin', () => director.setQuoteFocus(!!$('#cinema-quotes')?.contains(document.activeElement)));
+$('#app').addEventListener('focusout', () => queueMicrotask(() => director.setQuoteFocus(!!$('#cinema-quotes')?.contains(document.activeElement))));
 $('#app').addEventListener('keydown', event => {
   if (busy) return;
+  if (presentation === 'cinema' && !cinemaDrawer && event.target.closest('#cinema') && !event.target.closest('input, textarea, select, [contenteditable]') && event.key.toLowerCase() === 'a' && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault(); director.handle('manual'); return;
+  }
   if (presentation === 'cinema' && !cinemaDrawer && event.target.id === 'cinema-frame' && [' ', 'Enter'].includes(event.key) && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault(); director.handle('next'); return;
   }
@@ -320,27 +333,29 @@ $('#app').addEventListener('keydown', event => {
 });
 $('#app').addEventListener('click', async event => {
   if (busy) { event.preventDefault(); announce('这一轮仍在处理，导航暂不可用。'); return; }
+  const referenceButton = event.target.closest('[data-cinema-reference]');
+  if (referenceButton && !referenceButton.disabled) { focusElement($('#cinema-quotes [data-quote]')); return; }
   const playbackButton = event.target.closest('[data-cinema]');
   if (playbackButton && !playbackButton.disabled) { director.handle(playbackButton.dataset.cinema); return; }
   const drawerButton = event.target.closest('[data-cinema-drawer]');
-  if (drawerButton) { director.auto = false; cinemaDrawer = drawerButton.dataset.cinemaDrawer; render(); return; }
+  if (drawerButton) { citationReturn = null; director.auto = false; cinemaDrawer = drawerButton.dataset.cinemaDrawer; render(); return; }
   if (event.target.closest('[data-cinema-close]')) { closeCinemaDrawer(); return; }
   if (event.target.closest('[data-cinema-resume]')) {
-    cinemaDrawer = null; render({ focusFlow: true }); return;
+    cinemaDrawer = null; citationReturn = null; render({ focusFlow: true }); return;
   }
   if (event.target.closest('[data-cinema-skip-from-drawer]')) {
     if (!animationActive()) return;
-    cinemaDrawer = null; director.handle('skip'); return;
+    cinemaDrawer = null; citationReturn = null; director.handle('skip'); return;
   }
   if (event.target.closest('[data-action=presentation]')) {
-    presentation = presentation === 'cinema' ? 'reading' : 'cinema'; cinemaDrawer = null;
-    if (presentation === 'reading') director.playback.skip(); else director.playback.replayScene();
+    presentation = presentation === 'cinema' ? 'reading' : 'cinema'; cinemaDrawer = null; citationReturn = null;
+    if (presentation === 'reading') director.playback.skip(); else director.replay();
     director.auto = false; director.persist(); savePresentation(cinemaStorage, presentation);
     render({ focusSpeech: presentation === 'reading' }); if (presentation === 'cinema') $('[data-cinema=next]')?.focus(); return;
   }
   if (event.target.closest('[data-action=replay-ending]') && game?.ending) {
     presentation = 'cinema'; savePresentation(cinemaStorage, presentation); endingOpen = false;
-    director.playback.replayEnding(); director.auto = false; director.persist(); render(); $('[data-cinema=next]')?.focus(); return;
+    director.replay({ ending: true }); render(); $('[data-cinema=next]')?.focus(); return;
   }
   const sceneButton = event.target.closest('[data-scene-action]');
   if (sceneButton && !sceneButton.disabled && game) {
@@ -375,8 +390,12 @@ $('#app').addEventListener('click', async event => {
   const quoted = event.target.closest('[data-quote]');
   if (quoted) {
     event.preventDefault(); const quoteId = quoted.dataset.quote;
-    if (presentation === 'cinema') { cinemaDrawer = 'journal'; render(); }
-    $(`#m-${CSS.escape(quoteId)}`)?.scrollIntoView({ behavior: director.reduced ? 'instant' : 'smooth', block: 'center' }); return;
+    if (presentation === 'cinema' && !cinemaDrawer) {
+      citationReturn = rememberFocus(quoted); cinemaDrawer = 'journal'; render();
+    }
+    const article = $(`#m-${CSS.escape(quoteId)}`);
+    if (!focusElement(article)) { announce('这条引用暂时无法定位，可在完整记录中查阅。'); focusReferenceFallback(); }
+    return;
   }
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
@@ -386,7 +405,7 @@ $('#app').addEventListener('click', async event => {
   if (action === 'move') runAction({ type: 'move', location: id });
   if (action === 'person' && !busy) {
     if (animationActive()) { announce('请先继续或跳过当前演出。'); return; }
-    cinemaDrawer = null; target = id; tab = 'dialogue'; persistComposer();
+    cinemaDrawer = null; citationReturn = null; target = id; tab = 'dialogue'; persistComposer();
     if (!game.npcs[id].available && game.npcs[id].place) await runAction({ type: 'move', location: game.npcs[id].place });
     else render({ focusSpeech: true });
   }

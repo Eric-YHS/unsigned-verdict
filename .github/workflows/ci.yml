@@ -49,5 +49,11 @@ jobs:
         run: python tests/e2e/animation.py
         env:
           VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Replay, keyboard shortcuts, typography and waiting-state regressions
+        run: python tests/e2e/playback_review.py
+      - name: Playback follow-up with response-loss bridge
+        run: python tests/e2e/playback_review.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
       - name: Browser tests must not modify tracked files
         run: git diff --exit-code

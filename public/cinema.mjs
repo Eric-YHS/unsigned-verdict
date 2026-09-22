@@ -36,17 +36,23 @@ export function frameView(shot, portrait = () => '') {
   </section>`;
 }
 export function cinemaPlayerView() {
-  return `<section class="cinema" id="cinema" aria-label="互动动画播放器"><div id="cinema-frame" role="region" tabindex="0" aria-label="动画舞台" aria-describedby="cinema-keyboard-help" aria-keyshortcuts="Space Enter"></div>
+  return `<section class="cinema" id="cinema" aria-label="互动动画播放器"><div id="cinema-frame" role="region" tabindex="0" aria-label="动画舞台" aria-describedby="cinema-keyboard-help" aria-keyshortcuts="Space Enter A"></div>
+    <div id="cinema-request-state" class="cinema-request-state" role="status" hidden><strong>正在等待回应</strong><p>本轮尚未由服务端确认，演出和操作已暂停；不会预演结果。</p></div>
+    <nav class="cinema-quick-controls" aria-label="阅读与播放快捷入口">
+      <button type="button" data-cinema="auto" aria-pressed="false">自动播放：关</button>
+      <button type="button" data-action="presentation">阅读模式</button>
+      <button type="button" data-cinema-reference aria-controls="cinema-quotes" disabled>本句引用</button>
+    </nav>
     <section class="cinema-dialogue" aria-label="本句对白"><div class="cinema-dialogue-heading"><strong id="cinema-speaker"></strong><span id="cinema-kind"></span></div>
-      <p id="cinema-direction"></p><p class="cinema-line" id="cinema-line" aria-hidden="true"></p><p id="cinema-accessible" class="sr-only"></p><div id="cinema-quotes"></div>
+      <p id="cinema-direction"></p><p class="cinema-line" id="cinema-line" aria-hidden="true"></p><p id="cinema-accessible" class="sr-only"></p><div id="cinema-quotes" role="group" aria-label="本句来源引用"></div>
     </section><nav class="cinema-controls" aria-label="演出控制">
       <button type="button" data-cinema="next" class="cinema-next">显示整句 →</button>
-      <button type="button" data-cinema="auto" aria-pressed="false">自动播放</button>
+      <button type="button" data-cinema="manual" aria-keyshortcuts="A" aria-pressed="false">本段手动：关（A）</button>
       <button type="button" data-cinema="pause" aria-pressed="false">暂停动画</button>
       <button type="button" data-cinema="skip">跳过本段</button>
       <button type="button" data-cinema="replay">重播本场</button>
       <button type="button" data-cinema="reduce" aria-pressed="false">减少动态</button>
-    </nav><p class="cinema-status" id="cinema-keyboard-help">舞台聚焦时，空格或 Enter 显示整句，再按进入下一句；跳过只结束演出，不消耗行动。</p><p class="cinema-status" id="cinema-status"></p></section>`;
+    </nav><p class="cinema-status" id="cinema-keyboard-help">舞台聚焦时，空格或 Enter 显示整句，再按进入下一句。舞台或演出控件聚焦时，A 切换本段手动播放，不改变自动偏好。Tab 可直达自动播放、阅读模式和本句引用；跳过不消耗行动。</p><p class="cinema-status" id="cinema-status"></p></section>`;
 }
 
 /** Owns precisely one RAF; detaching, pausing and hiding the page cancel it.
@@ -55,6 +61,8 @@ export class CinemaDirector {
   playback = new CinemaPlayback();
   auto = false; // Effective execution state; never the saved preference.
   autoAdvance = false;
+  manualSegment = false; // A replay/local override, never the persistent preference.
+  readingQuote = false;
   preferencePersistent = true;
   paused = false;
   reduced = false;
@@ -76,24 +84,44 @@ export class CinemaDirector {
   }
   get active() { return this.playback.active; }
   refreshAuto() {
-    this.auto = this.autoAdvance && this.active && !this.paused && !this.reduced && !this.busy && !this.suspended && !this.win?.document?.hidden;
+    this.auto = this.autoAdvance && !this.manualSegment && !this.readingQuote && this.active && !this.paused && !this.reduced && !this.busy && !this.suspended && !this.win?.document?.hidden;
   }
   saveMotion() {
     this.preferencePersistent = cWrite(this.storage, MOTION_KEY, { paused: this.paused, reduced: this.userReduced, autoAdvance: this.autoAdvance });
   }
   sync(state, options = {}) {
-    const changed = this.playback.sync(state, { saved: cRead(this.storage, CURSOR_KEY), ...options });
-    if (changed) { this.elapsed = 0; this.dwell = 0; this.persist(); }
+    const saved = cRead(this.storage, CURSOR_KEY), story = this.playback.story, wasActive = this.active;
+    const changed = this.playback.sync(state, { saved, ...options });
+    if (changed) {
+      if (story !== this.playback.story) {
+        this.manualSegment = !options.fresh && saved?.story === this.playback.story && saved?.shot === this.playback.current?.id && saved?.manual === true && this.active;
+      } else if (!wasActive || !this.active) this.manualSegment = false;
+      this.elapsed = 0; this.dwell = 0; this.persist();
+    }
     this.refreshAuto();
     return changed;
   }
-  persist() { if (!this.playback.story) return; this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, this.playback.serialize()); }
+  persist() {
+    if (!this.playback.story) return;
+    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), ...(this.manualSegment && this.active ? { manual: true } : {}) });
+  }
+  replay({ ending = false } = {}) {
+    if (this.busy) return;
+    this.cancel(); this.elapsed = 0; this.dwell = 0;
+    if (ending) this.playback.replayEnding(); else this.playback.replayScene();
+    this.manualSegment = this.active; this.refreshAuto(); this.persist();
+  }
+  setQuoteFocus(value) {
+    if (this.readingQuote === value) return;
+    this.readingQuote = value; this.cancel(); this.dwell = 0;
+    this.refreshAuto(); this.draw(); this.schedule();
+  }
   clear() {
-    this.detach(); this.playback.clear(); this.auto = false; this.lastAnnounced = null;
+    this.detach(); this.playback.clear(); this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
     try { this.storage?.removeItem(CURSOR_KEY); } catch { /* Denial is nonfatal. */ }
   }
   detach() {
-    this.cancel(); this.auto = false; this.root = null; this.renderedShot = null;
+    this.cancel(); this.auto = false; this.readingQuote = false; this.root = null; this.renderedShot = null;
   }
   cancel() {
     this.epoch++;
@@ -111,7 +139,11 @@ export class CinemaDirector {
     const shot = this.playback.current, root = this.root;
     if (this.reduced) this.playback.reveal();
     root.classList.toggle('is-talking', this.active && !this.playback.lineComplete);
-    root.dataset.playing = String(this.active); root.dataset.auto = String(this.auto);
+    root.dataset.playing = String(this.active && !this.busy); root.dataset.auto = String(this.auto);
+    root.dataset.state = this.busy ? 'waiting' : this.suspended || this.win.document.hidden ? 'suspended' : !this.active ? 'idle' : this.paused ? 'paused' : this.manualSegment ? 'manual' : this.reduced ? 'reduced' : 'playing';
+    root.setAttribute('aria-busy', String(this.busy));
+    root.querySelector('#cinema-request-state').hidden = !this.busy;
+    root.querySelector('#cinema-frame').tabIndex = this.busy ? -1 : 0;
     root.classList.toggle('is-paused', this.paused || this.busy || this.suspended || !!this.win.document.hidden);
     root.classList.toggle('is-reduced', this.reduced);
     if (this.renderedShot !== shot.id) {
@@ -133,17 +165,27 @@ export class CinemaDirector {
     root.querySelector('[data-cinema=next]').disabled = !this.active || this.busy;
     root.querySelector('[data-cinema=skip]').disabled = !this.active || this.busy;
     root.querySelector('[data-cinema=replay]').disabled = this.active || this.busy;
+    const manual = root.querySelector('[data-cinema=manual]');
+    manual.setAttribute('aria-pressed', String(this.manualSegment));
+    manual.textContent = this.manualSegment ? '本段手动：开（A）' : '本段手动：关（A）';
+    manual.disabled = !this.active || !this.autoAdvance || this.busy || this.reduced;
+    root.querySelector('[data-cinema-reference]').disabled = !shot.quotes.length || this.busy;
     const auto = root.querySelector('[data-cinema=auto]');
     auto.setAttribute('aria-pressed', String(this.autoAdvance)); auto.textContent = this.autoAdvance ? '自动播放：开' : '自动播放：关'; auto.disabled = this.reduced || this.busy;
     const pause = root.querySelector('[data-cinema=pause]');
     pause.setAttribute('aria-pressed', String(this.paused)); pause.textContent = this.paused ? '恢复动画' : '暂停动画'; pause.disabled = this.reduced || this.busy;
     const reduce = root.querySelector('[data-cinema=reduce]');
     reduce.setAttribute('aria-pressed', String(this.reduced)); reduce.textContent = this.systemReduced ? '系统：减少动态' : this.userReduced ? '恢复动态效果' : '减少动态'; reduce.disabled = this.systemReduced || this.busy;
-    root.querySelector('#cinema-status').textContent = (this.busy ? '正在等待服务端确认；不会预演尚未发生的结果。' : this.active ? (this.paused ? '演出已暂停。仍可手动继续或跳过。' : '演出中 · 空格或按钮继续；跳过只结束播放，不消耗行动。') : '轮到我了。调查、选材料，再用自己的话说。') + (this.autoAdvance ? ' 自动偏好已开启，后续对白沿用；暂停与减少动态优先，不会自动替你行动。' : ' 自动偏好已关闭；也可在行动点开启，后续对白沿用。') + (!this.cursorPersistent ? ' 浏览器未允许记住播放位置；不影响服务器存档。' : '') + (!this.preferencePersistent ? ' 播放偏好本次有效，但未能保存。' : '');
+    root.querySelectorAll('button').forEach(button => {
+      if (this.busy) button.disabled = true;
+      button.tabIndex = button.disabled ? -1 : 0;
+      button.setAttribute('aria-disabled', String(button.disabled));
+    });
+    root.querySelector('#cinema-status').textContent = (this.busy ? '正在等待服务端确认；不会预演尚未发生的结果。' : this.active ? (this.paused ? '演出已暂停。仍可手动继续或跳过。' : '演出中 · 空格或按钮继续；跳过只结束播放，不消耗行动。') : '轮到我了。调查、选材料，再用自己的话说。') + (this.manualSegment ? ' 本段按你的节奏手动播放；A 可切换，自动偏好不变。' : '') + (this.readingQuote ? ' 正在查看本句引用，自动推进暂缓。' : '') + (this.autoAdvance ? ' 自动偏好已开启，后续对白沿用；暂停与减少动态优先，不会自动替你行动。' : ' 自动偏好已关闭；也可在行动点开启，后续对白沿用。') + (!this.cursorPersistent ? ' 浏览器未允许记住播放位置；不影响服务器存档。' : '') + (!this.preferencePersistent ? ' 播放偏好本次有效，但未能保存。' : '');
   }
   schedule() {
     this.refreshAuto();
-    if (!this.root || this.raf !== null || !this.active || this.paused || this.busy || this.suspended || this.reduced || this.win.document.hidden) return;
+    if (!this.root || this.raf !== null || !this.active || this.paused || this.busy || this.suspended || this.readingQuote || this.reduced || this.win.document.hidden) return;
     const epoch = this.epoch;
     this.raf = this.win.requestAnimationFrame(now => {
       this.raf = null;
@@ -173,13 +215,20 @@ export class CinemaDirector {
     this.cancel(); this.elapsed = 0; this.dwell = 0;
     if (action === 'next') this.playback.next();
     if (action === 'skip') { this.playback.skip(); this.auto = false; }
-    if (action === 'replay') { this.playback.replayScene(); this.auto = false; }
-    if (action === 'auto' && !this.reduced) { this.autoAdvance = !this.autoAdvance; if (this.autoAdvance) this.paused = false; }
+    if (action === 'replay') this.replay();
+    if (action === 'manual' && this.active && this.autoAdvance && !this.reduced) {
+      this.manualSegment = !this.manualSegment;
+      this.announce?.(this.manualSegment ? '本段改为手动播放，自动偏好不变。' : '本段恢复自动偏好。');
+    }
+    if (action === 'auto' && !this.reduced) {
+      this.autoAdvance = !this.autoAdvance;
+      if (this.autoAdvance) { this.paused = false; this.manualSegment = false; }
+    }
     if (action === 'pause') this.paused = !this.paused;
     if (action === 'reduce' && !this.systemReduced) {
       this.userReduced = !this.userReduced; this.reduced = this.userReduced; this.auto = false;
     }
-    if (!this.active) this.auto = false;
+    if (!this.active) { this.auto = false; this.manualSegment = false; }
     this.refreshAuto();
     if (['reduce', 'pause', 'auto'].includes(action)) this.saveMotion();
     this.persist();

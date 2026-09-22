@@ -29,3 +29,7 @@
 .request-status{background:#292720;color:#fff0d4;padding:10px 20px;line-height:1.7;font-size:14px;border-bottom:1px solid #9d895e}
 @media(max-width:600px){.consultation .consultation-heading{padding:10px 12px}.consultation .consultation-heading h1{font-size:20px}.consultation .consultation-heading p{font-size:12px}.consultation .consultation-dialogue{padding:16px}.consultation .consultation-line{font-size:15px}.night-scene{padding:20px}.consultation-actions button{flex:1 1 160px}}
 @media(prefers-reduced-motion:reduce){.consultation .consultation-emphasis{transition:none}}
+
+/* The retained Day 1/2 reading stage has the same readable prose floor. */
+.consultation .consultation-line,.night-scene p{font-size:1rem;line-height:1.85}
+.consultation .consultation-note,.night-scene .consultation-note,.consultation .consultation-heading p,.consultation .consultation-speaker small{font-size:.875rem;line-height:1.7}
