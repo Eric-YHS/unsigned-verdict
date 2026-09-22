@@ -17,3 +17,8 @@
 
 /* Recovery actions and both journal formats remain usable on narrow screens. */
 .journal-downloads{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}.error-banner{position:relative;flex-wrap:wrap}.error-banner>span{min-width:0}@media(max-width:600px){.error-banner>span{flex-basis:100%}.error-banner{padding-right:32px}.error-banner .close-button{position:absolute;right:10px;top:10px}}
+
+/* Playback follow-up: readable prose in the accessible reading mode. */
+.message>p,.message blockquote p,.narrative-message p,.discovery-message p,.journal-evidence p,.lens-event p,.lens-history p,.evidence-body p,.ending-prose,.composer textarea{font-size:1rem;line-height:1.85}
+.message .stage-direction{font-size:.875rem;line-height:1.7}
+#transcript [data-quote]{font-size:.875rem;line-height:1.7}

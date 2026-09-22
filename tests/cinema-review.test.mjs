@@ -14,7 +14,7 @@ function setup(storage=memory(), reduced=false) {
 }
 test('review F2 stage is a named region with discoverable local keyboard shortcuts',()=>{
   const html=cinemaPlayerView();assert.match(html,/id="cinema-frame"[^>]*role="region"/);
-  assert.match(html,/aria-label="动画舞台"/);assert.match(html,/aria-keyshortcuts="Space Enter"/);
+  assert.match(html,/aria-label="动画舞台"/);assert.match(html,/aria-keyshortcuts="Space Enter A"/);
   assert.match(html,/aria-describedby="cinema-keyboard-help"/);assert.match(html,/id="cinema-keyboard-help"/);
 });
 test('review F6 idle auto choice schedules no frame and does not change the cursor',()=>{
