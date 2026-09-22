@@ -1,0 +1,179 @@
+/* Interactive 2D staging. All effects are local CSS; no external engine, audio,
+   flashes or model calls. The player can freeze every repeating effect. */
+.cinema-layout { width: min(1280px, calc(100% - 48px)); margin: 24px auto 50px; color: #eee4d4; }
+.cinema-layout *, .cinema-drawer * { box-sizing: border-box; }
+.cinema-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
+.cinema-toolbar p { margin: 0; color: #c3b79e; font-size: 12px; letter-spacing: .16em; }
+.cinema-toolbar nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.cinema-toolbar button, .cinema-controls button, .cinema-drawer-close { min-height: 44px; padding: 9px 16px; border: 1px solid #73654e; border-radius: 3px; background: #24241f; color: #f2e5cd; font: inherit; font-size: 13px; cursor: pointer; }
+.cinema button:focus-visible, .cinema-toolbar button:focus-visible, #cinema-frame:focus-visible, .cinema-drawer-close:focus-visible { outline: 2px solid #f0c887; outline-offset: 3px; }
+.cinema-toolbar button:hover, .cinema-controls button:not(:disabled):hover { background: #3c392f; }
+.cinema { overflow: hidden; border: 1px solid #625644; border-radius: 4px; background: #151713; box-shadow: 0 22px 65px #0006; }
+#cinema-frame { position: relative; overflow: hidden; }
+.cinema-shot { min-height: 320px; aspect-ratio: 16 / 7; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
+.cinema-stage, .cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
+.cinema-camera { transform-origin: 50% 45%; animation: cinema-camera 13s ease-in-out infinite alternate; }
+.cinema-ensemble, .cinema-mask { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.cinema-ensemble { filter: brightness(.66) saturate(.78); }
+.cinema-mask { background: url('/assets/prologue/dossier.avif') center / cover no-repeat; mask-size: cover; mask-position: center; opacity: 0; filter: brightness(1.06); }
+.cinema-mask.is-speaking { opacity: 1; animation: cinema-speaker 500ms ease-out both; }
+.mask-bertha { mask-image: url('/assets/prologue/bertha-mask.webp'); }
+.mask-rochester { mask-image: url('/assets/prologue/rochester-mask.webp'); }
+.mask-doctor { mask-image: url('/assets/prologue/doctor-mask.webp'); }
+.mask-servant { mask-image: url('/assets/prologue/servant-mask.webp'); }
+.cinema-shade { pointer-events: none; background: linear-gradient(180deg, #10120ee6 0, #10120e35 30%, transparent 60%, #12150de6 100%), linear-gradient(90deg, #13160b55, transparent 50%); }
+.cinema-caption { position: absolute; top: 26px; left: 32px; z-index: 4; max-width: calc(100% - 60px); color: #fbf0dc; text-shadow: 0 2px 8px #000; }
+.cinema-caption p { font-size: 12px; letter-spacing: .2em; margin: 0 0 7px; }
+.cinema-caption h1 { font-weight: 400; font-family: Georgia, 'Noto Serif SC', serif; font-size: clamp(23px, 3vw, 36px); margin: 0 0 7px; letter-spacing: .08em; }
+.cinema-caption > span { color: #ddd0ba; font-size: 11px; letter-spacing: .13em; }
+.cinema-dialogue { position: relative; padding: 23px 32px 18px; border-top: 1px solid #726046; background: #1a1d17; }
+.cinema-dialogue-heading { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+#cinema-speaker { color: #edcc95; font-size: 17px; font-weight: 500; letter-spacing: .06em; }
+#cinema-kind { color: #c4bba7; font-size: 11px; letter-spacing: .1em; }
+#cinema-direction { color: #c7bcaa; font-size: 13px; line-height: 1.7; margin: 8px 0; }
+#cinema-direction:empty { display: none; }
+.cinema-line { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3.8em; margin: 12px 0 0; color: #f4eee2; }
+#cinema-quotes blockquote { margin: 14px 0 0; padding: 10px 15px; border-left: 2px solid #c69869; color: #ded3bf; background: #25281f; max-height: 170px; overflow: auto; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+#cinema-quotes a { color: #efcf9f; text-decoration: underline; text-underline-offset: 3px; }
+#cinema-quotes p { white-space: pre-wrap; margin-bottom: 0; }
+.cinema-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 32px; border-top: 1px solid #494a3b; }
+.cinema-controls .cinema-next { background: #e1c499; color: #22241b; border-color: #e1c499; margin-right: auto; font-weight: 600; min-width: 135px; }
+.cinema-controls .cinema-next:not(:disabled):hover { background: #f3d8b1; }
+.cinema-controls button[aria-pressed=true] { border-color: #e1c499; background: #444133; }
+.cinema-controls button:disabled { opacity: .45; cursor: default; }
+.cinema-status { margin: 0; padding: 0 32px 15px; color: #c5bba7; font-size: 12px; line-height: 1.8; }
+.cinema-interaction { background: #22271e; border-radius: 4px; color: #e8e1d1; margin-top: 14px; overflow: hidden; }
+.cinema-interaction .composer { background: transparent; border: none; }
+.cinema-interaction .composer-heading span { color: #c5c7b9; }
+.cinema-interaction .composer-footer > span, .cinema-interaction [data-draft-status] { color: #bdc3b1; }
+.cinema-interaction .composer-footer button { min-height: 44px; }
+.cinema-turn-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px 25px; border-bottom: 1px solid #62624d; }
+.cinema-turn-heading p { margin: 0; font-size: 13px; }
+.cinema-scene-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cinema-scene-actions button { min-height: 44px; }
+.cinema-waiting { padding: 16px 24px; margin: 12px 0 0; background: #252820; color: #d1c8b5; font-size: 14px; line-height: 1.8; border-left: 2px solid #b19a73; }
+.cinema-drawer { width: min(720px, calc(100% - 28px)); max-height: calc(100dvh - 32px); padding: 0; background: #1e221e; color: #e8e1d1; border: 1px solid #9c8c6b; border-radius: 5px; overflow: auto; }
+.cinema-drawer::backdrop { background: #060906ba; }
+.cinema-drawer-heading { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 6; background: #22271e; color: #f1e9d6; }
+.cinema-drawer-heading h2 { font-size: 18px; margin: 0; font-weight: 500; }
+.cinema-drawer .location-panel, .cinema-drawer .people-panel { width: 100%; border: none; background: transparent; }
+.cinema-drawer .people-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cinema-drawer .person-card { width: 100%; min-width: 0; }
+.cinema-drawer .locations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cinema-drawer .transcript { height: auto; max-height: none; padding: 16px 28px; }
+.cinema-drawer .investigate-content { padding: 25px; }
+.cinema-actor { position: absolute; right: 4%; bottom: 16px; margin: 0; width: clamp(90px, 12vw, 154px); z-index: 3; background: linear-gradient(145deg, #d3c3a2, #665f4b); border: 1px solid #b7a57e; padding: 8px; box-shadow: 0 5px 25px #0008; transform-origin: bottom center; animation: cinema-actor-enter .45s ease-out both, cinema-breathe 5s .45s ease-in-out infinite; }
+.cinema-actor .portrait { display: block; width: 100%; height: auto; color: #282c24; background: #a79b7e; }
+.cinema-actor figcaption { background: #242820; text-align: center; color: #f2e7d0; padding: 7px 3px; font-size: 12px; line-height: 1.6; }
+.cinema-actor small { display: block; color: #e1ceb0; font-size: 10px; }
+.cinema-actor .actor-eyes { transform-origin: 40px 39px; animation: cinema-blink 6s 2s infinite; }
+.is-talking .cinema-actor .actor-mouth { transform-origin: 40px 57px; animation: cinema-talk 500ms ease-in-out infinite alternate; }
+.cinema-reaction, .cinema-counter-cue { position: absolute; left: 32px; bottom: 24px; max-width: 68%; padding: 12px 17px; background: #172016f2; border-left: 2px solid #dec18e; z-index: 4; color: #f0e7d5; font-size: 14px; }
+.cinema-reaction span { display: block; color: #d7c3a2; font-size: 12px; margin-bottom: 4px; }
+.cinema-reaction strong { font-weight: 500; }
+.shot-counter .cinema-shade { animation: cinema-counter 900ms ease-out both; }
+.cinema-counter-cue { background: #36251ff2; border-color: #d4a084; }
+.cinema-evidence-prop { position: absolute; width: 170px; height: 195px; left: calc(50% - 85px); bottom: 12%; background: #e4d6b5; border: 1px solid #bca47d; box-shadow: 0 12px 32px #000a; padding: 18px; color: #594a34; transform: rotate(-4deg); animation: cinema-paper 650ms ease-out both; }
+.cinema-evidence-prop span { font-size: 13px; letter-spacing: .1em; }
+.cinema-evidence-prop i { display: block; width: 90%; height: 1px; background: #b4a080; margin: 18px 0; }
+.cinema-evidence-prop b { display: block; text-align: right; font-size: 24px; font-weight: 400; }
+/* Scenic layers for the four investigation locations, deliberately independent
+   of story evidence: objects only become interactive when the server lists them. */
+.cinema-wall { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #343b2b 0 2px, #252c21 2px 95px); }
+.cinema-window { position: absolute; width: 20%; height: 72%; top: 12%; left: 18%; border: 12px solid #3a3e30; border-radius: 48% 48% 0 0; background: radial-gradient(circle at 65% 25%, #d7d8b1 0 8%, transparent 8.5%), linear-gradient(130deg, #374b49, #162b2b); box-shadow: 0 0 50px #b9c69615; }
+.cinema-window::before, .cinema-window::after { content: ''; position: absolute; background: #32392d; }
+.cinema-window::before { top: 0; bottom: 0; width: 7px; left: 48%; }
+.cinema-window::after { width: 100%; height: 7px; top: 46%; }
+.cinema-desk { position: absolute; width: 58%; height: 16%; bottom: 7%; left: 22%; background: linear-gradient(170deg, #695338, #2b291c); border-top: 9px solid #836541; box-shadow: 0 22px #121910; transform: skewX(-6deg); }
+.cinema-door { position: absolute; top: 10%; right: 12%; width: 24%; height: 90%; background: repeating-linear-gradient(90deg, #25251c 0 4px, #39372a 4px 40px); border: 13px solid #454333; box-shadow: -18px 0 40px #080e08; }
+.cinema-door i { position: absolute; top: 57%; left: 12%; width: 8px; height: 25px; background: #b29a5c; border-radius: 8px; }
+.cinema-chest { position: absolute; width: 29%; height: 25%; left: 47%; bottom: 9%; border: 7px solid #171d14; border-top: 18px solid #675135; border-radius: 12px 12px 0 0; background: repeating-linear-gradient(0deg, #493c27 0 25px, #302d1e 25px 30px); box-shadow: 16px 10px 26px #0009; }
+.location-attic .cinema-wall { background: linear-gradient(145deg, #4c4935 25%, transparent 25.3%), linear-gradient(215deg, #373a2b 25%, #20271e 25.3%); }
+.location-attic .cinema-door, .location-attic .cinema-desk, .location-memory .cinema-door, .location-memory .cinema-desk, .location-memory .cinema-chest { display: none; }
+.location-study .cinema-chest, .location-study .cinema-door { display: none; }
+.cinema-shelves { display: none; position: absolute; width: 36%; height: 62%; right: 7%; top: 11%; border: 10px solid #493d2a; background: repeating-linear-gradient(0deg, transparent 0 62px, #7b6540 62px 70px), repeating-linear-gradient(90deg, #736443 0 12px, #4f5940 12px 21px, #5b4232 21px 31px, #252d21 31px 39px); }
+.location-study .cinema-shelves { display: block; }
+.location-corridor .cinema-chest, .location-corridor .cinema-desk { display: none; }
+.location-corridor .cinema-wall { background: repeating-linear-gradient(90deg, #252a20 0 70px, #55503a 70px 77px, #21271c 77px 180px); transform: perspective(500px) rotateY(12deg); }
+.location-corridor .cinema-window { left: 13%; width: 12%; }
+.location-garden .cinema-wall { background: radial-gradient(ellipse at 22% 40%, #a4afa166, transparent 32%), linear-gradient(#192d2b 0 70%, #283e2b 70%); }
+.location-garden .cinema-window, .location-garden .cinema-desk, .location-garden .cinema-door, .location-garden .cinema-chest { display: none; }
+.cinema-tree { display: none; position: absolute; left: 60%; bottom: 0; width: 18px; height: 95%; background: #101d13; transform: rotate(9deg); box-shadow: 230px 50px 0 4px #101d13; }
+.cinema-tree::before, .cinema-tree::after { content: ''; position: absolute; width: 8px; height: 180px; background: #101d13; top: 10%; transform: rotate(42deg); transform-origin: bottom; }
+.cinema-tree::after { transform: rotate(-56deg); top: 24%; }
+.location-garden .cinema-tree { display: block; animation: cinema-sway 8s ease-in-out infinite alternate; }
+.cinema-light { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 15%, #d5cca022 35%, transparent 57%); opacity: .7; animation: cinema-light 7s ease-in-out infinite alternate; }
+.cinema-mist { position: absolute; left: -20%; width: 140%; height: 35%; bottom: 0; background: radial-gradient(ellipse, #c8d3af16, transparent 70%); animation: cinema-mist 14s linear infinite alternate; }
+.cinema-dust { position: absolute; inset: 20% 15%; pointer-events: none; }
+.cinema-dust i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #dac696; opacity: .4; left: 15%; top: 70%; animation: cinema-dust 9s linear infinite; }
+.cinema-dust i:nth-child(2) { left: 42%; top: 50%; animation-delay: -4s; }
+.cinema-dust i:nth-child(3) { left: 73%; top: 90%; animation-delay: -7s; }
+.shot-ending-fire .cinema-light { background: linear-gradient(0deg, #ba6c2b66, transparent 65%); animation: cinema-light 9s ease-in-out infinite alternate; }
+.shot-ending-escape .cinema-door { animation: cinema-door-open 3s ease-out both; transform-origin: right; }
+.shot-ending-proof .cinema-light { background: linear-gradient(120deg, #e5d3a455, transparent 65%); }
+.prologue .title-copy { animation: cinema-intro 850ms ease-out both; }
+@keyframes cinema-cut { from { opacity: .3; } to { opacity: 1; } }
+@keyframes cinema-intro { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes cinema-camera { from { transform: scale(1); } to { transform: scale(1.035) translateX(-.35%); } }
+@keyframes cinema-speaker { from { opacity: .2; } to { opacity: 1; } }
+@keyframes cinema-actor-enter { from { opacity: 0; margin-bottom: -12px; } to { opacity: 1; margin-bottom: 0; } }
+@keyframes cinema-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes cinema-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes cinema-talk { from { transform: scaleY(1); } to { transform: scaleY(1.7); } }
+@keyframes cinema-paper { from { opacity: 0; transform: translateY(25px) rotate(-10deg) scale(.9); } to { opacity: 1; transform: rotate(-4deg); } }
+@keyframes cinema-counter { from { background-color: transparent; } to { background-color: #23140b38; } }
+@keyframes cinema-light { from { opacity: .45; } to { opacity: .8; } }
+@keyframes cinema-mist { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+@keyframes cinema-dust { from { transform: translate(0, 0); opacity: 0; } 20%, 80% { opacity: .45; } to { transform: translate(20px, -55px); opacity: 0; } }
+@keyframes cinema-sway { from { transform: rotate(9deg); } to { transform: rotate(10deg); } }
+@keyframes cinema-door-open { to { transform: perspective(600px) rotateY(30deg); } }
+.cinema.is-paused *, .cinema.is-paused *::before, .cinema.is-paused *::after { animation-play-state: paused !important; }
+.cinema.is-reduced *, .cinema.is-reduced *::before, .cinema.is-reduced *::after { animation: none !important; transition: none !important; }
+@media (max-width: 760px) {
+  .cinema-layout { width: calc(100% - 20px); margin: 10px auto 24px; }
+  .cinema-toolbar { align-items: stretch; }
+  .cinema-toolbar nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .cinema-toolbar button { padding: 9px 5px; font-size: 12px; }
+  .cinema-shot { aspect-ratio: 4 / 3; min-height: 255px; }
+  .cinema-caption { left: 17px; top: 17px; }
+  .cinema-caption p { font-size: 11px; }
+  .cinema-actor { width: 90px; bottom: 10px; padding: 4px; }
+  .cinema-actor small { font-size: 10px; }
+  .cinema-dialogue { padding: 18px 18px 12px; }
+  .cinema-line { font-size: 16px; min-height: 5.7em; line-height: 1.8; }
+  .cinema-controls { padding: 10px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cinema-controls button { padding: 8px 4px; font-size: 12px; min-width: 0; }
+  .cinema-controls .cinema-next { min-width: 0; margin: 0; }
+  .cinema-status { padding: 0 18px 12px; }
+  .cinema-reaction, .cinema-counter-cue { left: 15px; bottom: 16px; padding: 10px; max-width: 62%; font-size: 12px; }
+  .cinema-evidence-prop { width: 113px; height: 131px; padding: 12px; left: calc(50% - 56px); bottom: 11%; }
+  .cinema-evidence-prop i { margin: 12px 0; }
+  .cinema-evidence-prop b { font-size: 15px; }
+  .cinema-drawer .people-list { grid-template-columns: 1fr; }
+  .cinema-drawer .location-panel, .cinema-drawer .people-panel { display: block; }
+  .cinema-turn-heading { padding: 13px 16px; }
+  .cinema-interaction .composer { padding: 15px; }
+  .cinema-interaction .composer-heading { flex-direction: column; align-items: start; gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema *, .cinema *::before, .cinema *::after, .prologue .title-copy { animation: none !important; transition: none !important; }
+}
+
+.actor-speaking-mouth { display: none; }
+.cinema.is-talking .actor-speaking-mouth { display: block; transform-origin: 40px 57px; animation: cinema-talk 500ms ease-in-out infinite alternate; }
+.cinema.is-talking .actor-mouth { opacity: 0; }
+
+.cinema-interaction .small-button { border-color: #8c7959; color: #efdab7; }
+.cinema-drawer .panel-caption, .cinema-drawer .person-role, .cinema-drawer .person-location, .cinema-drawer .muted { color: #bfc5b2; }
+
+/* Keep the fixed-height stage inside narrow viewports: aspect-ratio must not
+   derive a wider intrinsic width from min-height on a 320px device. */
+.cinema-shot { width: 100%; }
+@media (max-width: 640px) {
+  /* The extra presentation control needs its own wrapping header row. Do not
+     hide overflow or discard navigation to make a width assertion pass. */
+  .topbar:has([data-action="presentation"]) { height: auto; min-height: 74px; flex-wrap: wrap; padding: 12px 19px; }
+  .topbar:has([data-action="presentation"]) .brand { flex-shrink: 0; }
+  .topbar:has([data-action="presentation"]) .topbar-right { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px 12px; min-width: 0; }
+  .topbar:has([data-action="presentation"]) .text-button { min-height: 44px; font-size: 11px; }
+}

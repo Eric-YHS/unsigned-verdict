@@ -119,7 +119,7 @@ class BrowserSmoke(unittest.TestCase):
             self.page.goto(self.base + suffix, wait_until='networkidle')
         else:
             html = (ROOT / 'public/index.html').read_text()
-            html = html.replace('<link rel="stylesheet" href="/scenes.css">', '').replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
+            html = html.replace('<link rel="stylesheet" href="/cinema.css">', '').replace('<link rel="stylesheet" href="/scenes.css">', '').replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
             self.page.set_content(html)
             self.page.add_style_tag(content=(ROOT / 'public/styles.css').read_text())
             prologue_css = (ROOT / 'public/prologue.css').read_text()
@@ -132,6 +132,9 @@ class BrowserSmoke(unittest.TestCase):
             scenes_css = (ROOT / 'public/scenes.css').read_text()
             for url, data in asset_urls.items(): scenes_css = scenes_css.replace(url, data)
             self.page.add_style_tag(content=scenes_css)
+            cinema_css = (ROOT / 'public/cinema.css').read_text()
+            for url, data in asset_urls.items(): cinema_css = cinema_css.replace(url, data)
+            self.page.add_style_tag(content=cinema_css)
             self.page.evaluate('''() => {
               window.fetch = async (url, options = {}) => {
                 const result = await window.__verdictLocalApi(url, {method: options.method || 'GET', headers: options.headers || {}, body: options.body});
@@ -145,8 +148,11 @@ class BrowserSmoke(unittest.TestCase):
             request_module = (ROOT / 'public/request.mjs').read_text().replace('export ', '')
             scenes_module = (ROOT / 'public/scenes.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): scenes_module = scenes_module.replace(url, data)
+            cinema_model = (ROOT / 'public/cinema-model.mjs').read_text().replace('export ', '')
+            cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
+            for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{app}\n }}')
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{cinema_module}\n{app}\n }}')
         if not enter: return
         if self.page.locator('#enter-button').is_visible():
             self.page.locator('#enter-button').click()
@@ -154,6 +160,11 @@ class BrowserSmoke(unittest.TestCase):
         expect(self.page.locator('#start-form')).to_be_visible()
     def start(self):
         self.page.locator('#start-form button[type=submit]').click()
+        # Existing contract scenarios explicitly exercise the retained reading
+        # presentation; animation.py separately tests the default animated UI.
+        toggle = self.page.locator('[data-action=presentation]')
+        expect(toggle).to_be_visible()
+        if toggle.inner_text() == '阅读模式': toggle.click()
         expect(self.page.locator('#speech')).to_be_visible()
     def speak(self, text):
         self.page.locator('#speech').fill(text)

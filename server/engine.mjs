@@ -8,7 +8,7 @@ import { openingBeats } from './scenes.mjs';
 import { withinSignal } from './deadline.mjs';
 export { GameError } from './errors.mjs';
 export function addMessage(state, kind, text, extra = {}) {
-  const message = { id: randomUUID(), day: state.day, phase: state.phase, kind, text, at: new Date().toISOString(), ...extra };
+  const message = { id: randomUUID(), day: state.day, phase: state.phase, location: state.location, kind, text, at: new Date().toISOString(), ...extra };
   state.messages.push(message);
   return message;
 }
