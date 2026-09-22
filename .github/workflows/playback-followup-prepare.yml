@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install regression tests against pinned baseline
-        run: python transport/.review-followup/apply.py candidate --tests-only
+        run: |
+          python transport/.review-followup/apply.py candidate --tests-only
+          python transport/.review-followup/finalize.py candidate --tests-only
       - run: python -m pip install -r candidate/tests/e2e/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - name: Reproduce replay and reading-size failures before production changes
@@ -55,8 +57,8 @@ jobs:
           git diff --stat
           git config user.name ChatGPT
           git config user.email noreply@openai.com
-          git add public/app.mjs public/cinema.mjs public/cinema.css public/styles.css public/scenes.css tests/cinema-followup.test.mjs tests/e2e/playback_review.py tests/e2e/animation.py .github/workflows/ci.yml docs/ANIMATION_PLAYBACK_REVIEW.md
-          test "$(git diff --cached --name-only | wc -l)" -eq 10
+          git add public/app.mjs public/cinema.mjs public/cinema.css public/styles.css public/scenes.css tests/cinema-followup.test.mjs tests/cinema-review.test.mjs tests/e2e/playback_review.py tests/e2e/animation.py .github/workflows/ci.yml docs/ANIMATION_PLAYBACK_REVIEW.md
+          test "$(git diff --cached --name-only | wc -l)" -eq 11
           git commit -m 'fix: manual replay guard, local A shortcut, direct citations and readable waiting states'
       - run: npm run check && npm test && npm run build
         working-directory: candidate
