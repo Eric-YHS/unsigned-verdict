@@ -54,11 +54,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$BASE"
           python ../transport/.review-followup/apply.py .
           python ../transport/.review-followup/finalize.py .
+          # The connected GitHub App will separately commit the CI extension.
+          # This runner publishes contents only and never needs workflow scope.
+          git restore --source="$BASE" -- .github/workflows/ci.yml
           git diff --stat
           git config user.name ChatGPT
           git config user.email noreply@openai.com
-          git add public/app.mjs public/cinema.mjs public/cinema.css public/styles.css public/scenes.css tests/cinema-followup.test.mjs tests/cinema-review.test.mjs tests/e2e/playback_review.py tests/e2e/animation.py .github/workflows/ci.yml docs/ANIMATION_PLAYBACK_REVIEW.md
-          test "$(git diff --cached --name-only | wc -l)" -eq 11
+          git add public/app.mjs public/cinema.mjs public/cinema.css public/styles.css public/scenes.css tests/cinema-followup.test.mjs tests/cinema-review.test.mjs tests/e2e/playback_review.py tests/e2e/animation.py docs/ANIMATION_PLAYBACK_REVIEW.md
+          test "$(git diff --cached --name-only | wc -l)" -eq 10
           git commit -m 'fix: manual replay guard, local A shortcut, direct citations and readable waiting states'
       - run: npm run check && npm test && npm run build
         working-directory: candidate
@@ -83,6 +86,7 @@ jobs:
           test "$(git rev-parse HEAD^)" = "$BASE"
           test ! -e .review-followup
           test ! -e .github/workflows/playback-followup-prepare.yml
+          git diff --exit-code "$BASE" -- .github/workflows/ci.yml
           AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$AUTH"
           test -z "$(git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" ls-remote --heads origin "refs/heads/$TARGET")"
