@@ -206,8 +206,231 @@ class AnimationSmoke(smoke.BrowserSmoke):
         self.assertEqual(self.page.locator('[data-shot]').get_attribute('data-shot'), shot)
         self.page.screenshot(path=str(smoke.SCREENSHOTS / 'animation-desktop.png'), full_page=True)
 
+    def test_animation_13_segment_entry_focus_is_ready_for_keyboard(self):
+        self.page.locator('#start-form button[type=submit]').press('Enter')
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        first = self.page.locator('[data-shot]').get_attribute('data-shot')
+        before = self.snapshot()
+        self.page.keyboard.press('Space')
+        self.assertNotEqual(self.page.locator('[data-shot]').get_attribute('data-shot'), first)
+        self.assertEqual(self.snapshot(), before)
+        self.finish(); expect(self.page.locator('#speech')).to_be_focused()
+        self.page.locator('#speech').fill('段首焦点应交给舞台，不能丢到页面正文。')
+        self.page.locator('#speech').press('Control+Enter')
+        expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        first = self.page.locator('[data-shot]').get_attribute('data-shot')
+        self.page.keyboard.press('Enter')
+        self.assertNotEqual(self.page.locator('[data-shot]').get_attribute('data-shot'), first)
+        self.finish()
+        self.page.locator('[data-action=advance]').press('Enter')
+        expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.finish()
+        self.page.locator('[data-cinema-drawer=places]').press('Enter')
+        self.page.locator('[data-action=move][data-id=study]').press('Enter')
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.finish()
+        self.page.locator('[data-action=investigate][data-id=father-letter]').press('Enter')
+        expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+
+    def test_animation_14_error_retry_focus_and_native_text_keys(self):
+        self.start(); self.finish()
+        self.page.evaluate("""() => { const fetch = window.fetch; let once = true;
+          window.fetch = (u, o) => { if (once && String(u).endsWith('/api/action')) { once=false; return Promise.reject(new TypeError('Failed to fetch')); } return fetch(u,o); };
+        }""")
+        self.page.locator('#speech').fill('我的话还在。')
+        before = self.snapshot()
+        self.page.locator('#speech').press('Enter')
+        self.page.locator('#speech').press('Space')
+        self.assertEqual(self.snapshot(), before)
+        self.page.locator('#speech').press('Control+Enter')
+        expect(self.page.locator('[data-action=retry]')).to_be_focused()
+        self.page.keyboard.press('Enter')
+        expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.assertEqual(self.snapshot()['revision'], before['revision'] + 1)
+
+    def test_animation_15_delete_from_drawer_focuses_new_start_not_body(self):
+        self.start(); self.finish()
+        self.page.locator('[data-cinema-drawer=places]').press('Enter')
+        self.page.locator('[data-action=delete]').press('Enter')
+        expect(self.page.locator('#cinema-drawer')).to_have_count(0)
+        expect(self.page.locator('#start-form button[type=submit]')).to_be_focused()
+        self.page.keyboard.press('Enter')
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+
+    def test_animation_16_reading_advance_has_a_logical_keyboard_destination(self):
+        self.start(); self.page.locator('[data-action=presentation]').click()
+        self.page.locator('#speech').fill('尚未发送的草稿。')
+        for _ in range(2):
+            old = self.snapshot()['revision']
+            self.page.locator('[data-action=advance]').press('Enter')
+            expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
+            expect(self.page.locator('#speech')).to_be_focused()
+            expect(self.page.locator('#speech')).to_have_value('尚未发送的草稿。')
+            self.assertEqual(self.snapshot()['revision'], old + 1)
+        before = self.snapshot()
+        self.page.locator('[data-action=open-prologue]').focus()
+        self.page.wait_for_timeout(100)
+        expect(self.page.locator('[data-action=open-prologue]')).to_be_focused()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_animation_17_stage_has_named_accessible_role_and_keyboard_help(self):
+        self.start()
+        stage = self.page.get_by_role('region', name='动画舞台', exact=True)
+        expect(stage).to_be_visible(); expect(stage).to_be_focused()
+        expect(stage).to_have_attribute('tabindex', '0')
+        expect(stage).to_have_attribute('aria-keyshortcuts', 'Space Enter')
+        help_id = stage.get_attribute('aria-describedby')
+        self.assertTrue(help_id)
+        expect(self.page.locator('#' + help_id)).to_contain_text('空格或 Enter')
+        self.page.locator('[data-cinema=next]').focus()
+        self.page.wait_for_timeout(100)
+        # Rendering text is not an excuse to repeatedly steal focus.
+        expect(self.page.locator('[data-cinema=next]')).to_be_focused()
+
+    def test_animation_18_chrome_type_sizes_reflow_and_drawer_controls(self):
+        self.start()
+        for width, height in [(1440,1050),(390,844),(320,740)]:
+            self.page.set_viewport_size({'width':width,'height':height})
+            for selector, minimum in [('#cinema-kind',14),('#cinema-status',16),('#cinema-keyboard-help',16),('.cinema-controls button',16),('.cinema-toolbar button',16)]:
+                for el in self.page.locator(selector).all():
+                    self.assertGreaterEqual(el.evaluate('e => parseFloat(getComputedStyle(e).fontSize)'),minimum,selector)
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+            self.page.locator('[data-cinema-drawer=places]').click()
+            for selector in ['.chapter-heading .eyebrow','.chapter-heading h2 span']:
+                self.assertGreaterEqual(self.page.locator('#cinema-drawer ' + selector).evaluate('e => parseFloat(getComputedStyle(e).fontSize)'),14,selector)
+            for button in self.page.locator('[data-cinema-resume], [data-cinema-skip-from-drawer]').all():
+                box = button.bounding_box(); self.assertGreaterEqual(box['height'],44)
+                self.assertGreaterEqual(box['x'],0); self.assertLessEqual(box['x']+box['width'],width)
+            self.assertLessEqual(self.page.locator('#cinema-drawer').evaluate('e => e.scrollWidth'),width)
+            self.page.keyboard.press('Escape')
+        self.page.evaluate("document.documentElement.style.fontSize='200%'")
+        self.assertGreaterEqual(self.page.locator('#cinema-status').evaluate('e => parseFloat(getComputedStyle(e).fontSize)'),32)
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),320)
+        self.page.evaluate("document.documentElement.style.fontSize=''")
+        self.page.screenshot(path=str(smoke.SCREENSHOTS / 'animation-review-mobile.png'),full_page=True)
+
+    def test_animation_19_autoplay_choice_survives_idle_skip_and_drawers(self):
+        self.page.emulate_media(reduced_motion='no-preference'); self.start(); self.finish()
+        before = self.snapshot()
+        button = self.page.locator('[data-cinema=auto]')
+        expect(button).to_be_enabled(); button.click()
+        expect(button).to_have_attribute('aria-pressed','true')
+        self.assertEqual(self.snapshot(),before)
+        for _ in range(2):
+            self.page.locator('[data-action=advance]').click()
+            expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+            expect(self.page.locator('#cinema')).to_have_attribute('data-auto','true')
+            self.page.locator('[data-cinema-drawer=people]').click()
+            expect(self.page.locator('#cinema')).to_have_attribute('data-auto','false')
+            expect(self.page.locator('[data-cinema=auto]')).to_have_attribute('aria-pressed','true')
+            self.page.keyboard.press('Escape')
+            expect(self.page.locator('#cinema')).to_have_attribute('data-auto','true')
+            self.finish()
+            expect(button).to_have_attribute('aria-pressed','true'); expect(button).to_be_enabled()
+        button.click(); expect(button).to_have_attribute('aria-pressed','false')
+
+    @unittest.skipIf(smoke.BRIDGE, 'Preference persistence needs a real-origin sessionStorage')
+    def test_animation_20_autoplay_refresh_pause_and_reduced_motion_precedence(self):
+        self.page.emulate_media(reduced_motion='no-preference'); self.start(); self.finish()
+        self.page.locator('[data-cinema=auto]').click()
+        self.load(); self.start()
+        expect(self.page.locator('[data-cinema=auto]')).to_have_attribute('aria-pressed','true')
+        self.page.emulate_media(reduced_motion='reduce')
+        expect(self.page.locator('[data-cinema=auto]')).to_be_disabled()
+        expect(self.page.locator('#cinema')).to_have_attribute('data-auto','false')
+        self.page.emulate_media(reduced_motion='no-preference')
+        self.page.locator('[data-cinema=replay]').click()
+        expect(self.page.locator('#cinema')).to_have_attribute('data-auto','true')
+        self.page.locator('[data-cinema=pause]').click()
+        expect(self.page.locator('#cinema')).to_have_attribute('data-auto','false')
+        self.load(); self.start()
+        expect(self.page.locator('[data-cinema=auto]')).to_have_attribute('aria-pressed','true')
+        expect(self.page.locator('[data-cinema=pause]')).to_have_attribute('aria-pressed','true')
+        expect(self.page.locator('#cinema')).to_have_attribute('data-auto','false')
+        state = self.snapshot(); shot = self.page.locator('[data-shot]').get_attribute('data-shot')
+        self.page.wait_for_timeout(150)
+        self.assertEqual(self.snapshot(),state)
+        self.assertEqual(self.page.locator('[data-shot]').get_attribute('data-shot'),shot)
+
+    def test_animation_21_drawers_offer_working_return_and_skip_without_actions(self):
+        self.start(); before = self.snapshot()
+        for name in ['places','people','journal']:
+            self.page.locator(f'[data-cinema-drawer={name}]').press('Enter')
+            expect(self.page.locator('[data-cinema-resume]')).to_be_enabled()
+            expect(self.page.locator('[data-cinema-skip-from-drawer]')).to_be_enabled()
+            self.page.locator('[data-cinema-resume]').press('Enter')
+            expect(self.page.locator('#cinema-drawer')).to_have_count(0)
+            expect(self.page.locator('#cinema-frame')).to_be_focused()
+            self.assertEqual(self.snapshot(),before)
+        self.page.locator('[data-cinema-drawer=places]').click()
+        expect(self.page.locator('#cinema-drawer [data-action=advance]')).to_be_disabled()
+        self.page.locator('[data-cinema-skip-from-drawer]').press('Enter')
+        expect(self.page.locator('#cinema-drawer')).to_have_count(0)
+        expect(self.page.locator('#speech')).to_be_focused()
+        self.assertEqual(self.snapshot(),before)
+        self.page.locator('[data-cinema-drawer=places]').click()
+        self.page.locator('#cinema-drawer [data-action=advance]').press('Enter')
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.assertEqual(self.snapshot()['revision'],before['revision']+1)
+
+    def storage_denied_probe(self, kind):
+        # Install BEFORE the next document's app module reads/caches storage.
+        # Verify calls happened; merely trying to redefine an existing handle
+        # after bootstrap would be a false-positive test of this fallback.
+        self.context.add_init_script("""(() => {
+          const kind = KIND;
+          window.__deniedStorageCalls = {get:0,set:0,remove:0,getter:0};
+          if (kind === 'getter') {
+            Object.defineProperty(window,'sessionStorage',{configurable:true,get(){
+              window.__deniedStorageCalls.getter++; throw new DOMException('Storage blocked','SecurityError');
+            }});
+          } else {
+            for (const [method,hit] of [['getItem','get'],['setItem','set'],['removeItem','remove']]) {
+              if (kind === 'quota' && method !== 'setItem') continue;
+              Object.defineProperty(Storage.prototype,method,{configurable:true,value:function(){
+                window.__deniedStorageCalls[hit]++;
+                throw new DOMException('Storage blocked',kind === 'quota' ? 'QuotaExceededError' : 'SecurityError');
+              }});
+            }
+          }
+        })();""".replace('KIND',json.dumps(kind)))
+        self.load(); self.start()
+        expect(self.page.locator('#cinema-status')).to_contain_text('浏览器未允许记住播放位置')
+        self.finish(); before = self.snapshot()
+        self.page.locator('#speech').fill('存储被拒也不能阻止我说话。')
+        expect(self.page.locator('[data-draft-status]')).to_contain_text('浏览器未允许保存草稿')
+        calls = self.page.evaluate('window.__deniedStorageCalls')
+        self.assertGreater(calls['getter'] if kind=='getter' else calls['set'],0)
+        if kind=='security': self.assertGreater(calls['get'],0)
+        self.page.locator('#speech').press('Control+Enter')
+        expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.assertEqual(self.snapshot()['revision'],before['revision']+1)
+        self.finish()
+        self.page.emulate_media(reduced_motion='no-preference')
+        self.page.locator('[data-cinema=auto]').click()
+        expect(self.page.locator('[data-cinema=auto]')).to_have_attribute('aria-pressed','true')
+        expect(self.page.locator('#cinema-status')).to_contain_text('播放偏好本次有效，但未能保存')
+        self.assertEqual(self.snapshot()['revision'],before['revision']+1)
+
+    @unittest.skipIf(smoke.BRIDGE, 'Inject Storage.prototype on a real origin before app bootstrap')
+    def test_animation_22_storage_securityerror_is_actually_exercised(self):
+        self.storage_denied_probe('security')
+
+    @unittest.skipIf(smoke.BRIDGE, 'QuotaExceededError requires the real-origin storage path')
+    def test_animation_23_storage_quota_failure_keeps_the_game_playable(self):
+        self.storage_denied_probe('quota')
+
+    @unittest.skipIf(smoke.BRIDGE, 'Test the sessionStorage getter before it is captured by app.mjs')
+    def test_animation_24_storage_getter_denial_is_nonfatal(self):
+        self.storage_denied_probe('getter')
+
 if __name__ == '__main__':
-    # Only the 12 animation scenarios here. The inherited 24 reading scenarios
+    # Only the animation scenarios here (24 after the keyboard review). The inherited 24 reading scenarios
     # are deliberately run by smoke.py, not duplicated in this count.
     names = sorted(name for name in AnimationSmoke.__dict__ if name.startswith('test_animation_'))
     result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(AnimationSmoke(name) for name in names))

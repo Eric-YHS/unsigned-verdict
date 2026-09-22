@@ -141,14 +141,54 @@ function cinemaScreen() {
     <main id="main" class="cinema-layout"><header class="cinema-toolbar"><p>第${dayNames[game.day - 1]}天 / ${phaseName(game.phase)} · ${LOCATIONS[game.location].name}</p><nav aria-label="动画游戏菜单"><button data-cinema-drawer="places">场所与调查</button><button data-cinema-drawer="people">人物与材料</button><button data-cinema-drawer="journal">手记与记录</button></nav></header>
       ${cinemaPlayerView()}
       ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${shortcuts}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < 5 ? 'advance' : 'adjudicate'}" ${busy || (game.day === 5 && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === 5 ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${composer()}</section>`}
-      ${cinemaDrawer ? `<dialog id="cinema-drawer" class="cinema-drawer" aria-labelledby="cinema-drawer-title"><header class="cinema-drawer-heading"><h2 id="cinema-drawer-title">${title}</h2><button class="cinema-drawer-close" data-cinema-close autofocus>返回演出 ×</button></header>${playing ? '<p class="cinema-waiting">播放暂时停在原处；关闭面板后可继续。先完成或跳过本段，再进行游戏行动。</p>' : ''}${content}</dialog>` : ''}
+      ${cinemaDrawer ? `<dialog id="cinema-drawer" class="cinema-drawer" aria-labelledby="cinema-drawer-title"><header class="cinema-drawer-heading"><h2 id="cinema-drawer-title">${title}</h2><button class="cinema-drawer-close" data-cinema-close autofocus>返回演出 ×</button></header>${playing ? '<section class="cinema-waiting cinema-drawer-playback" aria-label="面板内演出控制"><p>播放停在原处。可以返回舞台继续观看，或在这里跳过本段；跳过不消耗行动，完整记录仍保留。</p><div><button type="button" data-cinema-resume>返回舞台继续</button><button type="button" data-cinema-skip-from-drawer>跳过本段并返回行动</button></div></section>' : ''}${content}</dialog>` : ''}
     </main>`;
 }
 function endingScreen() {
   const ending = game.ending;
   return `${header(true)}${errorBox()}<main id="main" class="ending-screen"><div class="ending-margin">THERE IS MORE THAN ONE VERSION</div><article class="ending-paper"><span class="eyebrow">第五天 · 鉴定之后</span><div class="ending-seal">未</div><h1>${escape(ending.title)}</h1><p class="ending-subtitle">${escape(ending.subtitle)}</p><div class="ending-rule"></div>${ending.text.split('\n\n').map(p => `<p class="ending-prose">${escape(p)}</p>`).join('')}<div class="signature-line"><span>鉴定书：${ending.signed ? '已签署' : '未签署'}</span><span>${ending.helpers.length ? `愿意帮助我的人：${ending.helpers.map(id => NPCS[id].name).join('、')}` : '没有人愿意替我打开门'}</span></div><p class="ending-note">不是通关评级。只是这一次，被留下的版本。</p><div class="ending-actions"><button class="secondary-button" data-action="replay-ending">重播结局演出</button><button class="primary-button" data-action="review">翻回我的手记 <span>↗</span></button><button class="secondary-button" data-action="restart">写下另一种可能</button></div></article></main>`;
 }
-function render({ scroll = false, focusSpeech = false } = {}) {
+// Remember logical controls, not detached DOM nodes. Never capture global
+// Space/Enter or focus on each glyph/shot: only render and explicit flow edges.
+function rememberFocus() {
+  const el = document.activeElement;
+  if (!el || !$('#app').contains(el)) return null;
+  const scope = el.closest('#cinema-drawer') ? '#cinema-drawer' : '#app';
+  let selector = el.id ? `#${CSS.escape(el.id)}` : '';
+  if (!selector) {
+    const attrs = ['data-action', 'data-id', 'data-cinema', 'data-cinema-drawer', 'data-cinema-close', 'data-cinema-resume', 'data-cinema-skip-from-drawer', 'data-scene-action', 'data-evidence'];
+    selector = attrs.filter(name => el.hasAttribute(name)).map(name => `[${name}="${CSS.escape(el.getAttribute(name))}"]`).join('');
+  }
+  if (!selector && el.matches('button[type="submit"]') && el.form?.id) selector = `#${CSS.escape(el.form.id)} button[type="submit"]`;
+  if (!selector) return null;
+  return { scope, selector, index: [...$(scope).querySelectorAll(selector)].indexOf(el),
+    start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection };
+}
+function focusElement(el, preserveScroll = false) {
+  if (!el || !el.isConnected || el.matches(':disabled, [aria-disabled="true"]') || !el.getClientRects().length) return false;
+  if (!el.matches('a[href], button, input, textarea, select, [tabindex]')) el.tabIndex = -1;
+  el.focus({ preventScroll: preserveScroll });
+  return document.activeElement === el;
+}
+function restoreFocus(saved) {
+  if (!saved || (cinemaDrawer && saved.scope !== '#cinema-drawer')) return false;
+  const el = $(saved.scope)?.querySelectorAll(saved.selector)[saved.index];
+  if (!focusElement(el, true)) return false;
+  if (Number.isInteger(saved.start) && el.setSelectionRange) el.setSelectionRange(saved.start, saved.end, saved.direction || 'none');
+  return true;
+}
+function focusCurrentView() {
+  // Deletion/expiry removes the old invoker; choose the next valid step instead.
+  const candidates = error ? ['[data-action=retry]', '[data-action=refresh]', '[data-action=backup]', '.error-banner']
+    : !game ? ['#access-code', '#consent', '#start-form button[type=submit]', '#enter-button', '#main']
+    : prologueOpen ? [`#prologue-tab-${prologueCharacter}`]
+    : animationActive() ? ['#cinema-frame']
+    : game.ending && endingOpen ? ['.ending-paper h1', '#main']
+    : ['#speech', '#story-content', '[data-action=advance]', '#main'];
+  for (const selector of candidates) if (focusElement($(selector))) return;
+}
+function render({ scroll = false, focusSpeech = false, focusFlow = false } = {}) {
+  const savedFocus = rememberFocus();
   director.detach();
   if (game) { director.sync(game); if (presentation === 'reading') director.playback.skip(); }
   if (renderedStory === storyKey(game)) document.querySelectorAll('.evidence-card[data-evidence-id]').forEach(el => expandedEvidence.set(el.dataset.evidenceId, el.open));
@@ -174,7 +214,7 @@ function render({ scroll = false, focusSpeech = false } = {}) {
     lastMessageCount = game.messages.length;
   }
   director.attach($('#cinema'), { portrait, announce, busy, suspended: !!cinemaDrawer,
-    onBoundary: () => { render({ focusSpeech: !director.active }); if (director.active) $('[data-cinema=next]')?.focus({ preventScroll: true }); },
+    onBoundary: () => render({ focusFlow: true }),
   });
   const drawer = $('#cinema-drawer');
   if (drawer) {
@@ -182,7 +222,11 @@ function render({ scroll = false, focusSpeech = false } = {}) {
     drawer.showModal();
     drawer.addEventListener('cancel', event => { event.preventDefault(); if (!busy) closeCinemaDrawer(); });
   }
-  if (focusSpeech && !cinemaDrawer) $('#speech')?.focus({ preventScroll: true });
+  if (!busy) {
+    if (focusFlow && !cinemaDrawer) focusCurrentView();
+    else if (focusSpeech && !cinemaDrawer) { if (!focusElement($('#speech'))) focusCurrentView(); }
+    else if (savedFocus && !restoreFocus(savedFocus) && !cinemaDrawer) focusCurrentView();
+  }
 }
 function closeCinemaDrawer() {
   const previous = cinemaDrawer; cinemaDrawer = null; render();
@@ -197,7 +241,7 @@ async function start() {
   busy = true; error = ''; needsRefresh = true;
   try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !savedAvailable }); endingOpen = true; announce('故事已打开。'); }
   catch (err) { error = err.message; sessionError(err); }
-  finally { busy = false; render({ scroll: true }); }
+  finally { busy = false; render({ scroll: true, focusFlow: true }); }
 }
 async function runAction(action, retry = false) {
   if (busy || !game) return;
@@ -236,7 +280,7 @@ async function runAction(action, retry = false) {
         else { needsRefresh = true; error = '存档冲突，自动同步未完成。草稿已保留，请刷新存档后再试。'; }
       }
     } else sessionError(err);
-  } finally { busy = false; render({ scroll: true, focusSpeech: performed?.type === 'speak' && !error }); }
+  } finally { busy = false; render({ scroll: true, focusFlow: true }); }
 }
 $('#app').addEventListener('input', event => {
   if (event.target.id === 'speech') { draft = event.target.value; persistComposer(); const status = $('[data-draft-status]'); if (status && !draftPersistent) status.textContent = '浏览器未允许保存草稿；刷新前请自行复制正文。'; const button = $('#speak-form button[type="submit"]'); if (button) button.disabled = busy || !draft.trim() || !!game.ending || !game.npcs[target]?.available; }
@@ -281,6 +325,13 @@ $('#app').addEventListener('click', async event => {
   const drawerButton = event.target.closest('[data-cinema-drawer]');
   if (drawerButton) { director.auto = false; cinemaDrawer = drawerButton.dataset.cinemaDrawer; render(); return; }
   if (event.target.closest('[data-cinema-close]')) { closeCinemaDrawer(); return; }
+  if (event.target.closest('[data-cinema-resume]')) {
+    cinemaDrawer = null; render({ focusFlow: true }); return;
+  }
+  if (event.target.closest('[data-cinema-skip-from-drawer]')) {
+    if (!animationActive()) return;
+    cinemaDrawer = null; director.handle('skip'); return;
+  }
   if (event.target.closest('[data-action=presentation]')) {
     presentation = presentation === 'cinema' ? 'reading' : 'cinema'; cinemaDrawer = null;
     if (presentation === 'reading') director.playback.skip(); else director.playback.replayScene();
@@ -361,7 +412,7 @@ $('#app').addEventListener('click', async event => {
       if (!oldStory) restoreComposer();
       pendingEnvelope = null; error = ''; recoveryRequired = false; reconcileTarget(); persistComposer();
     } catch (err) { error = err.message; sessionError(err); }
-    finally { busy = false; render(); }
+    finally { busy = false; render({ focusFlow: true }); }
   }
   if (action === 'delete' && !busy && confirm('永久删除这个浏览器的服务器存档与对话？此操作不能撤销；需要保留时请先下载备份。')) {
     busy = true;
@@ -370,7 +421,7 @@ $('#app').addEventListener('click', async event => {
       await api('/session', 'DELETE'); clearComposer(); game = null; savedAvailable = false;
       error = ''; pendingEnvelope = null; recoveryRequired = false; entryPage = 'setup'; prologueOpen = false;
     } catch (err) { error = err.message; sessionError(err); }
-    finally { busy = false; render(); }
+    finally { busy = false; render({ focusFlow: true }); }
   }
 });
 window.addEventListener('pagehide', () => { persistComposer(); director.persist(); director.detach(); });
