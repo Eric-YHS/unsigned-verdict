@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,8 +11,8 @@ test('Git publishing helper: local-only rewritten remote, new branch, no overwri
   const temp = mkdtempSync(join(tmpdir(), 'verdict-publish-test-'));
   // The URL is rewritten to a LOCAL temporary bare repository. No GitHub access,
   // real credentials, real remote writes, or network calls occur in this test.
-  const remote = join(temp, 'remote.git'), seed = join(temp, 'seed'), global = join(temp, 'gitconfig');
-  const env = { ...process.env, HOME: temp, GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' };
+  const remote = join(temp, 'remote.git'), seed = join(temp, 'seed'), global = join(temp, 'gitconfig'), trace = join(temp, 'git-trace.log');
+  const env = { ...process.env, HOME: temp, GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0', GIT_TRACE: trace };
   function git(...args) {
     const r = spawnSync('git', args, { cwd: temp, env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr); return r.stdout.trim();
@@ -22,6 +22,10 @@ test('Git publishing helper: local-only rewritten remote, new branch, no overwri
     writeFileSync(global, '');
     git('config', '--global', 'user.name', 'Local Test Fixture');
     git('config', '--global', 'user.email', 'test@local.invalid');
+    // Temporary repositories must not spawn detached maintenance during cleanup.
+    git('config', '--global', 'gc.auto', '0');
+    git('config', '--global', 'maintenance.auto', 'false');
+    git('config', '--global', 'receive.autogc', 'false');
     git('config', '--global', `url.${remote}.insteadOf`, 'https://github.com/verdict-fixture/local-only.git');
     git('init', '--bare', remote); mkdirSync(seed); git('-C', seed, 'init', '-b', 'main');
     writeFileSync(join(seed, 'README.md'), 'Existing project; must not be overwritten.\n');
@@ -31,6 +35,11 @@ test('Git publishing helper: local-only rewritten remote, new branch, no overwri
     const before = git('--git-dir', remote, 'rev-parse', 'main');
     const pushed = publish('--branch', 'feat/local-test');
     assert.equal(pushed.status, 0, pushed.stderr); assert.match(pushed.stdout, /Pushed/);
+    assert.match(readFileSync(trace, 'utf8'), /git clone --no-local -- https:\/\/github\.com\/verdict-fixture\/local-only\.git/);
+    // Exercise subsequent clones after loose objects are packed, without a race
+    // or background child. All refusal assertions below must remain unchanged.
+    git('--git-dir', remote, 'repack', '-ad');
+    git('--git-dir', remote, 'fsck', '--full');
     assert.equal(git('--git-dir', remote, 'rev-parse', 'main'), before);
     const files = git('--git-dir', remote, 'ls-tree', '-r', '--name-only', 'feat/local-test').split('\n');
     assert.ok(files.includes('unsigned-verdict/public/app.mjs'));
@@ -47,6 +56,8 @@ test('Git publishing helper: local-only rewritten remote, new branch, no overwri
     const dry = publish('--branch', 'feat/dry-test', '--dry-run');
     assert.equal(dry.status, 0, dry.stderr); assert.match(dry.stdout, /nothing pushed/);
     assert.equal(git('--git-dir', remote, 'ls-remote', '--heads', remote, 'refs/heads/feat/dry-test'), '');
+    assert.equal(git('--git-dir', remote, 'rev-parse', 'main'), before);
+    git('--git-dir', remote, 'fsck', '--full');
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 
