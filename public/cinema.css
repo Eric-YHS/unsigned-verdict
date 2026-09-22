@@ -177,3 +177,34 @@
   .topbar:has([data-action="presentation"]) .topbar-right { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px 12px; min-width: 0; }
   .topbar:has([data-action="presentation"]) .text-button { min-height: 44px; font-size: 11px; }
 }
+
+/* Keyboard review: readable Chinese chrome. These are product size choices,
+   not a claimed WCAG minimum. Use rem so text enlargement still works. */
+.cinema-toolbar p, .cinema-caption p, .cinema-caption > span,
+#cinema-kind, #cinema-direction, .cinema-actor figcaption, .cinema-actor small,
+.cinema-reaction span, .cinema-evidence-prop span,
+.cinema-drawer .chapter-heading .eyebrow, .cinema-drawer .chapter-heading h2 span,
+.cinema-drawer .section-heading, .cinema-drawer small,
+.cinema-drawer .person-role, .cinema-drawer .person-location,
+.cinema-drawer .lens-description, .cinema-drawer .panel-caption,
+.cinema-drawer .save-note { font-size: .875rem; line-height: 1.65; }
+.cinema-toolbar button, .cinema-controls button, .cinema-drawer-close,
+.cinema-status, .cinema-waiting, .cinema-turn-heading p,
+.cinema-drawer button, .cinema-scene-actions button { font-size: 1rem; line-height: 1.6; }
+.cinema-toolbar, .cinema-controls, .cinema-drawer-heading,
+.cinema-drawer-playback > div { min-width: 0; flex-wrap: wrap; }
+.cinema-toolbar button, .cinema-controls button, .cinema-drawer button,
+.cinema-scene-actions button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cinema-drawer-heading { gap: 12px; }
+.cinema-drawer-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.cinema-drawer-playback p { margin: 0 0 12px; }
+.cinema-drawer-playback > div { display: flex; gap: 12px; }
+.cinema-drawer-playback button { padding: 9px 16px; border: 1px solid #c6ad82; border-radius: 3px; color: #f2e5cd; background: #24241f; font-family: inherit; cursor: pointer; }
+.cinema-drawer-playback button:focus-visible { outline: 2px solid #f0c887; outline-offset: 3px; }
+.cinema-status { overflow-wrap: anywhere; }
+#cinema-keyboard-help { padding-bottom: 8px; }
+.cinema-actor figcaption { overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .cinema-drawer .locations, .cinema-drawer .people-list { grid-template-columns: minmax(0, 1fr); }
+  .cinema-drawer-playback > div { flex-direction: column; align-items: stretch; }
+}
