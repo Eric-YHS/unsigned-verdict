@@ -37,7 +37,9 @@ if (!operatorName || !operatorEmail) throw new Error('Configure your own global 
 const temp = mkdtempSync(join(tmpdir(), 'unsigned-verdict-publish-'));
 try {
   const clone = join(temp, 'repo');
-  git(temp, 'clone', '--', options.repo, clone);
+  // Use Git transport even when an operator rewrites the URL to a local fixture.
+  // Filesystem clone shortcuts can race with source object maintenance.
+  git(temp, 'clone', '--no-local', '--', options.repo, clone);
   const remoteDefault = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: clone, encoding: 'utf8' });
   if (remoteDefault.status === 0 && remoteDefault.stdout.trim() === `origin/${options.branch}`) throw new Error('The requested branch is the remote default branch; refusing.');
   if (git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${options.branch}`)) throw new Error('That branch already exists. Choose a new branch name; no existing branch will be overwritten.');
