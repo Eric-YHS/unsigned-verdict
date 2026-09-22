@@ -1,0 +1,94 @@
+name: Prepare animation keyboard review
+on:
+  push:
+    branches: ['work/animation-keyboard-20260922']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: a4cf57653c44f629b45e72b41e9777629ac5ed67
+      TARGET: fix/animation-keyboard-20260922
+      LLM_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: transport
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: a4cf57653c44f629b45e72b41e9777629ac5ed67
+          path: candidate
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify transfer and install regression tests only
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,lzma
+          raw=Path('transport/.animation-review/patch.xz').read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='b78e896a0685fb08dee67e35c324909398546c33d19302a962f67eccd289c4a6'
+          Path('apply-review.py').write_bytes(lzma.decompress(raw))
+          PY
+          python apply-review.py candidate --tests-only
+      - run: python -m pip install -r candidate/tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Reproduce six reported baseline failures without altering production
+        working-directory: candidate
+        run: |
+          python - <<'PY'
+          import sys,unittest
+          sys.path.insert(0,'tests/e2e')
+          from animation import AnimationSmoke
+          prefixes=('test_animation_13_', 'test_animation_15_', 'test_animation_16_', 'test_animation_17_', 'test_animation_18_', 'test_animation_21_')
+          names=sorted(n for n in AnimationSmoke.__dict__ if n.startswith(prefixes))
+          assert len(names)==6
+          result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(AnimationSmoke(n) for n in names))
+          assert result.testsRun==6 and len(result.failures)+len(result.errors)==6, 'Baseline reproduction did not match the six isolated regressions'
+          print('RED BASELINE: all six targeted keyboard/readability/drawer regressions reproduced')
+          PY
+      - name: Apply guarded production fixes and create isolated candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE"
+          python ../apply-review.py .
+          git diff --stat
+          git config user.name 'ChatGPT'
+          git config user.email 'noreply@openai.com'
+          git add public/app.mjs public/cinema.mjs public/cinema.css tests/cinema-review.test.mjs tests/e2e/animation.py docs/ANIMATION_KEYBOARD_REVIEW.md docs/ANIMATION_REFACTOR.md
+          test "$(git diff --cached --name-only | wc -l)" -eq 7
+          git commit -m 'fix: restore animation keyboard focus, readable controls and persistent autoplay preference'
+          git rev-parse HEAD
+      - run: npm run check && npm test && npm run build
+        working-directory: candidate
+      - name: All animated browser regressions including real-origin storage denial
+        run: python tests/e2e/animation.py
+        working-directory: candidate
+      - name: Animated bridge regressions and response-loss injection
+        run: python tests/e2e/animation.py
+        working-directory: candidate
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Verify clean candidate and publish new branch only
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          test ! -e .animation-review
+          test ! -e .github/workflows/animation-review-prepare.yml
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          test -z "$(git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" ls-remote --heads origin "refs/heads/$TARGET")"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/$TARGET"
+          echo "CANDIDATE=$(git rev-parse HEAD) TREE=$(git rev-parse HEAD^{tree})"
