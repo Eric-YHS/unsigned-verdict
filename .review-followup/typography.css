@@ -1,0 +1,55 @@
+
+/* Playback follow-up: local shortcuts follow the stage in DOM and visual order. */
+.cinema-quick-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; border-top: 1px solid #494a3b; background: #22271e; }
+.cinema-quick-controls button { font: 1rem/1.6 var(--sans); min-height: 44px; min-width: 0; max-width: 100%; padding: 8px 14px; border: 1px solid #8c7959; border-radius: 3px; color: #f2e5cd; background: #24241f; white-space: normal; overflow-wrap: anywhere; }
+.cinema-quick-controls button[aria-pressed=true] { border-color: #e1c499; background: #444133; }
+.cinema-request-state { padding: 18px 24px; border-block: 2px solid #c7ae83; background: #343125; color: #fff0d4; font-size: 1rem; line-height: 1.8; }
+.cinema-request-state[hidden] { display: none; }
+.cinema-request-state strong { font-size: 1.125rem; }
+.cinema-request-state p { margin-top: 4px; }
+#cinema-quotes :focus-visible, #transcript :focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+/* Shared active game chrome; do not enlarge the decorative wordmark/art. */
+.topbar:has([data-action="open-prologue"]) { height: auto; min-height: 88px; flex-wrap: wrap; padding-block: 12px; }
+.topbar:has([data-action="open-prologue"]) .topbar-right { flex-wrap: wrap; min-width: 0; }
+.topbar:has([data-action="open-prologue"]) .text-button { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; white-space: normal; font-size: 1rem; line-height: 1.6; }
+.topbar:has([data-action="open-prologue"]) .mode-badge { font-size: .875rem; }
+.game-layout .eyebrow, .cinema-drawer .eyebrow, .game-layout .lens-event small, .cinema-drawer .lens-event small,
+.game-layout .stage-direction, #transcript .stage-direction,
+.game-layout .message-heading strong span, .game-layout .message-heading small,
+.game-layout .story-tabs button span, .game-layout .perspective-label,
+.game-layout .chapter-heading .eyebrow, .game-layout .chapter-heading h2 span,
+.game-layout .section-heading span, .game-layout .location-button small,
+.game-layout .person-role, .game-layout .person-location, .game-layout .lens-description,
+.cinema-drawer .section-heading span, .cinema-drawer .location-button small,
+.cinema-drawer .message-heading strong span, .cinema-drawer .message-heading small,
+.game-layout .panel-caption, .game-layout .save-note, .game-layout .save-note .text-button,
+.game-layout .evidence-card summary small, .game-layout .object-card small,
+.game-layout .composer-heading>span, .game-layout .composer-footer>span,
+.cinema-layout .composer-heading>span, .cinema-layout .composer-footer>span,
+.cinema-layout [data-draft-status], .game-layout .scene-copy .eyebrow,
+.game-layout .scene-copy p, .game-layout .time-panel small,
+.cinema-reaction span, .cinema-counter-cue { font-size: .875rem; line-height: 1.7; }
+.game-layout .story-tabs button, .game-layout .send-button,
+.game-layout .person-name, .game-layout .location-button strong,
+.game-layout .object-title, .game-layout .evidence-card summary strong,
+.game-layout .evidence-select, .game-layout .time-panel button,
+.notice-banner, .error-banner, .request-status { font-size: 1rem; line-height: 1.8; }
+.game-layout .scene-banner { height: auto; min-height: 155px; }
+.game-layout .person-info, .cinema-drawer .person-info { min-width: 0; overflow-wrap: anywhere; }
+.game-layout .person-card, .game-layout .story-tabs { min-width: 0; }
+.game-layout .story-tabs { flex-wrap: wrap; }
+.game-layout .notice-banner, .error-banner { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .game-layout .location-panel { grid-template-columns: minmax(0, 1fr); }
+  .game-layout .time-panel { grid-column: 1; grid-row: auto; }
+  .game-layout .locations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; }
+  .game-layout .location-button { width: 100%; min-width: 0; min-height: 44px; }
+  .game-layout .people-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 440px) {
+  .cinema-quick-controls { padding: 10px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .cinema-quick-controls button { padding-inline: 4px; }
+  .cinema-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.game-layout .composer-footer { flex-wrap: wrap; }
+.cinema-drawer .save-note .text-button,.cinema-drawer .evidence-select{font-size:1rem;line-height:1.7}

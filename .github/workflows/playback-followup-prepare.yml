@@ -1,0 +1,88 @@
+name: Prepare playback follow-up
+on:
+  push:
+    branches: ['work/playback-followup-20260922']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: ef19e64f8810a464c75f039c3b7045a33d557fbe
+      TARGET: fix/playback-followup-20260922
+      LLM_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: transport
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ef19e64f8810a464c75f039c3b7045a33d557fbe
+          path: candidate
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install regression tests against pinned baseline
+        run: python transport/.review-followup/apply.py candidate --tests-only
+      - run: python -m pip install -r candidate/tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Reproduce replay and reading-size failures before production changes
+        working-directory: candidate
+        run: |
+          python - <<'PY'
+          import sys, unittest
+          sys.path.insert(0,'tests/e2e')
+          from playback_review import PlaybackReview
+          names=sorted(n for n in PlaybackReview.__dict__ if n.startswith(('test_followup_01_', 'test_followup_05_')))
+          assert len(names)==2
+          result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(PlaybackReview(n) for n in names))
+          assert result.testsRun==2 and len(result.failures)==2 and not result.errors and not result.skipped, 'Expected two isolated baseline assertion failures'
+          print('RED BASELINE: replay and reading typography assertions both reproduced')
+          PY
+      - name: Apply exact-version fixes and create isolated candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE"
+          python ../transport/.review-followup/apply.py .
+          python ../transport/.review-followup/finalize.py .
+          git diff --stat
+          git config user.name ChatGPT
+          git config user.email noreply@openai.com
+          git add public/app.mjs public/cinema.mjs public/cinema.css public/styles.css public/scenes.css tests/cinema-followup.test.mjs tests/e2e/playback_review.py tests/e2e/animation.py .github/workflows/ci.yml docs/ANIMATION_PLAYBACK_REVIEW.md
+          test "$(git diff --cached --name-only | wc -l)" -eq 10
+          git commit -m 'fix: manual replay guard, local A shortcut, direct citations and readable waiting states'
+      - run: npm run check && npm test && npm run build
+        working-directory: candidate
+      - name: Retained animated regression suite
+        run: python tests/e2e/animation.py
+        working-directory: candidate
+      - name: Playback follow-up normal origin
+        run: python tests/e2e/playback_review.py
+        working-directory: candidate
+      - name: Playback follow-up real-API bridge
+        run: python tests/e2e/playback_review.py
+        working-directory: candidate
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Verify candidate and publish a new branch only
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          test ! -e .review-followup
+          test ! -e .github/workflows/playback-followup-prepare.yml
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          test -z "$(git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" ls-remote --heads origin "refs/heads/$TARGET")"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/$TARGET"
+          echo "CANDIDATE=$(git rev-parse HEAD) TREE=$(git rev-parse HEAD^{tree})"
