@@ -58,22 +58,56 @@ jobs:
             done
           done
           git diff --exit-code
-      - name: Publish verified official tree only
+      - name: Capture review images without tracking test artifacts
+        working-directory: candidate
+        run: |
+          PYTHONPATH=tests/e2e python - <<'PY'
+          from story_alignment import StoryAlignment
+          from pathlib import Path
+          StoryAlignment.setUpClass()
+          test=StoryAlignment('test_design_01_one_home_one_click_to_story')
+          try:
+              test.setUp()
+              test.page.set_viewport_size({'width':900,'height':800})
+              test.page.screenshot(path='test-results/story-home.jpg',type='jpeg',quality=45,full_page=True)
+              test.start(); test.page.emulate_media(reduced_motion='no-preference')
+              for _ in range(24):
+                  if test.page.locator('.cinema-writing').count(): break
+                  test.page.locator('[data-cinema=next]').click()
+              test.page.screenshot(path='test-results/story-stage.jpg',type='jpeg',quality=45,full_page=True)
+          finally:
+              test.doCleanups(); StoryAlignment.doClassCleanups()
+          PY
+      - name: Publish official product tree; workflow is committed separately with the connector
         working-directory: candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
-          import json, os, subprocess, urllib.request
+          import base64, json, os, subprocess, urllib.request, urllib.error
           from pathlib import Path
           repo='Eric-YHS/unsigned-verdict'; base='1a747b665cf62402324abae48958c6b4745f6163'
           files=subprocess.check_output(['git','diff','--cached','--name-only'],text=True).splitlines()
           assert files and all(p.startswith(('public/','shared/','server/','tests/','docs/')) or p in ['README.md','.github/workflows/ci.yml'] for p in files)
           assert not any(p.startswith(('integrations/','.design-work/')) for p in files)
+          print('FULL_TESTED_TREE',subprocess.check_output(['git','write-tree'],text=True).strip(),flush=True)
+          print('CI_BLOB',subprocess.check_output(['git','hash-object','.github/workflows/ci.yml'],text=True).strip(),flush=True)
+          print('OFFICIAL_FILES',len(files),flush=True)
+          print('\n'.join(files),flush=True)
+          print('=== VERIFIED CI ===\n'+Path('.github/workflows/ci.yml').read_text(),flush=True)
           def post(path,payload):
               req=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path,data=json.dumps(payload).encode(),method='POST',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
-              with urllib.request.urlopen(req,timeout=60) as response: return json.load(response)
-          tree=post('git/trees',{'base_tree':'1d371402d71b57a2860ed507a51e6421ff554893','tree':[{'path':p,'type':'blob','mode':'100644','content':Path(p).read_text()} for p in files]})
+              try:
+                  with urllib.request.urlopen(req,timeout=60) as response: return json.load(response)
+              except urllib.error.HTTPError as exc:
+                  print('PUBLISH_HTTP',exc.code,exc.read().decode('utf-8'),flush=True); raise
+          # GITHUB_TOKEN does not carry workflow-write permission; do not change it here.
+          product=[p for p in files if p != '.github/workflows/ci.yml']
+          tree=post('git/trees',{'base_tree':'1d371402d71b57a2860ed507a51e6421ff554893','tree':[{'path':p,'type':'blob','mode':'100644','content':Path(p).read_text()} for p in product]})
+          print('PRODUCT_TREE',tree['sha'],flush=True)
           commit=post('git/commits',{'message':'refactor: align four-day story, single entrance, contextual sources and event-led staging','tree':tree['sha'],'parents':[base]})
-          print('VERIFIED_CANDIDATE',commit['sha']); print('VERIFIED_TREE',tree['sha']); print('OFFICIAL_FILES',len(files)); print('\n'.join(files))
+          print('PRODUCT_CANDIDATE',commit['sha'],flush=True)
+          for name in ['story-home','story-stage']:
+              blob=post('git/blobs',{'encoding':'base64','content':base64.b64encode(Path('test-results/'+name+'.jpg').read_bytes()).decode()})
+              print('REVIEW_IMAGE',name,blob['sha'],flush=True)
           PY
