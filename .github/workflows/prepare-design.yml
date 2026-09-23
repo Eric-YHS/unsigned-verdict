@@ -28,13 +28,14 @@ jobs:
           python ../preparation/.design-work/engine.py
           python ../preparation/.design-work/ui.py
           python ../preparation/.design-work/tests.py
+          python ../preparation/.design-work/polish.py
           git diff --check
           git diff --stat
       - name: Check, unit contracts and build
         working-directory: candidate
         run: |
           npm run check
-          npm test > /tmp/story-node.log 2>&1 || { tail -n 150 /tmp/story-node.log; grep -A30 -B3 'not ok' /tmp/story-node.log; exit 1; }
+          npm test > /tmp/story-node.log 2>&1 || { tail -n 16 /tmp/story-node.log; grep -A32 -B3 'not ok' /tmp/story-node.log; exit 1; }
           tail -n 12 /tmp/story-node.log
           npm run build
       - uses: actions/setup-python@v7
