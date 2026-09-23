@@ -24,12 +24,12 @@ async function day2Materials(h) {
   await h.talk('mary', '契约上的律师，你那天见过吗？', testimony('name'), ['name']);
 }
 
-test('v3 initial state: five-day framework, no unlocked evidence, three distinct mutable NPCs', () => {
+test('v3 initial state: four-day, three-night framework, no unlocked evidence, three distinct mutable NPCs', () => {
   const state = createGame();
   assert.equal(state.day, 1); assert.equal(state.phase, 'day'); assert.equal(state.location, 'parlor');
   assert.equal(state.npcs.doctor.lens, 'madness'); assert.equal(publicState(state).evidence.length, 0);
   assert.deepEqual(Object.keys(state.npcs), ['doctor', 'mary', 'servant']);
-  assert.match(state.messages[0].text, /第五天/);
+  assert.match(state.messages[0].text, /第四天/);
 });
 test('source snapshot is not mutated', async () => {
   const state = createGame(); const copy = structuredClone(state);
@@ -37,8 +37,8 @@ test('source snapshot is not mutated', async () => {
   assert.deepEqual(state, copy); assert.equal(next.phase, 'night'); assert.equal(next.revision, 1);
 });
 test('night/day progression never forces Lens convergence', async () => {
-  const h = harness(); for (let i = 0; i < 8; i++) await h.advance();
-  assert.equal(h.state.day, 5); assert.equal(h.state.phase, 'day');
+  const h = harness(); for (let i = 0; i < 6; i++) await h.advance();
+  assert.equal(h.state.day, 4); assert.equal(h.state.phase, 'day');
   assert.ok(Object.values(h.state.npcs).every(n => n.lens === 'madness'));
   await assert.rejects(h.advance(), /鉴定日/);
 });
@@ -170,7 +170,8 @@ test('day 3 isolation expires and alternative testimony remains reachable', asyn
   h.narrator.turns = [];
   await h.move('corridor'); await h.talk('servant', '你记得母亲被禁闭的日子吗？', testimony('heredity'));
   assert.equal(completeEvidence(h.state, 'heredity'), true);
-  await h.advance(); await h.advance(); assert.equal(availableNpc(h.state, 'mary'), true);
+  await h.advance(); assert.equal(h.state.npcs.mary.isolatedUntilDay, null);
+  assert.equal(h.state.day, 4); // No fourth playable night is invented to visit Mary.
 });
 test('out-of-scope counter target is not applied', async () => {
   const h = harness(); await day2Materials(h);
@@ -219,7 +220,7 @@ test('success path: full investigation, doctor regression, renewed persuasion, u
   assert.equal(h.state.npcs.doctor.lens, 'doubt');
   await h.talk('doctor', '作为旧识，您仍能选择独立记录亲眼所见。', persuade('connection', 'lucid'));
   assert.equal(h.state.npcs.doctor.lens, 'lucid');
-  await h.advance(); await h.advance(); await h.do({ type: 'adjudicate' });
+  await h.do({ type: 'adjudicate' });
   assert.equal(h.state.ending.id, 'proof'); assert.equal(h.state.ending.signed, false);
   assert.ok(['motive', 'name', 'heredity', 'connection'].every(id => completeEvidence(h.state, id)));
 });
@@ -227,29 +228,29 @@ test('escape path: two gradual ally changes and help, doctor remains unconvinced
   const h = harness(); await day2Materials(h);
   await h.talk('mary', '你不用替我指控他，先把这封信传出去。', persuade('motive', 'doubt', 'relay'));
   await h.talk('mary', '我想带着自己的名字离开。你愿意陪我吗？', persuade('name', 'lucid', 'escape'));
-  while (h.state.day < 5) await h.advance();
+  while (h.state.day < 4) await h.advance();
   await h.do({ type: 'adjudicate' });
   assert.equal(h.state.ending.id, 'escape'); assert.equal(h.state.ending.signed, true); assert.deepEqual(h.state.ending.helpers, ['mary']);
 });
 test('fire path: no persuasion, signed verdict, non-graphic ending', async () => {
-  const h = harness(); while (h.state.day < 5) await h.advance(); await h.do({ type: 'adjudicate' });
+  const h = harness(); while (h.state.day < 4) await h.advance(); await h.do({ type: 'adjudicate' });
   assert.equal(h.state.ending.id, 'fire'); assert.equal(h.state.ending.signed, true);
 });
 test('partial doctor doubt without a willing escape ally uses documented fire fallback', () => {
-  const s = createGame(); s.day = 5; s.npcs.doctor.lens = 'doubt'; s.npcs.mary.lens = 'doubt'; s.npcs.mary.help = 'relay';
+  const s = createGame(); s.day = 4; s.npcs.doctor.lens = 'doubt'; s.npcs.mary.lens = 'doubt'; s.npcs.mary.help = 'relay';
   assert.equal(determineEnding(s).id, 'fire');
 });
 test('lucid ally without an explicit escape commitment is not an automatic escape', () => {
-  const s = createGame(); s.day = 5; s.npcs.servant.lens = 'lucid'; s.npcs.servant.help = 'none';
+  const s = createGame(); s.day = 4; s.npcs.servant.lens = 'lucid'; s.npcs.servant.help = 'none';
   assert.equal(determineEnding(s).id, 'fire');
 });
 test('adjudication cannot be invoked early or twice', async () => {
-  const h = harness(); await assert.rejects(h.do({ type: 'adjudicate' }), /第五天/);
-  while (h.state.day < 5) await h.advance(); await h.do({ type: 'adjudicate' });
+  const h = harness(); await assert.rejects(h.do({ type: 'adjudicate' }), /第四天/);
+  while (h.state.day < 4) await h.advance(); await h.do({ type: 'adjudicate' });
   await assert.rejects(h.do({ type: 'adjudicate' }), /已经结束/);
 });
 test('restart clears a finished story but advances the revision monotonically', async () => {
-  const h = harness(); while (h.state.day < 5) await h.advance(); await h.do({ type: 'adjudicate' });
+  const h = harness(); while (h.state.day < 4) await h.advance(); await h.do({ type: 'adjudicate' });
   const rev = h.state.revision, id = h.state.id;
   await h.do({ type: 'restart' });
   assert.equal(h.state.day, 1); assert.equal(h.state.ending, null); assert.equal(h.state.revision, rev + 1); assert.equal(h.state.id, id);

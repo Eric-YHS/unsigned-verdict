@@ -153,18 +153,17 @@ class BrowserSmoke(unittest.TestCase):
             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
             self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{cinema_module}\n{app}\n }}')
-        if not enter: return
-        if self.page.locator('#enter-button').is_visible():
-            self.page.locator('#enter-button').click()
-            self.page.locator('#consultation-button').click()
-        expect(self.page.locator('#start-form')).to_be_visible()
+        if enter: expect(self.page.locator('#start-form')).to_be_visible()
+    def switch_presentation(self):
+        toggle = self.page.locator('[data-action=presentation]')
+        if not toggle.is_visible():
+            self.page.locator('#playback-settings-toggle').click()
+        expect(toggle).to_be_visible()
+        toggle.click()
     def start(self):
         self.page.locator('#start-form button[type=submit]').click()
-        # Existing contract scenarios explicitly exercise the retained reading
-        # presentation; animation.py separately tests the default animated UI.
-        toggle = self.page.locator('[data-action=presentation]')
-        expect(toggle).to_be_visible()
-        if toggle.inner_text() == '阅读模式': toggle.click()
+        expect(self.page.locator('#main')).to_be_visible()
+        if self.page.locator('#cinema').count(): self.switch_presentation()
         expect(self.page.locator('#speech')).to_be_visible()
     def speak(self, text):
         self.page.locator('#speech').fill(text)
@@ -195,7 +194,7 @@ class BrowserSmoke(unittest.TestCase):
         expect(self.page.get_by_role('tab', name='调查')).to_be_visible()
         self.page.get_by_role('tab', name='调查').click()
         self.page.locator('[data-action=investigate]').click()
-        expect(self.page.locator('.narrative-message').last).to_contain_text('第五天')
+        expect(self.page.locator('.narrative-message').last).to_contain_text('第四天')
     def test_03_literal_player_text_and_real_quoted_history(self):
         self.start()
         payload = '<img src=x onerror="window.__xss=true">我的名字，不是你替我写的。'
@@ -205,10 +204,10 @@ class BrowserSmoke(unittest.TestCase):
         expect(self.page.locator('.counter-message blockquote').last).to_contain_text(payload)
         self.assertFalse(self.page.evaluate('Boolean(window.__xss)'))
         expect(self.page.locator('.counter-message img')).to_have_count(0)
-    def test_04_five_days_ending_review_restart(self):
+    def test_04_four_days_ending_review_restart(self):
         self.start()
-        for _ in range(8): self.advance()
-        expect(self.page.locator('.chapter-heading h2')).to_contain_text('第五天')
+        for _ in range(6): self.advance()
+        expect(self.page.locator('.chapter-heading h2')).to_contain_text('第四天')
         self.page.locator('[data-action=adjudicate]').click()
         expect(self.page.locator('.ending-paper h1')).to_have_text('灰烬中的声音')
         self.page.screenshot(path=str(SCREENSHOTS / 'ending-fire.png'), full_page=True)
@@ -359,7 +358,7 @@ class BrowserSmoke(unittest.TestCase):
         self.assertEqual(Path(result.value.path()).read_text(), '{"schemaVersion":99}')
         self.page.locator('[data-action=delete]').click()
         expect(self.page.locator('.error-banner')).to_have_count(0)
-        expect(self.page.locator('#start-form')).to_contain_text('推开这扇门')
+        expect(self.page.locator('#start-form')).to_contain_text('开始故事')
         self.start(); expect(self.page.locator('#speech')).to_be_enabled()
     @unittest.skipIf(BRIDGE, 'Storage denial injection uses normal browser origin')
     def test_13_storage_denial_does_not_break_ui(self):
@@ -403,11 +402,11 @@ class BrowserSmoke(unittest.TestCase):
     def test_16_prologue_flow_keyboard_and_no_save_side_effects(self):
         self.load(enter=False)
         expect(self.page.locator('#enter-button')).to_be_visible()
-        expect(self.page.locator('.game-promise')).to_contain_text('5 天')
+        expect(self.page.locator('.game-promise')).to_contain_text('4 天 3 晚')
         expect(self.page.locator('.game-promise')).to_contain_text('4 类证据')
         expect(self.page.locator('.game-promise')).to_contain_text('3 种结局')
         self.page.screenshot(path=str(SCREENSHOTS / 'prologue-home-desktop.png'), full_page=True)
-        self.page.locator('#enter-button').click()
+        self.page.locator('#dossier-button').click()
         expect(self.page.locator('#prologue-tab-bertha')).to_be_focused()
         expect(self.page.locator('#character-title')).to_have_text('Bertha Mason')
         self.page.locator('#prologue-tab-bertha').press('ArrowRight')
@@ -427,7 +426,7 @@ class BrowserSmoke(unittest.TestCase):
             self.assertFalse(any(c['name'] == 'verdict_session' for c in self.context.cookies()))
         self.page.locator('#back-button').click()
         expect(self.page.locator('#enter-button')).to_be_focused()
-        self.page.locator('#enter-button').click()
+        self.page.locator('#dossier-button').click()
         self.page.locator('#consultation-button').click()
         self.start()
         expect(self.page.locator('.chapter-heading h2')).to_contain_text('第一天')
@@ -456,7 +455,7 @@ class BrowserSmoke(unittest.TestCase):
         self.load(enter=False)
         self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
         self.page.screenshot(path=str(SCREENSHOTS / 'prologue-home-mobile.png'), full_page=True)
-        self.page.locator('#enter-button').click()
+        self.page.locator('#dossier-button').click()
         self.page.locator('#prologue-tab-servant').click()
         expect(self.page.locator('#character-title')).to_have_text('The House Servant')
         self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
@@ -584,7 +583,7 @@ class BrowserSmoke(unittest.TestCase):
             self.assertGreaterEqual(item['ratio'], 4.5, item)
             self.assertNotEqual(item['background'], 'rgba(0, 0, 0, 0)')
             self.assertEqual(item['opacity'], '1')
-        self.page.locator('#enter-button').click(); self.page.locator('#consultation-button').click(); self.start()
+        self.page.locator('#dossier-button').click(); self.page.locator('#consultation-button').click(); self.start()
         self.page.set_viewport_size({'width':390, 'height':844})
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
         self.advance(); self.advance()

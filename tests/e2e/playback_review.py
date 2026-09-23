@@ -58,7 +58,7 @@ class PlaybackReview(AnimationSmoke):
 
     def test_followup_02_ending_replay_is_manual_without_changing_the_ending(self):
         self.start(); self.finish(); self.auto_on()
-        for _ in range(8): self.step_action('[data-action=advance]')
+        for _ in range(6): self.step_action('[data-action=advance]')
         self.page.locator('[data-action=adjudicate]').click()
         expect(self.page.locator('.shot-ending-fire')).to_be_visible(); self.finish()
         before = self.snapshot()
@@ -84,12 +84,12 @@ class PlaybackReview(AnimationSmoke):
             expect(self.page.locator('[data-cinema=manual]')).to_have_attribute('aria-pressed','true')
         self.page.keyboard.press('A')
         expect(self.page.locator('#cinema')).to_have_attribute('data-auto','true')
-        self.page.locator('[data-action=presentation]').click()
+        self.switch_presentation()
         self.page.locator('#speech').fill('')
         self.page.locator('#speech').press('a'); self.page.keyboard.press('Space'); self.page.keyboard.press('Enter')
         expect(self.page.locator('#speech')).to_have_value('a \n')
         self.assertEqual(self.snapshot(),before)
-        self.page.locator('[data-action=presentation]').click(); self.finish(); self.auto_on()
+        self.switch_presentation(); self.finish(); self.auto_on()
         self.page.locator('#speech').fill(''); self.page.locator('#speech').press('a')
         expect(self.page.locator('#speech')).to_have_value('a')
         expect(self.page.locator('[data-cinema=auto]')).to_have_attribute('aria-pressed','true')
@@ -100,7 +100,7 @@ class PlaybackReview(AnimationSmoke):
         self.page.locator('#cinema-frame').focus(); self.page.keyboard.press('Tab')
         expect(self.page.locator('[data-cinema=auto]')).to_be_focused()
         self.page.keyboard.press('Tab')
-        expect(self.page.locator('[data-action=presentation]')).to_be_focused()
+        expect(self.page.locator('#playback-settings-toggle')).to_be_focused()
         expect(self.page.locator('[data-action=presentation]')).to_have_count(1)
         for _ in range(20):
             self.page.keyboard.press('Tab')
@@ -109,7 +109,7 @@ class PlaybackReview(AnimationSmoke):
             self.assertEqual(el.evaluate('e=>e.tabIndex'),-1)
 
     def test_followup_05_reading_prose_and_stage_notes_meet_the_documented_floor(self):
-        self.quoted_turn(); self.finish(); self.page.locator('[data-action=presentation]').click()
+        self.quoted_turn(); self.finish(); self.switch_presentation()
         expect(self.page.locator('#transcript [data-quote]').first).to_be_visible()
         for width in [1440,390,320]:
             self.page.set_viewport_size({'width':width,'height':950})
@@ -162,11 +162,10 @@ class PlaybackReview(AnimationSmoke):
         fresh = self.snapshot(); self.assertEqual(fresh['id'],before['id'])
         self.assertNotEqual(fresh['messages'][0]['id'],before['messages'][0]['id'])
 
-    def test_followup_09_source_reference_takes_three_tabs_even_with_long_history(self):
+    def test_followup_09_source_reference_takes_two_tabs_even_with_long_history(self):
         self.quoted_turn(many=9); self.auto_on(); before = self.snapshot()
         self.page.locator('#cinema-frame').focus()
         self.page.keyboard.press('Tab'); expect(self.page.locator('[data-cinema=auto]')).to_be_focused()
-        self.page.keyboard.press('Tab'); expect(self.page.locator('[data-action=presentation]')).to_be_focused()
         self.page.keyboard.press('Tab'); expect(self.page.locator('[data-cinema-reference]')).to_be_focused()
         self.page.keyboard.press('Enter')
         origin = self.page.locator('#cinema-quotes [data-quote]').first
@@ -180,7 +179,7 @@ class PlaybackReview(AnimationSmoke):
         self.assertGreaterEqual(self.page.locator('#transcript [data-quote]').count(),9)
         self.page.keyboard.press('Escape'); expect(origin).to_be_focused()
         self.assertEqual(self.snapshot(),before)
-        self.page.locator('[data-action=presentation]').click()
+        self.switch_presentation()
         anchor = self.page.locator('#transcript [data-quote]').first
         quote_id = anchor.get_attribute('data-quote'); anchor.press('Enter')
         expect(self.page.locator('#m-'+quote_id)).to_be_focused()
@@ -190,7 +189,7 @@ class PlaybackReview(AnimationSmoke):
     def test_followup_10_missing_reference_focus_never_falls_back_to_the_stage(self):
         self.quoted_turn(); before = self.snapshot()
         for reading in [False,True]:
-            if reading: self.page.locator('[data-action=presentation]').click()
+            if reading: self.switch_presentation()
             scope = '#transcript' if reading else '#cinema-quotes'
             self.page.locator(scope+' [data-quote]').first.evaluate("""a=>{
               a.focus(); a.dataset.quote='no-longer-current';
@@ -218,7 +217,7 @@ class PlaybackReview(AnimationSmoke):
         expect(self.page.locator('#cinema')).to_have_attribute('data-auto','true')
 
     def test_followup_12_reading_mode_text_doubles_and_reflows_on_a_narrow_screen(self):
-        self.quoted_turn(); self.finish(); self.page.locator('[data-action=presentation]').click()
+        self.quoted_turn(); self.finish(); self.switch_presentation()
         self.page.set_viewport_size({'width':320,'height':950})
         self.page.evaluate("document.documentElement.style.fontSize='200%'")
         self.assertGreaterEqual(self.page.locator('#transcript .message>p:not(.stage-direction)').first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'),32)

@@ -104,7 +104,7 @@ test('Wrong-room speech and early/wrong-room adjudication are rejected without c
   const h=scenario(), old=structuredClone(h.state);
   await assert.rejects(h.talk('servant',turn())); assert.deepEqual(h.state,old);
   await assert.rejects(h.do({type:'adjudicate'})); assert.deepEqual(h.state,old);
-  for(let i=0;i<8;i++) await h.advance(); await h.move('attic');
+  for(let i=0;i<6;i++) await h.advance(); await h.move('attic');
   await assert.rejects(h.do({type:'adjudicate'})); await h.move('parlor'); await h.do({type:'adjudicate'});
   assert.equal(h.state.ending.id,'fire');
 });

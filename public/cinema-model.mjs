@@ -36,7 +36,7 @@ export function buildShots(state) {
     const parts = splitShots(message.text);
     parts.forEach((text, part) => shots.push({
       id: `${message.id}:${part}`, messageId: message.id, messageIndex, part,
-      day: message.day, phase: message.phase, location, text,
+      finalDay: state.finalDay || (state.timeline ? 4 : 5), day: message.day, phase: message.phase, location, text,
       speaker: cinemaActors.has(message.speaker) ? message.speaker : 'bertha',
       kind: message.kind, stageDirection: message.stageDirection || '',
       lenses: { ...lenses }, from: message.from, to: message.to,

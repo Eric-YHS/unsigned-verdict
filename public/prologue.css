@@ -9,3 +9,19 @@
 .prologue .game-promise,.prologue .title-screen .mode-note,.prologue .corner-note{color:#40372e;background:#f5f0e7;opacity:1;padding:6px 10px;width:fit-content;max-width:100%;border-radius:2px}
 .prologue .game-promise span,.prologue .corner-note span{color:inherit;opacity:1}
 .prologue .dossier-screen .mode-note{color:#e7dccb;background:#121211;padding:6px 8px;opacity:1}
+
+/* One entrance, retaining the supplied manor design instead of a second demo title. */
+.title-start-form { display: grid; gap: .8rem; max-width: 32rem; margin: 1.4rem 0 .6rem; }
+.title-start-form label, .title-start-form input { font-size: 1rem; line-height: 1.7; }
+.title-start-form > input { width: 100%; padding: .6rem; background: #1b2118; color: #f4eddf; border: 1px solid #b3a37f; }
+.title-start-form .consent { display: flex; align-items: flex-start; gap: .7rem; padding: .8rem; background: #1b2118; color: #f4eddf; }
+.title-start-form .consent input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin-top: .3rem; }
+.title-start-form button, .dossier-entry { min-height: 44px; font-size: 1rem; }
+.dossier-entry { color: #f4eddf; background: #1b2118; border: 1px solid #b3a37f; padding: .5rem .8rem; }
+.title-screen:has(.title-start-form) { height: auto; min-height: 100svh; }
+.title-screen:has(.title-start-form) .title-copy { position: relative; }
+@media (max-width: 600px) { .title-start-form { max-width: 100%; } }
+
+.prologue .game-promise { flex-wrap: wrap; font-size: .875rem; }
+.prologue .title-screen .mode-note, .prologue .corner-note { font-size: .875rem; }
+.title-start-form .primary-button { margin-top: .25rem; }

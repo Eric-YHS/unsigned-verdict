@@ -2,7 +2,7 @@ import { CinemaDirector, cinemaPlayerView, presentationMode, savePresentation } 
 import { requestJson } from '/request.mjs';
 import { sceneView } from '/scenes.mjs';
 import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
-import { DAYS, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
+import { DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
 let entryPage = new URLSearchParams(window.location.search).get('screen') === 'dossier' ? 'dossier' : 'title';
 let prologueOpen = false, prologueCharacter = 'bertha';
 const $ = selector => document.querySelector(selector);
@@ -19,6 +19,7 @@ try { cinemaStorage = window.sessionStorage; } catch { /* Storage denial is supp
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const director = new CinemaDirector({ storage: cinemaStorage, reduced: motionPreference.matches });
 let presentation = presentationMode(cinemaStorage), cinemaDrawer = null, citationReturn = null;
+let playbackSettingsOpen = false;
 const animationActive = () => presentation === 'cinema' && director.active;
 const storyKey = state => state ? `${state.id}:${state.messages[0]?.id}` : null;
 function persistComposer() {
@@ -80,7 +81,7 @@ function portrait(id, lens) {
   return `<svg class="portrait portrait-${id}" data-lens="${escape(lens)}" viewBox="0 0 80 90" role="img" aria-label="${escape(NPCS[id].name)}的神态"><rect width="80" height="90" rx="4" fill="currentColor" opacity=".07"/><path d="M5 90Q9 67 31 65L40 75 50 65Q72 68 76 90" fill="currentColor" opacity=".35"/><path d="M32 57v13l8 9 9-9V57" fill="#9c8e75"/><ellipse cx="40" cy="39" rx="21" ry="27" fill="#b6a88e"/><path d="${hair}" fill="#3e4038"/><path d="${brows}" stroke="#43453d" fill="none" stroke-width="2"/><g class="actor-eyes"><path d="M28 39h3m18 0h3" stroke="#5a594b" stroke-width="1.6"/></g><path d="M40 40l-3 9h5" stroke="#5a594b" fill="none" stroke-width="1.6"/><ellipse class="actor-speaking-mouth" cx="40" cy="57" rx="5" ry="1.6" fill="#5a594b"/><path class="actor-mouth" d="${mouth}" stroke="#5a594b" fill="none" stroke-width="1.6"/>${id === 'doctor' ? '<g fill="none" stroke="#4b5149"><ellipse cx="29" cy="40" rx="10" ry="7"/><ellipse cx="51" cy="40" rx="10" ry="7"/><path d="M39 40h2"/></g>' : ''}<path d="M24 68l16 11-9 10M56 68L40 79l9 10" stroke="#c7bea8" opacity=".5" fill="none"/></svg>`;
 }
 function header(inGame = false, cinema = false) {
-  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? (cinema ? '' : `<button class="text-button" data-action="presentation">${presentation === 'cinema' ? '阅读模式' : '动画模式'}</button>`) + '<button class="text-button" data-action="open-prologue">人物档案</button><button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
+  return `<header class="topbar"><a href="/" class="brand" aria-label="未签的判决 首页"><span class="brand-mark">未</span><span><strong>未签的判决</strong><small>THE UNSIGNED VERDICT</small></span></a><div class="topbar-right"><span class="mode-badge ${health?.mode === 'ai' ? 'ai-mode' : ''}"><i></i>${modeLabel()}</span>${inGame ? (cinema ? '' : `<button class="text-button" data-action="presentation">${presentation === 'cinema' ? '连续文字（辅助阅读）' : '返回剧情演出'}</button>`) + '<button class="text-button" data-action="open-prologue">人物档案</button><button class="text-button" data-action="export">导出手记 ↗</button><button class="text-button" data-action="restart">重新开始</button>' : '<span class="edition-label">叙事调查 · MVP / V3</span>'}</div></header>`;
 }
 function errorBox() {
   if (!error) return '';
@@ -88,18 +89,18 @@ function errorBox() {
   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
-  return `${header()}${errorBox()}<nav class="entry-navigation" aria-label="序章导航"><button class="text-button" data-prologue-action="dossier">← 人物档案</button><span>第五天鉴定 · 四类证据 · 三种结局</span></nav><main id="main" class="welcome"><section class="welcome-copy"><div class="eyebrow"><span class="fine-line"></span> THORNFIELD · 一份未完成的记录</div><p class="welcome-kicker">他们说，你天生会疯。</p><h1>未签的<br><em>判决</em><span class="title-star">✳</span></h1><p class="welcome-description">你是阁楼里的 Bertha。<br>第五天，医生将签下你的命运。<br>在那之前，让自己的版本被听见。</p><div class="welcome-rule"></div><p class="welcome-motto">不是寻找唯一的真相。<br>而是争取，讲述自己的权利。</p><form id="start-form" class="start-form">${health?.requiresAccessCode ? `<label class="field-label" for="access-code">内测访问口令</label><input id="access-code" type="password" autocomplete="current-password" placeholder="输入部署者提供的口令" value="${escape(accessCode)}" required>` : ''}${health?.mode === 'ai' ? `<label class="consent"><input type="checkbox" id="consent" ${consent ? 'checked' : ''} required><span>我了解：游戏对话将发送至部署者配置的 AI 服务商，请勿输入个人敏感信息。</span></label>` : ''}<div class="welcome-actions"><button class="primary-button" type="submit" ${busy || !health ? 'disabled' : ''}>${busy ? '正在翻开记录…' : savedAvailable ? '继续我的故事' : '推开这扇门'}<span>↗</span></button><span class="small-note">五天 · 单人 · 三种命运</span></div></form><p class="preview-note">${health?.mode === 'ai' ? 'AI 可用性以每轮响应为准。你的故事自动保存在服务器。' : '当前可预览调查与界面；自由对话的理解与立场变化需要服务端配置 AI。'}</p></section><section class="welcome-visual" aria-label="阁楼的窗、月光与一份空白的判决">${archArt('hero-art')}<div class="visual-caption"><span>THE ATTIC / 阁楼</span><p>“如果他们不听见我，<br>我的记忆还算不算发生过？”</p><span class="caption-cross">＋</span></div></section></main><footer class="welcome-footer"><span>一个关于声音、记忆与被相信的故事</span><span>内容提示：禁闭、污名化与非图解的火灾叙事</span><span>没有正确答案，只有留下的版本。</span></footer>`;
+  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
 }
 function locationPanel() {
-  return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(DAYS[game.day - 1].title)}</p></div><div class="day-marks" aria-label="当前为第五天叙事中的第${game.day}天">${DAYS.map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
-    const open = placeOpen(id, game.day, game.phase);
+  return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(storyDays(game)[game.day - 1].title)}</p></div><div class="day-marks" aria-label="${finalDay(game)}天叙事中的第${game.day}天">${storyDays(game).map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
+    const open = placeOpen(id, game.day, game.phase, finalDay(game));
     return `<button class="location-button ${game.location === id ? 'active' : ''}" data-action="move" data-id="${id}" ${!open || busy || game.ending || game.location === id ? 'disabled' : ''} ${game.location === id ? 'aria-current="location"' : ''}><span class="place-icon">${place.mark}</span><span><strong>${place.name}</strong><small>${!open ? id === 'study' ? '夜间开放' : id === 'garden' && game.day < 3 ? '第三夜起开放' : '此时无法前往' : place.english}</small></span>${game.location === id ? '<span class="active-dot"></span>' : ''}</button>`;
-  }).join('')}</nav><div class="time-panel"><span class="tiny-star">✳</span><p>${game.day === 5 ? '纸已铺好。<br>最后的话，仍由我说。' : game.phase === 'day' ? '白昼留给他们的问询，<br>夜晚留给我的寻找。' : '夜色会过去。<br>未问出的话，可以留到明天。'}</p>${game.day < 5 ? `<button class="secondary-button advance-button" data-action="advance" ${busy || game.ending ? 'disabled' : ''}>${game.phase === 'day' ? '等到夜晚' : '迎来明日'} <span>→</span></button>` : `<button class="secondary-button advance-button" data-action="adjudicate" ${busy || game.ending || game.location !== 'parlor' ? 'disabled' : ''}>请求最终鉴定 <span>→</span></button>`}<small>${game.day === 5 ? '请求鉴定前，仍可继续对话。' : '推进时段不会自动改变任何人的立场。'}</small></div><div class="save-note"><i></i> 自动存档 · 闲置七天过期<button class="text-button" data-action="delete">删除我的存档</button></div></aside>`;
+  }).join('')}</nav><div class="time-panel"><span class="tiny-star">✳</span><p>${game.day === finalDay(game) ? '纸已铺好。<br>最后的话，仍由我说。' : game.phase === 'day' ? '白昼留给他们的问询，<br>夜晚留给我的寻找。' : '夜色会过去。<br>未问出的话，可以留到明天。'}</p>${game.day < finalDay(game) ? `<button class="secondary-button advance-button" data-action="advance" ${busy || game.ending ? 'disabled' : ''}>${game.phase === 'day' ? '等到夜晚' : '迎来明日'} <span>→</span></button>` : `<button class="secondary-button advance-button" data-action="adjudicate" ${busy || game.ending || game.location !== 'parlor' ? 'disabled' : ''}>请求最终鉴定 <span>→</span></button>`}<small>${game.day === finalDay(game) ? '请求鉴定前，仍可继续对话。' : '推进时段不会自动改变任何人的立场。'}</small></div><div class="save-note"><i></i> 自动存档 · 闲置七天过期<button class="text-button" data-action="delete">删除我的存档</button></div></aside>`;
 }
 function sceneBanner() {
   const scene = sceneView(game, busy);
   if (scene) return scene;
-  return `<section class="scene-banner"><div class="scene-copy"><span class="eyebrow">${escape(LOCATIONS[game.location].english)} / ${phaseName(game.phase)}</span><h1>${escape(DAYS[game.day - 1].subtitle)}</h1><p>${game.location === 'parlor' ? '我坐在他们对面。我的声音，应该比笔尖更早抵达。' : escape(LOCATIONS[game.location].hint)}</p></div>${archArt('scene-art')}<span class="scene-index">0${game.day}</span></section>`;
+  return `<section class="scene-banner"><div class="scene-copy"><span class="eyebrow">${escape(LOCATIONS[game.location].english)} / ${phaseName(game.phase)}</span><h1>${escape(storyDays(game)[game.day - 1].subtitle)}</h1><p>${game.location === 'parlor' ? '我坐在他们对面。我的声音，应该比笔尖更早抵达。' : escape(LOCATIONS[game.location].hint)}</p></div>${archArt('scene-art')}<span class="scene-index">0${game.day}</span></section>`;
 }
 function messageHtml(message) {
   if (message.kind === 'lens') return `<article class="lens-event" id="m-${escape(message.id)}">${portrait(message.speaker, message.to)}<div><span class="eyebrow">我看见 · ${escape(NPCS[message.speaker].name)}</span><p>${escape(LENS_COPY[message.speaker][message.from].label)} <span>→</span> ${escape(LENS_COPY[message.speaker][message.to].label)}</p><small>${escape(message.text)}</small></div></article>`;
@@ -140,13 +141,13 @@ function cinemaScreen() {
   return `${header(true, true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status">${escape(game.notice)}</div>` : ''}
     <main id="main" class="cinema-layout"><header class="cinema-toolbar"><p>第${dayNames[game.day - 1]}天 / ${phaseName(game.phase)} · ${LOCATIONS[game.location].name}</p><nav aria-label="动画游戏菜单"><button data-cinema-drawer="places">场所与调查</button><button data-cinema-drawer="people">人物与材料</button><button data-cinema-drawer="journal">手记与记录</button></nav></header>
       ${cinemaPlayerView()}
-      ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${shortcuts}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < 5 ? 'advance' : 'adjudicate'}" ${busy || (game.day === 5 && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === 5 ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${composer()}</section>`}
+      ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${shortcuts}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < finalDay(game) ? 'advance' : 'adjudicate'}" ${busy || (game.day === finalDay(game) && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === finalDay(game) ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${composer()}</section>`}
       ${cinemaDrawer ? `<dialog id="cinema-drawer" class="cinema-drawer" aria-labelledby="cinema-drawer-title"><header class="cinema-drawer-heading"><h2 id="cinema-drawer-title">${title}</h2><button class="cinema-drawer-close" data-cinema-close autofocus>返回演出 ×</button></header>${playing ? '<section class="cinema-waiting cinema-drawer-playback" aria-label="面板内演出控制"><p>播放停在原处。可以返回舞台继续观看，或在这里跳过本段；跳过不消耗行动，完整记录仍保留。</p><div><button type="button" data-cinema-resume>返回舞台继续</button><button type="button" data-cinema-skip-from-drawer>跳过本段并返回行动</button></div></section>' : ''}${content}</dialog>` : ''}
     </main>`;
 }
 function endingScreen() {
   const ending = game.ending;
-  return `${header(true)}${errorBox()}<main id="main" class="ending-screen"><div class="ending-margin">THERE IS MORE THAN ONE VERSION</div><article class="ending-paper"><span class="eyebrow">第五天 · 鉴定之后</span><div class="ending-seal">未</div><h1>${escape(ending.title)}</h1><p class="ending-subtitle">${escape(ending.subtitle)}</p><div class="ending-rule"></div>${ending.text.split('\n\n').map(p => `<p class="ending-prose">${escape(p)}</p>`).join('')}<div class="signature-line"><span>鉴定书：${ending.signed ? '已签署' : '未签署'}</span><span>${ending.helpers.length ? `愿意帮助我的人：${ending.helpers.map(id => NPCS[id].name).join('、')}` : '没有人愿意替我打开门'}</span></div><p class="ending-note">不是通关评级。只是这一次，被留下的版本。</p><div class="ending-actions"><button class="secondary-button" data-action="replay-ending">重播结局演出</button><button class="primary-button" data-action="review">翻回我的手记 <span>↗</span></button><button class="secondary-button" data-action="restart">写下另一种可能</button></div></article></main>`;
+  return `${header(true)}${errorBox()}<main id="main" class="ending-screen"><div class="ending-margin">THERE IS MORE THAN ONE VERSION</div><article class="ending-paper"><span class="eyebrow">第${dayNames[game.day - 1]}天 · 鉴定之后</span><div class="ending-seal">未</div><h1>${escape(ending.title)}</h1><p class="ending-subtitle">${escape(ending.subtitle)}</p><div class="ending-rule"></div>${ending.text.split('\n\n').map(p => `<p class="ending-prose">${escape(p)}</p>`).join('')}<div class="signature-line"><span>鉴定书：${ending.signed ? '已签署' : '未签署'}</span><span>${ending.helpers.length ? `愿意帮助我的人：${ending.helpers.map(id => NPCS[id].name).join('、')}` : '没有人愿意替我打开门'}</span></div><p class="ending-note">不是通关评级。只是这一次，被留下的版本。</p><div class="ending-actions"><button class="secondary-button" data-action="replay-ending">重播结局演出</button><button class="primary-button" data-action="review">翻回我的手记 <span>↗</span></button><button class="secondary-button" data-action="restart">写下另一种可能</button></div></article></main>`;
 }
 // Remember logical controls, not detached DOM nodes. Never capture global
 // Space/Enter or focus on each glyph/shot: only render and explicit flow edges.
@@ -192,6 +193,7 @@ function focusCurrentView() {
 }
 function render({ scroll = false, focusSpeech = false, focusFlow = false } = {}) {
   const savedFocus = rememberFocus();
+  playbackSettingsOpen = $('#playback-settings')?.open ?? playbackSettingsOpen;
   director.detach();
   if (game) { director.sync(game); if (presentation === 'reading') director.playback.skip(); }
   if (renderedStory === storyKey(game)) document.querySelectorAll('.evidence-card[data-evidence-id]').forEach(el => expandedEvidence.set(el.dataset.evidenceId, el.open));
@@ -199,9 +201,10 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
   renderedStory = storyKey(game);
   const oldTranscript = $('#transcript');
   const scrollTop = oldTranscript?.scrollTop ?? 0;
-  $('#app').innerHTML = prologueOpen || (!game && entryPage !== 'setup' && !recoveryRequired)
-    ? `${errorBox()}${prologueView({ page: entryPage, selected: prologueCharacter, hasGame: !!game, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode })}`
-    : game ? (presentation === 'cinema' && director.active) ? cinemaScreen() : game.ending && endingOpen ? endingScreen() : presentation === 'cinema' ? cinemaScreen() : gameScreen() : welcome();
+  $('#app').innerHTML = prologueOpen || !game ? welcome()
+    : (presentation === 'cinema' && director.active) ? cinemaScreen() : game.ending && endingOpen ? endingScreen() : presentation === 'cinema' ? cinemaScreen() : gameScreen();
+  if (game && !game.timeline && !prologueOpen) $('#app').insertAdjacentHTML('afterbegin', '<p class="notice-banner" role="status">这是旧版五天存档，保留原进度与记录。重新开始将采用四天三晚；需要保留旧记录可先导出手记。</p>');
+
   // One busy policy for every rendered view, including title and dossier.
   $('#app').setAttribute('aria-busy', String(busy));
   if (busy) {
@@ -220,6 +223,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     onBoundary: () => render({ focusFlow: true }),
   });
   document.querySelectorAll('#app :disabled, #app [aria-disabled="true"]').forEach(el => { el.tabIndex = -1; });
+  if ($('#playback-settings')) $('#playback-settings').open = playbackSettingsOpen;
   const drawer = $('#cinema-drawer');
   if (drawer) {
     if (animationActive()) drawer.querySelectorAll('[data-action="move"], [data-action="person"], [data-action="investigate"], [data-action="advance"], [data-action="adjudicate"]').forEach(el => { el.disabled = true; el.tabIndex = -1; el.setAttribute('aria-disabled', 'true'); });
@@ -236,7 +240,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
 }
 function closeCinemaDrawer() {
   const previous = cinemaDrawer, reference = citationReturn;
-  cinemaDrawer = null; citationReturn = null; citationReturn = null; render();
+  cinemaDrawer = null; citationReturn = null; render();
   if (reference) { if (!restoreFocus(reference)) focusReferenceFallback(); }
   else document.querySelector(`[data-cinema-drawer="${previous}"]`)?.focus({ preventScroll: true });
 }
@@ -348,6 +352,7 @@ $('#app').addEventListener('click', async event => {
     cinemaDrawer = null; citationReturn = null; director.handle('skip'); return;
   }
   if (event.target.closest('[data-action=presentation]')) {
+    if ($('#playback-settings')) $('#playback-settings').open = false; playbackSettingsOpen = false;
     presentation = presentation === 'cinema' ? 'reading' : 'cinema'; cinemaDrawer = null; citationReturn = null;
     if (presentation === 'reading') director.playback.skip(); else director.replay();
     director.auto = false; director.persist(); savePresentation(cinemaStorage, presentation);
@@ -381,10 +386,10 @@ $('#app').addEventListener('click', async event => {
     if (busy || navigation.disabled) return;
     const destination = navigation.dataset.prologueAction;
     if (destination === 'continue') {
-      if (game) prologueOpen = false; else entryPage = 'setup';
+      if (game) prologueOpen = false; else entryPage = 'title';
     } else entryPage = destination === 'dossier' ? 'dossier' : 'title';
     render(); window.scrollTo(0, 0);
-    (game && !prologueOpen ? $('[data-action=open-prologue]') : entryPage === 'dossier' ? $(`#prologue-tab-${prologueCharacter}`) : entryPage === 'setup' ? $('#access-code') || $('#consent') || $('#start-form button') : $('#enter-button'))?.focus({ preventScroll: true });
+    (game && !prologueOpen ? $('[data-action=open-prologue]') : entryPage === 'dossier' ? $(`#prologue-tab-${prologueCharacter}`) : entryPage === 'title' ? $('#access-code') || $('#consent') || $('#start-form button') : $('#enter-button'))?.focus({ preventScroll: true });
     return;
   }
   const quoted = event.target.closest('[data-quote]');
@@ -438,7 +443,7 @@ $('#app').addEventListener('click', async event => {
     try {
       render();
       await api('/session', 'DELETE'); clearComposer(); game = null; savedAvailable = false;
-      error = ''; pendingEnvelope = null; recoveryRequired = false; entryPage = 'setup'; prologueOpen = false;
+      error = ''; pendingEnvelope = null; recoveryRequired = false; entryPage = 'title'; prologueOpen = false;
     } catch (err) { error = err.message; sessionError(err); }
     finally { busy = false; render({ focusFlow: true }); }
   }
@@ -449,7 +454,7 @@ document.addEventListener('visibilitychange', () => director.visibilityChanged()
 motionPreference.addEventListener('change', event => director.setSystemReduced(event.matches));
 try {
   health = await api('/health');
-  try { const saved = await api('/session'); savedAvailable = !!saved; if (savedAvailable) entryPage = 'setup'; } catch (err) {
+  try { const saved = await api('/session'); savedAvailable = !!saved; if (savedAvailable) entryPage = 'title'; } catch (err) {
     savedAvailable = false; if (err.status !== 401) { error = err.message; sessionError(err); }
     else { clearComposer(); }
   }

@@ -12,7 +12,7 @@
 #cinema-frame { position: relative; overflow: hidden; }
 .cinema-shot { min-height: 320px; aspect-ratio: 16 / 7; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
 .cinema-stage, .cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
-.cinema-camera { transform-origin: 50% 45%; animation: cinema-camera 13s ease-in-out infinite alternate; }
+.cinema-camera { transform-origin: 50% 45%; animation: none; transform: none; }
 .cinema-ensemble, .cinema-mask { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .cinema-ensemble { filter: brightness(.66) saturate(.78); }
 .cinema-mask { background: url('/assets/prologue/dossier.avif') center / cover no-repeat; mask-size: cover; mask-position: center; opacity: 0; filter: brightness(1.06); }
@@ -263,3 +263,29 @@
 }
 .game-layout .composer-footer { flex-wrap: wrap; }
 .cinema-drawer .save-note .text-button,.cinema-drawer .evidence-select{font-size:1rem;line-height:1.7}
+
+/* Story-directed movement, not perpetual zooming of the whole background. */
+.playback-settings { position: relative; max-width: 100%; font-size: 1rem; }
+.playback-settings summary { cursor: pointer; min-height: 44px; padding: .65rem .9rem; border: 1px solid #73654e; border-radius: 3px; }
+.playback-settings summary:focus-visible { outline: 2px solid #f0c887; outline-offset: 3px; }
+.playback-settings > div { max-width: 38rem; padding: .8rem; background: #25281f; line-height: 1.8; }
+.playback-settings[open] { flex: 1 1 100%; }
+.playback-settings p { margin: 0 0 .6rem; }
+.cinema-quote-help { font-size: .875rem; line-height: 1.8; color: #ded3bf; margin: .8rem 0 0; }
+.cinema-quick-controls [hidden], .cinema-dialogue [hidden] { display: none !important; }
+.cinema-writing { position: absolute; bottom: 9%; left: 46%; width: clamp(115px, 16vw, 190px); z-index: 3; pointer-events: none; }
+.cinema-writing svg { width: 100%; filter: drop-shadow(0 6px 8px #0007); }
+.writing-page { fill: #d9c7a1; stroke: #a38a61; }
+.writing-lines { fill: none; stroke: #8e7a58; opacity: .6; }
+.writing-pen { fill: #383426; stroke: #e5cc98; transform-origin: 95px 73px; }
+[data-gesture=madness] .writing-pen { animation: pen-note .8s ease-in-out 2; }
+[data-gesture=doubt] .writing-pen { animation: pen-hesitate 1s ease-out both; }
+[data-gesture=lucid] .writing-pen { animation: pen-set-down .9s ease-out both; }
+@keyframes pen-note { 50% { transform: translate(6px, -2px) rotate(4deg); } }
+@keyframes pen-hesitate { to { transform: translateY(-12px) rotate(-9deg); } }
+@keyframes pen-set-down { to { transform: translate(16px, 7px) rotate(53deg); } }
+/* These additional gestures obey the same pause/reduced-motion contract. */
+.cinema.is-paused .writing-pen { animation-play-state: paused !important; }
+.cinema.is-reduced .writing-pen { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .writing-pen { animation: none !important; } }
+@media (max-width: 600px) { .cinema-writing { left: 42%; bottom: 8%; width: 100px; } }
