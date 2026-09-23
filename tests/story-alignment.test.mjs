@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createGame, applyAction, publicState, completeEvidence, availableNpc } from '../server/engine.mjs';
+import { createGame, applyAction, publicState, buildContext, completeEvidence, availableNpc } from '../server/engine.mjs';
 import { Store } from '../server/store.mjs';
 import { validateSavedState, decodeSavedState } from '../server/save-schema.mjs';
 import { DAYS, LEGACY_DAYS, TIMELINE, finalDay, storyDays, placeOpen } from '../shared/catalog.mjs';
 import { PreviewNarrator } from '../server/narrator.mjs';
+import { SYSTEM_PROMPT, COUNTER_PROMPT } from '../server/prompts.mjs';
 import { ScriptedNarrator, testimony, persuade } from './fixtures/narrator.mjs';
 import { prologueView } from '../public/prologue.mjs';
 import { cinemaPlayerView, frameView } from '../public/cinema.mjs';
@@ -52,11 +53,25 @@ test('final-day isolation cannot make the last conversation inaccessible', async
   s=await applyAction(s,{type:'investigate',objectId:'invitation'},n);
   n.enqueue(testimony('connection'));
   s=await applyAction(s,{type:'speak',target:'doctor',text:'请说明请柬上的称呼。',evidenceIds:['connection']},n);
-  n.counters.push({strategy:'isolate',target:'doctor',reply:'医生已被支开。',reason:'让他离开。',lens:null,quotedMessageIds:[]});
+  const quotedId=s.messages.find(m=>m.kind==='player').id;
+  // Schema-valid proposal: exercise the final-day guard, not malformed-output fallback.
+  n.counters.push({strategy:'isolate',target:'doctor',reply:'医生已被支开。',reason:'让他离开。',lens:null,quotedMessageIds:[quotedId]});
   n.enqueue(persuade('connection','doubt'));
   s=await applyAction(s,{type:'speak',target:'doctor',text:'请检查您立场的来源。',evidenceIds:['connection']},n);
+  assert.equal(n.counterCalls.length,1);
+  const counter=s.audit.findLast(a=>a.kind==='counter');
+  assert.equal(counter.fallback,false); assert.equal(counter.applied,false);
   assert.equal(s.npcs.doctor.isolatedUntilDay,null); assert.equal(availableNpc(s,'doctor'),true);
   assert.doesNotMatch(s.messages.at(-1).text,/已被支开/); validateSavedState(s);
+});
+test('narrator context and instructions use the selected calendar deadline', () => {
+  const s=createGame(), action={type:'speak',target:'doctor',text:'请听我说。',evidenceIds:[]};
+  assert.deepEqual(buildContext(s,action).timeline,{finalDay:4,playableNights:3});
+  const legacy=structuredClone(s); delete legacy.timeline;
+  assert.deepEqual(buildContext(legacy,action).timeline,{finalDay:5,playableNights:4});
+  assert.match(SYSTEM_PROMPT,/截至本局 timeline\.finalDay/);
+  assert.doesNotMatch(SYSTEM_PROMPT,/Day 4-5/);
+  assert.match(COUNTER_PROMPT,/day >= timeline\.finalDay 时禁止 isolate/);
 });
 test('unmarked v1 saves keep their original five-day history and raw bytes', async () => {
   const store=new Store(); try {
