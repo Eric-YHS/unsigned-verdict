@@ -1,35 +1,78 @@
-name: Inspect story alignment
+name: Prepare and verify story alignment
 on:
   push:
     branches: ['prepare/story-alignment-20260923']
 permissions:
-  contents: read
+  contents: write
 jobs:
-  inspect:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
+          path: preparation
           persist-credentials: false
-      - name: Inspect schedule and UI contracts
+      - uses: actions/checkout@v6
+        with:
+          ref: 1a747b665cf62402324abae48958c6b4745f6163
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - name: Apply scoped changes to the exact baseline
+        working-directory: candidate
         run: |
-          echo '=== TIME REFERENCES ==='
-          grep -nE 'day.{0,20}[45]|[45].{0,20}day|range\([89]|第五|五天|5 天' server/*.mjs shared/*.mjs public/*.mjs tests/*.mjs tests/e2e/*.py || true
-          echo '=== UI TEST PATHS ==='
-          grep -nE 'enter-button|consultation-button|start-form|presentation|data-cinema-reference|welcome|cinema-camera|cinema-breathe|actor-eyes' tests/*.mjs tests/e2e/*.py || true
-          echo '=== SCENES ==='
-          cat server/scenes.mjs public/scenes.mjs
-          echo '=== CINEMA MODEL ==='
-          cat public/cinema-model.mjs
-          echo '=== DIRECTOR TAIL ==='
-          sed -n '160,320p' public/cinema.mjs
-          echo '=== APP TAIL ==='
-          sed -n '382,460p' public/app.mjs
-          echo '=== E2E HARNESS ==='
-          sed -n '1,205p' tests/e2e/smoke.py
-          echo '=== FOLLOWUP HARNESS ==='
-          sed -n '1,100p' tests/e2e/playback_review.py
-          echo '=== UNIT TEST FILES ==='
-          ls tests/*.mjs
-          echo '=== HTTP STATIC ==='
-          grep -nE 'STATIC|public|scenes|cinema|\.mjs' server/http.mjs
+          python ../preparation/.design-work/engine.py
+          python ../preparation/.design-work/ui.py
+          python ../preparation/.design-work/tests.py
+          git diff --check
+          git diff --stat
+      - name: Check, unit contracts and build
+        working-directory: candidate
+        run: |
+          npm run check
+          npm test > /tmp/story-node.log 2>&1 || { tail -n 150 /tmp/story-node.log; grep -A30 -B3 'not ok' /tmp/story-node.log; exit 1; }
+          tail -n 12 /tmp/story-node.log
+          npm run build
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Browser dependencies
+        working-directory: candidate
+        run: |
+          python -m pip install -r tests/e2e/requirements.txt > /tmp/story-pip.log 2>&1
+          python -m playwright install --with-deps chromium > /tmp/story-chrome.log 2>&1 || { tail -n 30 /tmp/story-chrome.log; exit 1; }
+      - name: All eight browser suites, preserving real navigation and fault injection
+        working-directory: candidate
+        run: |
+          git add public shared server tests docs README.md .github/workflows/ci.yml
+          for suite in story_alignment smoke animation playback_review; do
+            for bridge in 0 1; do
+              echo "=== ${suite}, bridge=${bridge} ==="
+              VERDICT_OFFLINE_BRIDGE=$bridge python tests/e2e/$suite.py > /tmp/story-$suite-$bridge.log 2>&1 || { tail -n 180 /tmp/story-$suite-$bridge.log; exit 1; }
+              tail -n 8 /tmp/story-$suite-$bridge.log
+            done
+          done
+          git diff --exit-code
+      - name: Publish verified official tree only
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, urllib.request
+          from pathlib import Path
+          repo='Eric-YHS/unsigned-verdict'; base='1a747b665cf62402324abae48958c6b4745f6163'
+          files=subprocess.check_output(['git','diff','--cached','--name-only'],text=True).splitlines()
+          assert files and all(p.startswith(('public/','shared/','server/','tests/','docs/')) or p in ['README.md','.github/workflows/ci.yml'] for p in files)
+          assert not any(p.startswith(('integrations/','.design-work/')) for p in files)
+          def post(path,payload):
+              req=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path,data=json.dumps(payload).encode(),method='POST',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=60) as response: return json.load(response)
+          tree=post('git/trees',{'base_tree':'1d371402d71b57a2860ed507a51e6421ff554893','tree':[{'path':p,'type':'blob','mode':'100644','content':Path(p).read_text()} for p in files]})
+          commit=post('git/commits',{'message':'refactor: align four-day story, single entrance, contextual sources and event-led staging','tree':tree['sha'],'parents':[base]})
+          print('VERIFIED_CANDIDATE',commit['sha']); print('VERIFIED_TREE',tree['sha']); print('OFFICIAL_FILES',len(files)); print('\n'.join(files))
+          PY
