@@ -19,12 +19,12 @@ async function app(t) {
 }
 test('prologue retains four supplied dossiers with explicit five-day adaptation', () => {
   assert.deepEqual(Object.keys(PROLOGUE_CHARACTERS), ['bertha','rochester','doctor','servant']);
-  assert.match(PROLOGUE_CHARACTERS.bertha.body, /这五天里/);
+  assert.match(PROLOGUE_CHARACTERS.bertha.body, /四天三晚里/);
   assert.doesNotMatch(prologueView(), /4 天 3 夜|3 条证据|2 种命运|开始这四天/);
-  assert.match(prologueView(), /5 天/); assert.match(prologueView(), /4 类证据/); assert.match(prologueView(), /3 种结局/);
+  assert.match(prologueView(), /4 天 3 晚/); assert.match(prologueView(), /4 类证据/); assert.match(prologueView(), /3 种结局/);
   const source = read('integrations/prologue-source/app.js').toString();
   for (const [id, dossier] of Object.entries(PROLOGUE_CHARACTERS)) {
-    for (const text of Object.values(dossier)) assert.ok(source.includes(id === 'bertha' ? text.replace('这五天里','四天三夜里') : text));
+    for (const text of Object.values(dossier)) assert.ok(source.includes(id === 'bertha' ? text.replace('四天三晚里','四天三夜里') : text));
   }
 });
 test('prologue tabs support wrapping arrows, Home and End; invalid selection is safe', () => {
@@ -40,7 +40,7 @@ test('prologue presentation is pure; consultation requires ready service and pre
   assert.match(prologueView({ page:'dossier' }), /id="consultation-button"[^>]*disabled/);
   assert.doesNotMatch(prologueView({ page:'dossier', ready:true }), /id="consultation-button"[^>]*disabled/);
   assert.match(prologueView({ page:'dossier', hasGame:true }), /返回当前进度/);
-  assert.match(prologueView({ page:'dossier', hasSave:true }), /继续已有存档/);
+  assert.match(prologueView({ page:'dossier', hasSave:true }), /返回首页继续存档/);
   assert.doesNotMatch(read('public/prologue.mjs').toString(), /fetch\(|localStorage|document\.cookie|applyAction\(/);
 });
 test('all derivative assets match the recorded provenance hashes and stay local', () => {

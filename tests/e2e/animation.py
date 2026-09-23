@@ -128,9 +128,9 @@ class AnimationSmoke(smoke.BrowserSmoke):
         expect(self.page.locator('#transcript .player-message')).to_contain_text(text)
         self.page.keyboard.press('Escape'); expect(self.page.locator('#cinema-drawer')).to_have_count(0)
         self.assertEqual(self.snapshot(), before)
-    def test_animation_08_five_days_ending_replay_and_restart(self):
+    def test_animation_08_four_days_ending_replay_and_restart(self):
         self.start(); self.finish(); initial = self.snapshot()
-        for _ in range(8): self.step_action('[data-action=advance]')
+        for _ in range(6): self.step_action('[data-action=advance]')
         self.page.locator('[data-action=adjudicate]').click()
         expect(self.page.locator('.shot-ending-fire')).to_be_visible()
         self.finish(); expect(self.page.locator('.ending-paper')).to_be_visible()
@@ -150,7 +150,7 @@ class AnimationSmoke(smoke.BrowserSmoke):
         for width, height in [(390, 844), (320, 740), (844, 390)]:
             self.page.set_viewport_size({'width': width, 'height': height})
             self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), width)
-            for selector in ['.cinema-shot', '[data-action=presentation]', '[data-action=open-prologue]', '[data-action=export]']:
+            for selector in ['.cinema-shot', '#playback-settings-toggle', '[data-action=open-prologue]', '[data-action=export]']:
                 box = self.page.locator(selector).bounding_box()
                 self.assertIsNotNone(box, selector)
                 self.assertGreaterEqual(box['x'], 0, selector)
@@ -188,10 +188,10 @@ class AnimationSmoke(smoke.BrowserSmoke):
         self.finish(); expect(self.page.locator('[data-action=open-prologue]')).to_be_enabled()
     def test_animation_11_reading_mode_is_an_explicit_escape_hatch(self):
         self.start(); before = self.snapshot()
-        self.page.locator('[data-action=presentation]').click()
+        self.switch_presentation()
         expect(self.page.locator('#transcript')).to_be_visible(); expect(self.page.locator('#speech')).to_be_enabled()
         self.page.locator('#speech').fill('切换播放形式也不能丢草稿。')
-        self.page.locator('[data-action=presentation]').click()
+        self.switch_presentation()
         expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
         self.finish(); expect(self.page.locator('#speech')).to_have_value('切换播放形式也不能丢草稿。')
         self.assertEqual(self.snapshot(), before)
@@ -262,7 +262,7 @@ class AnimationSmoke(smoke.BrowserSmoke):
         expect(self.page.locator('#cinema-frame')).to_be_focused()
 
     def test_animation_16_reading_advance_has_a_logical_keyboard_destination(self):
-        self.start(); self.page.locator('[data-action=presentation]').click()
+        self.start(); self.switch_presentation()
         self.page.locator('#speech').fill('尚未发送的草稿。')
         for _ in range(2):
             old = self.snapshot()['revision']

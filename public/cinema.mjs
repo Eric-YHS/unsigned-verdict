@@ -18,17 +18,18 @@ export function savePresentation(storage, mode) {
 export function frameView(shot, portrait = () => '') {
   if (!shot) return '';
   const loc = shot.ending === 'fire' ? 'attic' : shot.ending === 'escape' ? 'corridor' : shot.location, speaker = shot.speaker, lens = shot.lenses[speaker] || null;
-  const title = shot.ending ? '鉴定之后' : loc === 'parlor' && shot.day <= 2 && shot.phase === 'day' ? (shot.day === 1 ? '第一次会诊' : '第二次会诊') : cTitles[loc];
+  const title = shot.ending ? '鉴定之后' : loc === 'parlor' && shot.day === shot.finalDay ? '最终鉴定' : loc === 'parlor' && shot.day <= 2 && shot.phase === 'day' ? (shot.day === 1 ? '第一次会诊' : '第二次会诊') : cTitles[loc];
   const observation = lens ? LENS_COPY[speaker]?.[lens] : null;
   const parlor = loc === 'parlor';
   const actor = speaker !== 'bertha' && ['npc', 'counter', 'lens'].includes(shot.kind);
   const effect = shot.ending ? `ending-${shot.ending}` : ['counter', 'lens', 'discovery'].includes(shot.kind) ? shot.kind : 'quiet';
-  return `<section class="cinema-shot shot-${cEscape(effect)}" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
+  return `<section class="cinema-shot shot-${cEscape(effect)}" data-staging="event-driven" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.ending === 'fire' ? 'night' : shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
     <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">
       ${parlor ? `<img class="cinema-ensemble" src="/assets/prologue/dossier.avif" width="1536" height="740" alt="">${['bertha', 'rochester', 'doctor', 'servant'].map(id => `<div class="cinema-mask mask-${id} ${id === speaker ? 'is-speaking' : ''}"></div>`).join('')}` : '<div class="cinema-wall"></div><div class="cinema-window"><i></i></div><div class="cinema-door"><i></i></div><div class="cinema-desk"></div><div class="cinema-shelves"></div><div class="cinema-tree"></div><div class="cinema-chest"></div>'}
       <div class="cinema-light"></div><div class="cinema-mist"></div><div class="cinema-dust"><i></i><i></i><i></i></div>
     </div><div class="cinema-shade"></div></div>
-    <header class="cinema-caption"><p>${shot.ending ? '第五天 · 鉴定之后 / 结局演出' : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
+    <header class="cinema-caption"><p>${shot.ending ? `第${cDay[shot.day - 1]}天 · 鉴定之后 / 结局演出` : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
+    ${speaker === 'doctor' && actor ? `<div class="cinema-writing" data-gesture="${lens || 'madness'}" aria-hidden="true"><svg viewBox="0 0 180 100"><path class="writing-page" d="M12 30h142l-12 60H4z"/><path class="writing-lines" d="M24 49h70m-74 14h57m-61 14h74"/><g class="writing-pen"><path d="M91 68l51-58 8 7-50 59z"/><path d="M91 68l-3 13 12-5"/></g></svg></div>` : ''}
     ${actor ? `<figure class="cinema-actor" data-actor="${speaker}" aria-label="${cNames[speaker]}${observation ? `：${cEscape(observation.label)}` : ''}">${portrait(speaker, lens)}<figcaption>${cNames[speaker]}${observation ? `<small>${cEscape(observation.label)}</small>` : ''}</figcaption></figure>` : ''}
     ${shot.kind === 'discovery' ? `<div class="cinema-evidence-prop" aria-hidden="true"><span>夹进手记</span><i></i><i></i><i></i><b>▤</b></div>` : ''}
     ${shot.kind === 'lens' ? `<div class="cinema-reaction"><span>我察觉到 · ${cNames[speaker]}</span><strong>${cEscape(LENS_COPY[speaker]?.[shot.from]?.label || '')} → ${cEscape(observation?.label || '')}</strong></div>` : ''}
@@ -38,13 +39,13 @@ export function frameView(shot, portrait = () => '') {
 export function cinemaPlayerView() {
   return `<section class="cinema" id="cinema" aria-label="互动动画播放器"><div id="cinema-frame" role="region" tabindex="0" aria-label="动画舞台" aria-describedby="cinema-keyboard-help" aria-keyshortcuts="Space Enter A"></div>
     <div id="cinema-request-state" class="cinema-request-state" role="status" hidden><strong>正在等待回应</strong><p>本轮尚未由服务端确认，演出和操作已暂停；不会预演结果。</p></div>
-    <nav class="cinema-quick-controls" aria-label="阅读与播放快捷入口">
+    <nav class="cinema-quick-controls" aria-label="剧情播放控制">
       <button type="button" data-cinema="auto" aria-pressed="false">自动播放：关</button>
-      <button type="button" data-action="presentation">阅读模式</button>
-      <button type="button" data-cinema-reference aria-controls="cinema-quotes" disabled>本句引用</button>
+      <button type="button" data-cinema-reference aria-controls="cinema-quotes" hidden disabled>查看被引用的原话</button>
+      <details id="playback-settings" class="playback-settings"><summary id="playback-settings-toggle">播放与辅助设置</summary><div><p>同一段剧情、同一个存档。连续文字用于回看、读屏或不想等待逐句播放时使用，不是另一套玩法。</p><button type="button" data-action="presentation">连续文字（辅助阅读）</button></div></details>
     </nav>
     <section class="cinema-dialogue" aria-label="本句对白"><div class="cinema-dialogue-heading"><strong id="cinema-speaker"></strong><span id="cinema-kind"></span></div>
-      <p id="cinema-direction"></p><p class="cinema-line" id="cinema-line" aria-hidden="true"></p><p id="cinema-accessible" class="sr-only"></p><div id="cinema-quotes" role="group" aria-label="本句来源引用"></div>
+      <p id="cinema-direction"></p><p class="cinema-line" id="cinema-line" aria-hidden="true"></p><p id="cinema-accessible" class="sr-only"></p><p id="cinema-quote-help" class="cinema-quote-help" hidden>这段回应引用了你之前说过的话。查看原话可以回到当时的完整记录；这不是选择证据。</p><div id="cinema-quotes" role="group" aria-label="被引用的原话"></div>
     </section><nav class="cinema-controls" aria-label="演出控制">
       <button type="button" data-cinema="next" class="cinema-next">显示整句 →</button>
       <button type="button" data-cinema="manual" aria-keyshortcuts="A" aria-pressed="false">本段手动：关（A）</button>
@@ -52,7 +53,7 @@ export function cinemaPlayerView() {
       <button type="button" data-cinema="skip">跳过本段</button>
       <button type="button" data-cinema="replay">重播本场</button>
       <button type="button" data-cinema="reduce" aria-pressed="false">减少动态</button>
-    </nav><p class="cinema-status" id="cinema-keyboard-help">舞台聚焦时，空格或 Enter 显示整句，再按进入下一句。舞台或演出控件聚焦时，A 切换本段手动播放，不改变自动偏好。Tab 可直达自动播放、阅读模式和本句引用；跳过不消耗行动。</p><p class="cinema-status" id="cinema-status"></p></section>`;
+    </nav><p class="cinema-status" id="cinema-keyboard-help">舞台聚焦时，空格或 Enter 显示整句，再按进入下一句。舞台或演出控件聚焦时，A 切换本段手动播放，不改变自动偏好。Tab 可直达自动播放、有引用时的原话入口，以及播放与辅助设置；跳过不消耗行动。</p><p class="cinema-status" id="cinema-status"></p></section>`;
 }
 
 /** Owns precisely one RAF; detaching, pausing and hiding the page cancel it.
@@ -170,6 +171,10 @@ export class CinemaDirector {
     manual.textContent = this.manualSegment ? '本段手动：开（A）' : '本段手动：关（A）';
     manual.disabled = !this.active || !this.autoAdvance || this.busy || this.reduced;
     root.querySelector('[data-cinema-reference]').disabled = !shot.quotes.length || this.busy;
+    root.querySelector('[data-cinema-reference]').hidden = !shot.quotes.length;
+    root.querySelector('#cinema-quote-help').hidden = !shot.quotes.length;
+    root.querySelector('#playback-settings-toggle').setAttribute('aria-disabled', String(this.busy));
+    root.querySelector('#playback-settings-toggle').tabIndex = this.busy ? -1 : 0;
     const auto = root.querySelector('[data-cinema=auto]');
     auto.setAttribute('aria-pressed', String(this.autoAdvance)); auto.textContent = this.autoAdvance ? '自动播放：开' : '自动播放：关'; auto.disabled = this.reduced || this.busy;
     const pause = root.querySelector('[data-cinema=pause]');
@@ -181,7 +186,7 @@ export class CinemaDirector {
       button.tabIndex = button.disabled ? -1 : 0;
       button.setAttribute('aria-disabled', String(button.disabled));
     });
-    root.querySelector('#cinema-status').textContent = (this.busy ? '正在等待服务端确认；不会预演尚未发生的结果。' : this.active ? (this.paused ? '演出已暂停。仍可手动继续或跳过。' : '演出中 · 空格或按钮继续；跳过只结束播放，不消耗行动。') : '轮到我了。调查、选材料，再用自己的话说。') + (this.manualSegment ? ' 本段按你的节奏手动播放；A 可切换，自动偏好不变。' : '') + (this.readingQuote ? ' 正在查看本句引用，自动推进暂缓。' : '') + (this.autoAdvance ? ' 自动偏好已开启，后续对白沿用；暂停与减少动态优先，不会自动替你行动。' : ' 自动偏好已关闭；也可在行动点开启，后续对白沿用。') + (!this.cursorPersistent ? ' 浏览器未允许记住播放位置；不影响服务器存档。' : '') + (!this.preferencePersistent ? ' 播放偏好本次有效，但未能保存。' : '');
+    root.querySelector('#cinema-status').textContent = (this.busy ? '正在等待服务端确认；不会预演尚未发生的结果。' : this.active ? (this.paused ? '演出已暂停。仍可手动继续或跳过。' : '演出中 · 空格或按钮继续；跳过只结束播放，不消耗行动。') : '轮到我了。调查、选材料，再用自己的话说。') + (this.manualSegment ? ' 本段按你的节奏手动播放；A 可切换，自动偏好不变。' : '') + (this.readingQuote ? ' 正在查看被引用的原话，自动推进暂缓。' : '') + (this.autoAdvance ? ' 自动偏好已开启，后续对白沿用；暂停与减少动态优先，不会自动替你行动。' : ' 自动偏好已关闭；也可在行动点开启，后续对白沿用。') + (!this.cursorPersistent ? ' 浏览器未允许记住播放位置；不影响服务器存档。' : '') + (!this.preferencePersistent ? ' 播放偏好本次有效，但未能保存。' : '');
   }
   schedule() {
     this.refreshAuto();

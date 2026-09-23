@@ -25,7 +25,7 @@ export const EVIDENCE = {
     useNotes: '医生被要求区分观察与转述；盟友可把两代女性的禁闭联系起来。不得宣称现实精神疾病都由禁闭或遗传单因造成。',
   },
   connection: {
-    title: 'Rochester—医生关系', subtitle: '请柬先于鉴定书抵达', day: 4,
+    title: 'Rochester—医生关系', subtitle: '请柬先于鉴定书抵达', day: 3, phase: 'night', legacyDay: 4,
     groups: [['invitation'], ['private-letter']], witnesses: ['mary', 'servant', 'doctor'],
     effective: ['doctor', 'mary', 'servant'],
     content: '来往信件或请柬呈现了两人的旧交。对话印证了邀请的来由。我可以要求医生审视自己的立场，而不必宣称知道他心里的一切。',
@@ -41,7 +41,7 @@ export const OBJECTS = {
   'mother-journal': { title: '母亲的日记', place: 'attic', day: 2, phase: 'night', evidence: 'heredity', text: '“今天也没有人来。门外说，这是为了我的安宁。”后面的字越来越短。我想把这些日期与医生依据的记录放在一起。' },
   'medical-notes': { title: '诊察记录摘要', place: 'parlor', day: 2, evidence: 'heredity', text: '“家族倾向”四字下面，来源一栏写着家属转述。没有母亲被禁闭之前的独立观察。这份摘要需要与她的日记、目击者的经历相互追问。' },
   'invitation': { title: '手提包旁的请柬', place: 'parlor', day: 4, evidence: 'connection', text: '“亲爱的老朋友……”日期在正式邀请鉴定之前。医生与 Rochester 的相识，似乎比他在客厅里告诉我的更早。' },
-  'private-letter': { title: '花园石桌上的信', place: 'garden', day: 4, evidence: 'connection', text: '信封已经拆开。落款熟悉，称呼亲近。花园里刚刚消失的脚步声，让我想询问他们是什么时候认识的。' },
+  'private-letter': { title: '信箱里的往来信件', place: 'garden', day: 3, phase: 'night', legacyDay: 4, evidence: 'connection', text: '花园入口的信箱里，信封已经拆开。落款熟悉，称呼亲近。Rochester 已沿小路离开，医生还在石桌旁。我可以私下问他：你们是什么时候认识的？' },
 };
 export const AMBIENCE = {
   parlor: '客厅的钟走得很响。我坐在他们对面，试着让自己的声音不被笔尖盖住。',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DAYS, LENSES, LENS_COPY, MUTABLE_NPCS, NPCS, npcPlace, placeOpen } from '../shared/catalog.mjs';
+import { DAYS, TIMELINE, finalDay, storyDays, LENSES, LENS_COPY, MUTABLE_NPCS, NPCS, npcPlace, placeOpen } from '../shared/catalog.mjs';
 import { validate, TURN_SCHEMA, COUNTER_SCHEMA } from '../shared/schema.mjs';
 import { AMBIENCE, EVIDENCE, ENDINGS, OBJECTS, PERSONAS } from './content.mjs';
 
@@ -14,7 +14,7 @@ export function addMessage(state, kind, text, extra = {}) {
 }
 export function createGame(mode = 'preview') {
   const state = {
-    schemaVersion: 1, id: randomUUID(), revision: 0, day: 1, phase: 'day', location: 'parlor', mode,
+    schemaVersion: 1, timeline: TIMELINE, id: randomUUID(), revision: 0, day: 1, phase: 'day', location: 'parlor', mode,
     fragments: [], testimonies: {}, lastCounterDay: null, ending: null, actions: 0,
     npcs: Object.fromEntries(MUTABLE_NPCS.map(id => [id, { lens: 'madness', help: 'none', isolatedUntilDay: null, history: [] }])),
     messages: [], audit: [], notice: null,
@@ -24,14 +24,18 @@ export function createGame(mode = 'preview') {
   return state;
 }
 function appendOpening(state) {
-  for (const [kind, text, speaker] of openingBeats(state.day, state.phase)) {
+  for (const [kind, text, speaker] of openingBeats(state.day, state.phase, finalDay(state))) {
     addMessage(state, kind, text, speaker ? { speaker } : {});
   }
 }
 // The phase restriction applies only to the first available day, so missed
 // investigations remain reachable later and old v1 saves require no migration.
 export function released(state, item) {
-  return !!item && (state.day > item.day || (state.day === item.day && (!item.phase || state.phase === item.phase)));
+  if (!item) return false;
+  const legacy = finalDay(state) === 5;
+  const releaseDay = legacy ? (item.legacyDay ?? item.day) : item.day;
+  const releasePhase = legacy && item.legacyDay ? undefined : item.phase;
+  return state.day > releaseDay || (state.day === releaseDay && (!releasePhase || state.phase === releasePhase));
 }
 export function canAskTestimony(state, evidenceId) {
   if (evidenceId === 'heredity') return released(state, EVIDENCE.heredity) && state.fragments.includes('mother-journal');
@@ -49,11 +53,11 @@ export function knownEvidenceIds(state) {
 }
 export function availableNpc(state, id) {
   const isolated = state.npcs[id]?.isolatedUntilDay;
-  return !(isolated != null && state.day <= isolated) && npcPlace(id, state.day, state.phase) === state.location;
+  return !(isolated != null && state.day <= isolated) && npcPlace(id, state.day, state.phase, finalDay(state)) === state.location;
 }
 export function publicState(state) {
   return {
-    schemaVersion: state.schemaVersion, id: state.id, revision: state.revision, day: state.day,
+    schemaVersion: state.schemaVersion, ...(state.timeline ? { timeline: state.timeline } : {}), finalDay: finalDay(state), id: state.id, revision: state.revision, day: state.day,
     phase: state.phase, location: state.location, mode: state.mode, ending: state.ending,
     notice: state.notice, messages: state.messages,
     npcs: Object.fromEntries(Object.keys(NPCS).map(id => {
@@ -61,7 +65,7 @@ export function publicState(state) {
       return [id, {
         id, lens: npc?.lens ?? null, help: npc?.help ?? 'none',
         presentation: npc ? LENS_COPY[id][npc.lens] : { label: '维持他的叙述', expression: '他的语气始终从容。', attitude: '他要改变的不是我，而是别人听我的方式。' },
-        available: availableNpc(state, id), place: npcPlace(id, state.day, state.phase),
+        available: availableNpc(state, id), place: npcPlace(id, state.day, state.phase, finalDay(state)),
         isolated: npc?.isolatedUntilDay != null && state.day <= npc.isolatedUntilDay,
         history: npc?.history ?? [],
       }];
@@ -73,7 +77,7 @@ export function publicState(state) {
       canAskTestimony: canAskTestimony(state, id), physicalReady: physicalReady(state, id), testimony: state.testimonies[id] ?? null,
       fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => ({ id: key, title: OBJECTS[key].title, text: OBJECTS[key].text })),
     })),
-    objects: Object.entries(OBJECTS).filter(([, item]) => released(state, item) && item.place === state.location && placeOpen(item.place, state.day, state.phase))
+    objects: Object.entries(OBJECTS).filter(([, item]) => released(state, item) && item.place === state.location && placeOpen(item.place, state.day, state.phase, finalDay(state)))
       .map(([id, item]) => ({ id, title: item.title, examined: state.messages.some(m => m.objectId === id) })),
   };
 }
@@ -81,6 +85,7 @@ export function publicState(state) {
 export function buildContext(state, action) {
   return {
     day: state.day, phase: state.phase, location: state.location, action,
+    timeline: { finalDay: finalDay(state), playableNights: finalDay(state) - 1 },
     npcs: state.npcs, personas: PERSONAS,
     evidence: knownEvidenceIds(state).map(id => ({
       id, title: EVIDENCE[id].title, status: completeEvidence(state, id) ? 'complete' : 'fragment',
@@ -141,7 +146,7 @@ async function counterTurn(state, action, narrator, currentMessage, changedNpc, 
     fallback = true;
     proposal = { strategy: 'reframe', target: changedNpc, reply: '也许同一段经历，在不同的人心里有不同的样子。我担心，她正把所有事情都放进同一种解释里。', reason: '反制服务暂不可用；保留立场与可用性，仅呈现替代叙述。', lens: null, quotedMessageIds: [currentMessage.id] };
   }
-  const allowedTarget = proposal.target === changedNpc || (proposal.strategy === 'isolate' && ((state.day === 3 && proposal.target === 'mary') || (state.day === 4 && proposal.target === 'doctor')));
+  const allowedTarget = !(proposal.strategy === 'isolate' && state.day >= finalDay(state)) && (proposal.target === changedNpc || (proposal.strategy === 'isolate' && ((state.day === 3 && proposal.target === 'mary') || (state.day === 4 && proposal.target === 'doctor'))));
   let applied = false;
   if (allowedTarget && !fallback) {
     if (proposal.strategy === 'isolate') {
@@ -242,18 +247,18 @@ export async function applyAction(original, action, narrator, { signal } = {}) {
   state.notice = null;
   state.mode = narrator.mode;
   if (action.type === 'move') {
-    if (!placeOpen(action.location, state.day, state.phase)) throw new GameError('现在无法前往那里。书房只在夜间开放，花园从第三夜起开放。');
+    if (!placeOpen(action.location, state.day, state.phase, finalDay(state))) throw new GameError('现在无法前往那里。书房只在夜间开放，花园从第三夜起开放。');
     state.location = action.location;
     addMessage(state, 'narrative', AMBIENCE[action.location]);
   } else if (action.type === 'investigate') {
     const item = OBJECTS[action.objectId];
-    if (!item || item.place !== state.location || !released(state, item) || !placeOpen(item.place, state.day, state.phase)) throw new GameError('这件物品现在无法调查。');
+    if (!item || item.place !== state.location || !released(state, item) || !placeOpen(item.place, state.day, state.phase, finalDay(state))) throw new GameError('这件物品现在无法调查。');
     const repeat = state.messages.some(m => m.objectId === action.objectId);
     if (item.evidence && !state.fragments.includes(action.objectId)) state.fragments.push(action.objectId);
-    addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${item.text}`, { objectId: action.objectId, evidenceId: item.evidence });
+    addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${finalDay(state) === 4 ? item.text.replaceAll('第五天', '第四天') : item.text}`, { objectId: action.objectId, evidenceId: item.evidence });
   } else if (action.type === 'speak') await speak(state, action, narrator, signal);
   else if (action.type === 'advance') {
-    if (state.day === 5) throw new GameError('今天是鉴定日。请在客厅作最后陈述，或请求鉴定。');
+    if (state.day >= finalDay(state)) throw new GameError('今天是鉴定日。请在客厅作最后陈述，或请求鉴定。');
     if (state.phase === 'day') {
       if (state.day === 1 && state.location === 'parlor') addMessage(state, 'npc', '今天就到这里。明天上午，我们继续。', { speaker: 'doctor' });
       state.phase = 'night'; state.location = 'attic';
@@ -262,11 +267,11 @@ export async function applyAction(original, action, narrator, { signal } = {}) {
     } else {
       state.day += 1; state.phase = 'day'; state.location = 'parlor';
       for (const npc of Object.values(state.npcs)) if (npc.isolatedUntilDay != null && npc.isolatedUntilDay < state.day) npc.isolatedUntilDay = null;
-      addMessage(state, 'narrative', DAYS[state.day - 1].text);
+      addMessage(state, 'narrative', storyDays(state)[state.day - 1].text);
       appendOpening(state);
     }
   } else if (action.type === 'adjudicate') {
-    if (state.day !== 5 || state.location !== 'parlor') throw new GameError('最终鉴定在第五天的客厅进行。');
+    if (state.day !== finalDay(state) || state.phase !== 'day' || state.location !== 'parlor') throw new GameError(`最终鉴定在第${finalDay(state) === 4 ? '四' : '五'}天白昼的客厅进行。`);
     state.ending = determineEnding(state);
     addMessage(state, 'narrative', state.ending.text);
   } else throw new GameError('未知行动。');

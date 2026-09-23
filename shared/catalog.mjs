@@ -33,23 +33,34 @@ export const LOCATIONS = {
   attic: { name: '阁楼', english: 'THE ATTIC', hint: '我的房间，别人的锁', mark: '⌂' },
   garden: { name: '花园', english: 'THE GARDEN', hint: '第三夜起可以前往', mark: '♧' },
 };
-export const DAYS = [
+export const LEGACY_DAYS = [
   { title: '抵达', subtitle: '他们先讲述了我', text: '车轮停在石子路上。医生带来了纸笔，Rochester 已经替我说完了开场白。第五天，他将决定是否签下那张鉴定书。' },
   { title: '纸上的裂隙', subtitle: '有些签名，不属于记忆', text: '门锁又响了一次。我开始留意这所房子里的纸：信件、契约，还有被别人写下的我的名字。' },
   { title: '继承的沉默', subtitle: '母亲也曾有自己的版本', text: '他们把母亲的命运称作遗传。可在她留下的字里，我看见的是一扇越来越少打开的门。' },
   { title: '谁在握笔', subtitle: '中立，也是一种叙述', text: '明天便是鉴定日。我还有机会问清：那支笔属于医生自己，还是属于邀请他的人。' },
   { title: '未签的判决', subtitle: '今天，谁的版本会留下', text: '客厅的纸已经铺好。我可以继续说，也可以请求医生落下他的决定。没有人能替我保证，哪一种声音会被历史听见。' },
 ];
-export function placeOpen(location, day, phase) {
-  if (location === 'study') return phase === 'night' && day < 5;
+// Narrative revision is separate from the persisted structural schema.
+export const TIMELINE = 'four-day-three-night';
+export const DAYS = [
+  { ...LEGACY_DAYS[0], text: LEGACY_DAYS[0].text.replace('第五天', '第四天') },
+  LEGACY_DAYS[1],
+  { ...LEGACY_DAYS[2], text: LEGACY_DAYS[2].text + '明天就是鉴定日。今晚，我还可以追问那支笔与邀请它的人。' },
+  LEGACY_DAYS[4],
+];
+// Unmarked v1 saves retain their original calendar and history. Restart opts in.
+export const finalDay = state => state && !state.timeline ? 5 : 4;
+export const storyDays = state => finalDay(state) === 5 ? LEGACY_DAYS : DAYS;
+export function placeOpen(location, day, phase, endDay = 4) {
+  if (location === 'study') return phase === 'night' && day < endDay;
   if (location === 'parlor') return phase === 'day';
-  if (location === 'garden') return phase === 'night' && day >= 3 && day < 5;
+  if (location === 'garden') return phase === 'night' && day >= 3 && day < endDay;
   return location === 'attic' || location === 'corridor';
 }
-export function npcPlace(id, day, phase) {
-  if (id === 'mary') return phase === 'night' && day < 5 ? 'attic' : null;
+export function npcPlace(id, day, phase, endDay = 4) {
+  if (id === 'mary') return phase === 'night' && day < endDay ? 'attic' : null;
   if (id === 'servant') return 'corridor';
-  if (id === 'doctor') return phase === 'day' ? 'parlor' : day >= 3 && day < 5 ? 'garden' : null;
+  if (id === 'doctor') return phase === 'day' ? 'parlor' : day >= 3 && day < endDay ? 'garden' : null;
   if (id === 'rochester') return phase === 'day' ? 'parlor' : null;
   return null;
 }

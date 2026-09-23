@@ -1,7 +1,7 @@
 /** Authored scene openings, not model judgements. Day 1 adapts the reviewed
  * consultation/consult-script.js (PR #2); Day 2 is newly authored from the
  * requested daytime consultation / nighttime diary-and-servant sequence. */
-export function openingBeats(day, phase) {
+export function openingBeats(day, phase, endDay = 4) {
   if (phase === 'day' && day === 1) return [
     ['narrative', '上午。壁炉里的火刚升起，窗外的雾还没有散。医生的手提包放在膝上。'],
     ['narrative', '仆人立在门边，双手交叠，目光落在地板上。'],
@@ -21,6 +21,10 @@ export function openingBeats(day, phase) {
   ];
   if (phase === 'night' && day === 2) return [
     ['narrative', '第二夜。我回到阁楼，旧木箱的布套露出一角。我想找找母亲留下的纸页，再去走廊问老仆人：当年的门，是怎样关上的？'],
+  ];
+  if (phase === 'day' && day === endDay) return [
+    ['narrative', '最后一次会诊。纸已经铺好，我仍可以把自己的话说完。'],
+    ['npc', '在落笔以前，我会听取你的最后陈述。', 'doctor'],
   ];
   return [];
 }

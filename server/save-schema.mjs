@@ -1,5 +1,5 @@
 import { GameError } from './errors.mjs';
-import { NPC_IDS, MUTABLE_NPCS, LENSES, LOCATIONS, EVIDENCE_IDS } from '../shared/catalog.mjs';
+import { TIMELINE, finalDay, NPC_IDS, MUTABLE_NPCS, LENSES, LOCATIONS, EVIDENCE_IDS } from '../shared/catalog.mjs';
 import { OBJECTS } from './content.mjs';
 import { STRATEGIES } from '../shared/schema.mjs';
 
@@ -19,11 +19,13 @@ const lensChange = value => record(value) && day(value.day) && phase(value.phase
   && member(value.source, ['bertha', 'rochester']);
 
 /** Validate every persisted field consumed by the engine, API, or renderer.
- * Version 1 needs no migration. Future versions MUST add an explicit, tested
+ * Version 1 is structurally compatible; optional timeline marks new four-day games. Unmarked saves keep their historical calendar. Future versions MUST add an explicit, tested
  * migration; never fill absent gameplay fields with invented progress.
  */
 export function validateSavedState(s, rowRevision = s?.revision) {
   requireValid(record(s) && s.schemaVersion === SAVE_SCHEMA_VERSION);
+  requireValid(optional(s, 'timeline', value => value === TIMELINE));
+  requireValid(s.day <= finalDay(s) && !(s.timeline && s.day === 4 && s.phase === 'night'));
   requireValid(uuid(s.id) && integer(s.revision) && s.revision === rowRevision);
   requireValid(day(s.day) && phase(s.phase) && Object.hasOwn(LOCATIONS, s.location));
   requireValid(member(s.mode, ['preview', 'ai']) && integer(s.actions, 0, 500));
@@ -81,6 +83,13 @@ export function validateSavedState(s, rowRevision = s?.revision) {
     const e = s.ending;
     requireValid(record(e) && member(e.id, ['proof', 'escape', 'fire']) && typeof e.signed === 'boolean'
       && list(e.helpers, id => member(id, MUTABLE_NPCS), 3) && text(e.title) && text(e.subtitle) && text(e.text));
+  }
+  if (s.timeline) {
+    const validMoment = v => v.day <= 4 && !(v.day === 4 && v.phase === 'night');
+    requireValid(s.messages.every(validMoment) && s.audit.every(v => v.day <= 4));
+    requireValid(s.lastCounterDay === null || s.lastCounterDay <= 4);
+    requireValid(Object.values(s.npcs).every(n => (n.isolatedUntilDay === null || n.isolatedUntilDay <= 4) && n.history.every(validMoment)));
+    requireValid(Object.values(s.testimonies).every(v => v.day <= 4));
   }
   return s;
 }
