@@ -162,7 +162,9 @@ class BrowserSmoke(unittest.TestCase):
         toggle.click()
     def start(self):
         self.page.locator('#start-form button[type=submit]').click()
-        expect(self.page.locator('#main')).to_be_visible()
+        # The unified manor home already has #main: wait for the committed game view.
+        expect(self.page.locator('#start-form')).to_have_count(0)
+        expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
         if self.page.locator('#cinema').count(): self.switch_presentation()
         expect(self.page.locator('#speech')).to_be_visible()
     def speak(self, text):
@@ -473,6 +475,12 @@ class BrowserSmoke(unittest.TestCase):
             body.update(mode='ai', requiresAccessCode=True)
             route.fulfill(response=response, json=body)
         self.page.route('**/api/health', advertised_ai)
+        def delayed_start(route):
+            if route.request.method != 'POST': return route.continue_()
+            response = route.fetch()
+            time.sleep(.25)  # A genuine committed response, deliberately not instantaneous.
+            route.fulfill(response=response)
+        self.page.route('**/api/session', delayed_start)
         self.page.on('request', lambda request: posts.append(request.post_data_json) if request.method == 'POST' and request.url.endswith('/api/session') else None)
         self.load(enter=False, suffix='?screen=dossier')
         expect(self.page.locator('#dossier-title')).to_be_visible()
