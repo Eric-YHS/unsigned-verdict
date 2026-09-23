@@ -55,5 +55,11 @@ jobs:
         run: python tests/e2e/playback_review.py
         env:
           VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Four-day story and unified entry
+        run: python tests/e2e/story_alignment.py
+      - name: Four-day story with offline bridge
+        run: python tests/e2e/story_alignment.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
       - name: Browser tests must not modify tracked files
         run: git diff --exit-code
