@@ -1,0 +1,35 @@
+name: Inspect story alignment
+on:
+  push:
+    branches: ['prepare/story-alignment-20260923']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Inspect schedule and UI contracts
+        run: |
+          echo '=== TIME REFERENCES ==='
+          grep -nE 'day.{0,20}[45]|[45].{0,20}day|range\([89]|第五|五天|5 天' server/*.mjs shared/*.mjs public/*.mjs tests/*.mjs tests/e2e/*.py || true
+          echo '=== UI TEST PATHS ==='
+          grep -nE 'enter-button|consultation-button|start-form|presentation|data-cinema-reference|welcome|cinema-camera|cinema-breathe|actor-eyes' tests/*.mjs tests/e2e/*.py || true
+          echo '=== SCENES ==='
+          cat server/scenes.mjs public/scenes.mjs
+          echo '=== CINEMA MODEL ==='
+          cat public/cinema-model.mjs
+          echo '=== DIRECTOR TAIL ==='
+          sed -n '160,320p' public/cinema.mjs
+          echo '=== APP TAIL ==='
+          sed -n '382,460p' public/app.mjs
+          echo '=== E2E HARNESS ==='
+          sed -n '1,205p' tests/e2e/smoke.py
+          echo '=== FOLLOWUP HARNESS ==='
+          sed -n '1,100p' tests/e2e/playback_review.py
+          echo '=== UNIT TEST FILES ==='
+          ls tests/*.mjs
+          echo '=== HTTP STATIC ==='
+          grep -nE 'STATIC|public|scenes|cinema|\.mjs' server/http.mjs
