@@ -1,0 +1,34 @@
+name: Day1 study review source
+on:
+  push:
+    branches: ['work/day1-study-review-20260924']
+    paths: ['.github/workflows/day1-review-export.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 92f2a806305df1e337691cbfa8db3d9ec0b0d13b
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 75db09b247547051eec55db208d90e52b6f49859
+          path: prototype
+          persist-credentials: false
+      - name: Archive tracked sources only; no user data or runtime secrets
+        run: |
+          mkdir export
+          git -C main archive --format=zip --output="$PWD/export/main.zip" HEAD
+          git -C prototype archive --format=zip --output="$PWD/export/prototype.zip" HEAD
+          git -C main ls-tree -r HEAD > export/main-tree.txt
+          git -C prototype ls-tree -r HEAD > export/prototype-tree.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: day1-review-source
+          path: export
+          retention-days: 3
