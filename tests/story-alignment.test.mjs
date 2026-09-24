@@ -113,6 +113,11 @@ test('whole-background zoom is removed and story gestures have separate finite a
   const css=readFileSync(new URL('../public/cinema.css',import.meta.url),'utf8');
   const camera=css.match(/\.cinema-camera \{([^}]+)\}/)[1]; assert.doesNotMatch(camera,/infinite|animation: cinema-camera/);
   const s=createGame(); const shot=buildShots(publicState(s)).find(x=>x.speaker==='doctor');
-  const html=frameView(shot); assert.match(html,/data-staging="event-driven"/); assert.match(html,/class="cinema-writing"/);
-  assert.match(css,/pen-hesitate/); assert.match(css,/pen-set-down/);
+  const html=frameView(shot); assert.match(html,/data-staging="event-driven"/);
+  assert.match(html,/data-rig-actor="doctor"/); assert.match(html,/data-performance="write"/);
+  assert.match(html,/data-bone="upperR"/); assert.match(html,/data-bone="lowerR"/);
+  assert.match(html,/data-bone="handR"/); assert.match(html,/data-hand-prop="L"/);
+  assert.doesNotMatch(html,/class="cinema-writing"|class="cinema-actor"|class="cinema-ensemble"/);
+  // Finite IK gestures and the held pen/book are dynamically verified in
+  // character-animation.test.mjs and both real-browser suites, not CSS names.
 });

@@ -148,11 +148,14 @@ class BrowserSmoke(unittest.TestCase):
             request_module = (ROOT / 'public/request.mjs').read_text().replace('export ', '')
             scenes_module = (ROOT / 'public/scenes.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): scenes_module = scenes_module.replace(url, data)
+            motion_source = (ROOT / 'public/character-motion.mjs').read_text().replace('export ', '')
+            stage_source = '\n'.join(line for line in (ROOT / 'public/character-stage.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
+            rig_module = 'const { CharacterStage, characterStageView, PERFORMANCE_MS, castFor } = (() => { const { ACTORS, PERFORMANCE_MS, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp } = (() => {' + motion_source + ';return { ACTORS, PERFORMANCE_MS, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp };})();' + stage_source + ';return {CharacterStage,characterStageView,PERFORMANCE_MS,castFor};})();'
             cinema_model = (ROOT / 'public/cinema-model.mjs').read_text().replace('export ', '')
             cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{cinema_module}\n{app}\n }}')
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
         if enter: expect(self.page.locator('#start-form')).to_be_visible()
     def switch_presentation(self):
         toggle = self.page.locator('[data-action=presentation]')
