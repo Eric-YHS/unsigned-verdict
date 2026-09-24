@@ -97,8 +97,11 @@ class StoryAlignment(PlaybackReview):
             self.page.locator('[data-cinema=next]').click()
         arm=self.page.locator('[data-rig-actor=doctor] [data-bone=lowerR]')
         expect(arm).to_be_visible()
-        first=arm.get_attribute('transform'); self.page.wait_for_timeout(500)
-        self.assertNotEqual(first,arm.get_attribute('transform'))
+        first=arm.get_attribute('transform')
+        # The authored clip anticipates for 650 ms before bending the elbow.
+        # Poll for actual joint motion, rather than sampling two resting frames
+        # 500 ms apart. A static cutout still fails this bounded assertion.
+        expect(arm).not_to_have_attribute('transform',first,timeout=3000)
         self.page.locator('[data-cinema=pause]').click()
         frozen=arm.get_attribute('transform'); self.page.wait_for_timeout(350)
         self.assertEqual(frozen,arm.get_attribute('transform'))
