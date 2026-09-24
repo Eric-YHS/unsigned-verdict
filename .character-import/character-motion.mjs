@@ -1,0 +1,126 @@
+/** Authored 2D skeletal performance. Pure projection of committed shots: no game
+ * state changes, requests, storage, clocks or text-to-gameplay interpretation. */
+export const ACTORS = Object.freeze({
+  doctor: Object.freeze({ name: '医生', coat: '#344a50', shade: '#20343b', trim: '#839491', vest: '#9d9982', skin: '#c9ab8e', hair: '#a29e8d', female: false, seed: 3 }),
+  rochester: Object.freeze({ name: 'Rochester', coat: '#493c36', shade: '#292724', trim: '#8e7b5c', vest: '#655b40', skin: '#ba9476', hair: '#302a27', female: false, seed: 7 }),
+  servant: Object.freeze({ name: '老仆人', coat: '#615e50', shade: '#393e35', trim: '#a8a58d', vest: '#c2bba1', skin: '#b99a80', hair: '#b0aaa0', female: true, seed: 11 }),
+  mary: Object.freeze({ name: '玛丽', coat: '#62694f', shade: '#353f34', trim: '#a6aa8a', vest: '#b8ad8b', skin: '#c8a383', hair: '#584339', female: true, seed: 17 }),
+  bertha: Object.freeze({ name: 'Bertha', coat: '#526b60', shade: '#2e493e', trim: '#99ad97', vest: '#c6bc98', skin: '#c3a084', hair: '#392a26', female: true, seed: 23 }),
+});
+export const CLIPS = Object.freeze(['listen', 'speak', 'write', 'think', 'reassure', 'accuse', 'recoil', 'testify', 'refuse', 'sign', 'leave', 'discover', 'read', 'plead']);
+export const PERFORMANCE_MS = 4800;
+export const JOINTS = Object.freeze(['root', 'body', 'head', 'upperL', 'lowerL', 'handL', 'upperR', 'lowerR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'hair', 'hem']);
+export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+const ease = t => { const x = clamp(t); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const keys = (t, points) => {
+  if (t <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) if (t <= points[i][0]) return mix(points[i - 1][1], points[i][1], ease((t - points[i - 1][0]) / (points[i][0] - points[i - 1][0])));
+  return points.at(-1)[1];
+};
+export function mouthFor(text, revealed, speaking) {
+  if (!speaking || !Number.isSafeInteger(revealed) || revealed <= 0) return 'closed';
+  const c = Array.from(String(text ?? ''))[Math.min(revealed - 1, Array.from(String(text ?? '')).length - 1)] || '';
+  if (!c || /[\s，。！？；：,.!?;:、…—“”"'（）()]/u.test(c)) return 'closed';
+  if (/[bpmBPM]/u.test(c)) return 'closed';
+  if (/[ouOU]/u.test(c)) return 'round';
+  if (/[eiEI]/u.test(c)) return 'wide';
+  return ['open', 'wide', 'round', 'small'][c.codePointAt(0) % 4];
+}
+/** Only shot.kind / historical Lens / committed ending choose the clip. Model
+ * prose is never evaluated as code, and its stage directions cannot issue cues. */
+export function performanceFor(shot = {}) {
+  const id = Object.hasOwn(ACTORS, shot.speaker) ? shot.speaker : 'bertha';
+  const lens = ['madness', 'doubt', 'lucid'].includes(shot.lenses?.[id]) ? shot.lenses[id] : 'madness';
+  if (shot.ending === 'proof') return { id: 'doctor', clip: 'refuse', emotion: 'resolved', prop: 'document', pov: 'release' };
+  if (shot.ending === 'escape') return { id: 'bertha', clip: 'leave', emotion: 'resolved', prop: null, pov: 'release' };
+  if (shot.ending === 'fire') return { id: 'bertha', clip: 'recoil', emotion: 'sad', prop: null, pov: 'plead' };
+  if (shot.kind === 'discovery') return { id: 'bertha', clip: 'discover', emotion: 'curious', prop: shot.objectId === 'mother-journal' ? 'diary' : 'document', pov: 'read' };
+  if (shot.kind === 'counter') return { id: 'rochester', clip: 'accuse', emotion: 'stern', prop: null, pov: null };
+  if (shot.kind === 'lens') return { id, clip: lens === 'lucid' ? 'reassure' : lens === 'doubt' ? 'think' : 'recoil', emotion: lens === 'lucid' ? 'warm' : lens === 'doubt' ? 'curious' : 'worried', prop: null, pov: null };
+  if (id === 'bertha') return { id, clip: shot.kind === 'player' ? 'plead' : 'listen', emotion: 'resolved', prop: null, pov: shot.kind === 'player' ? 'plead' : null };
+  if (id === 'doctor') return { id, clip: lens === 'madness' ? 'write' : lens === 'doubt' ? 'think' : 'reassure', emotion: lens === 'madness' ? 'stern' : lens === 'doubt' ? 'curious' : 'warm', prop: lens === 'madness' ? 'notebook' : null, pov: null };
+  if (id === 'rochester') return { id, clip: 'speak', emotion: 'stern', prop: null, pov: null };
+  return { id, clip: lens === 'madness' ? 'listen' : lens === 'doubt' ? 'testify' : 'reassure', emotion: lens === 'madness' ? 'worried' : lens === 'doubt' ? 'curious' : 'warm', prop: null, pov: null };
+}
+export function castFor(shot = {}) {
+  const performance = performanceFor(shot);
+  // Bertha stays the first-person player; her arms replace a third-person body.
+  if (shot.ending || shot.kind === 'discovery') return performance.id === 'doctor' ? [{ id: 'doctor', x: 705, lead: true }] : [];
+  const id = performance.id;
+  if (shot.location === 'memory') return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
+  if (shot.location === 'parlor') {
+    // Stable blocking: changing speaker must not teleport both bodies.
+    const cast = [{ id: 'rochester', x: 440, lead: id === 'rochester' }, { id: 'doctor', x: 720, lead: id === 'doctor' || id === 'bertha' }];
+    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 950, lead: true });
+    return cast;
+  }
+  return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
+}
+/** Two linked bones, down-axis angles in degrees; clamps unreachable targets. */
+export function solveArm(dx, dy, bend = 1, a = 72, b = 68) {
+  dx = Number.isFinite(dx) ? dx : 0; dy = Number.isFinite(dy) ? dy : a+b;
+  const d = Math.max(Math.abs(a-b)+.01, Math.min(a+b-.01, Math.hypot(dx,dy)));
+  const target = Math.atan2(-dx,dy), sign = bend < 0 ? -1 : 1;
+  const beta = Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1));
+  return { upper: (target-sign*beta)*180/Math.PI,
+    lower: sign*Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1))*180/Math.PI };
+}
+export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion = 'neutral', entering = true, reduced = false } = {}) {
+  if (!CLIPS.includes(clip)) clip = 'listen';
+  const profile = ACTORS[actor] || ACTORS.doctor;
+  const t = (reduced ? 2200 : clamp(ms, 0, PERFORMANCE_MS)) / 1000;
+  const settle = 1 - ease((t - 4.05) / .75);
+  const start = ease((t - .68) / .45);
+  const alive = reduced ? 0 : start * settle;
+  const gesture = reduced ? 1 : keys(t, [[0, 0], [.65, 0], [1.25, 1], [3.4, 1], [4.8, 0]]);
+  const walk = entering && !reduced ? 1 - ease(t / .72) : 0;
+  const stride = Math.sin(t * Math.PI * 5) * walk;
+  const p = { x: -45 * walk, y: -2.5 * Math.abs(stride), body: 0, head: 0, turn: 0,
+    upperL: 6, lowerL: -12, handL: 0, upperR: -6, lowerR: 12, handR: 0,
+    thighL: 0, shinL: 0, footL: 0, thighR: 0, shinR: 0, footR: 0,
+    hair: 0, hem: 0, eye: 1, gaze: 0, brow: 0, prop: 1, hand: 'open' };
+  p.thighL = 21 * stride; p.thighR = -21 * stride;
+  p.shinL = Math.max(0, -stride) * 28; p.shinR = Math.max(0, stride) * 28;
+  p.footL = -p.thighL - p.shinL; p.footR = -p.thighR - p.shinR;
+  p.upperL += -16 * stride; p.upperR += 16 * stride;
+  p.body = .9 * Math.sin(t * 2 + profile.seed) * alive;
+  p.head = -1.4 * Math.sin(t * 1.7) * alive;
+  p.hair = Math.sin(t * 3 + .6) * 2 * alive;
+  p.hem = 3 * stride + Math.sin(t * 2 - .7) * alive;
+  const blink = ((t + profile.seed * .13) % 2.75);
+  p.eye = reduced ? 1 : blink > 1.95 && blink < 2.12 ? .08 + .92 * Math.abs((blink - 2.035) / .085) : 1;
+  p.brow = ({ stern: -9, worried: 10, curious: 5, warm: -1, sad: 12, resolved: -3 })[emotion] || 0;
+  p.gaze = actor === 'rochester' ? 2 : -2;
+  const g = gesture, beat = Math.sin((t - 1) * 6) * alive;
+  switch (clip) {
+    case 'speak': p.upperR -= 39*g; p.lowerR -= 58*g; p.handR = -14*g; p.head += beat; p.turn = -3*g; break;
+    case 'write':
+    case 'sign': { const l=solveArm(22,100,-1), r=solveArm(-29+3*Math.sin(t*14)*alive,78+2*Math.cos(t*10)*alive,1);
+      p.upperL=mix(p.upperL,l.upper,g); p.lowerL=mix(p.lowerL,l.lower,g);
+      p.upperR=mix(p.upperR,r.upper,g); p.lowerR=mix(p.lowerR,r.lower,g);
+      p.handL=-(p.upperL+p.lowerL); p.handR=-(p.upperR+p.lowerR)-18;
+      p.head += 13*g; p.body += 4*g; p.hand = 'grip'; break; }
+    case 'think': p.upperR += 20*g; p.lowerR += 146*g; p.handR = -20*g; p.head -= 11*g; p.turn = 4*g; p.hand = 'grip'; break;
+    case 'reassure': p.upperR -= 65*g; p.lowerR -= 23*g; p.handR = -45*g; p.head += 4*g + beat*.55; break;
+    case 'accuse': p.upperR -= 95*g; p.lowerR += 8*g; p.handR = -7*g; p.body -= 5*g; p.head -= 4*g; p.hand = 'point'; break;
+    case 'recoil': p.body += 8*g; p.upperL += 37*g; p.lowerL += 117*g; p.upperR -= 46*g; p.lowerR -= 101*g; p.head -= 9*g; p.x += 16*g; break;
+    case 'testify': p.upperL += 27*g; p.lowerL += 116*g; p.upperR -= 40*g; p.lowerR -= 41*g; p.head += 5*g + beat*.6; p.turn = 3*g; break;
+    case 'refuse': p.upperR -= 76*g; p.lowerR -= 53*g; p.handR = -48*g; p.head += 7 * Math.sin(t*5)*alive; p.upperL += 15*g; p.lowerL += 52*g; break;
+    case 'leave': { const walkOut = reduced ? 1 : ease((t-1)/3); p.x += 210*walkOut; p.turn = 13*walkOut; p.thighL += Math.sin(t*8)*25*alive; p.thighR -= Math.sin(t*8)*25*alive; p.shinL += Math.max(0,Math.sin(t*8))*23*alive; p.shinR += Math.max(0,-Math.sin(t*8))*23*alive; p.upperL -= p.thighL*.6; p.upperR -= p.thighR*.6; break; }
+    case 'discover':
+    case 'read': p.body += 8*g; p.head += 14*g; p.upperL += 38*g; p.lowerL += 76*g; p.upperR -= 38*g; p.lowerR -= 76*g; break;
+    case 'plead': p.upperL += 52*g; p.lowerL += 59*g; p.upperR -= 50*g; p.lowerR -= 49*g; p.head -= 3*g; p.body -= 2*g; break;
+    default: if (actor === 'servant') { p.turn=16*g; p.head-=6*g; } p.upperL += 13*g; p.lowerL += 17*g; p.upperR -= 14*g; p.lowerR -= 14*g;
+  }
+  // Reduced motion is a meaningful static key pose, not a blank/hidden actor.
+  if (reduced) { p.x = 0; p.y = 0; p.thighL = p.thighR = p.shinL = p.shinR = p.footL = p.footR = p.hair = p.hem = 0; }
+  return p;
+}
+export function samplePov(ms, mode = 'plead', reduced = false) {
+  const t = (reduced ? 2200 : clamp(ms, 0, PERFORMANCE_MS)) / 1000;
+  const raise = reduced ? 1 : keys(t, [[0,0],[.35,0],[1.15,1],[3.9,1],[4.8,.86]]);
+  return { lift: 105*(1-raise), spread: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
+    page: mode === 'read' ? (reduced ? 0 : 155*keys(t,[[0,0],[1.65,0],[2.75,1],[3.2,1],[3.7,0]])) : 0,
+    wrist: mode === 'read' ? -8*raise : -24*raise };
+}
