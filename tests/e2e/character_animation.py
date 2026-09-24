@@ -56,7 +56,7 @@ class CharacterAnimation(AnimationSmoke):
         expect(self.page.locator('[data-pov=read]')).to_be_visible()
         self.assertEqual(self.page.locator('[data-pov-wrist]').count(),2)
         self.assertEqual(self.page.locator('[data-rig-actor=bertha]').count(),0)
-        self.page.wait_for_timeout(1750)
+        self.page.wait_for_timeout(1350)
         page=self.page.locator('[data-pov-page]'); first=page.get_attribute('transform')
         self.page.wait_for_timeout(550); self.assertNotEqual(first,page.get_attribute('transform'))
         self.finish(); self.step_action('[data-scene-action=servant]')
@@ -75,7 +75,7 @@ class CharacterAnimation(AnimationSmoke):
         self.page.evaluate("""()=>{const r=window.requestAnimationFrame.bind(window),c=window.cancelAnimationFrame.bind(window);const ids=new Set();window.__rigPeak=0;window.__rigPending=()=>ids.size;window.requestAnimationFrame=f=>{let id=r(t=>{ids.delete(id);f(t)});ids.add(id);window.__rigPeak=Math.max(window.__rigPeak,ids.size);return id};window.cancelAnimationFrame=id=>{ids.delete(id);c(id)};}""")
         self.doctor_shot(); self.page.locator('[data-cinema=next]').click() # reveal, not skip
         self.page.wait_for_timeout(5200)
-        self.assertEqual(self.page.locator('[data-rig-scene]').get_attribute('data-motion-time'),'4800')
+        self.assertEqual(self.page.locator('[data-rig-scene]').get_attribute('data-motion-time'),self.page.locator('[data-rig-scene]').get_attribute('data-duration'))
         self.assertLessEqual(self.page.evaluate('window.__rigPeak'),1)
         self.assertEqual(self.page.evaluate('window.__rigPending()'),0)
         before=self.transforms(); self.page.wait_for_timeout(300); self.assertEqual(before,self.transforms())

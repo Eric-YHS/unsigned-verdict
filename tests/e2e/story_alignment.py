@@ -25,11 +25,12 @@ class StoryAlignment(PlaybackReview):
         expect(self.page.locator('#prologue-tab-bertha')).to_be_focused()
         self.page.locator('#prologue-tab-bertha').press('ArrowRight')
         expect(self.page.locator('#character-title')).to_contain_text('Rochester')
-        self.page.locator('#consultation-button').click()
-        expect(self.page.locator('#start-form')).to_be_visible()
+        expect(self.page.locator('#consultation-button')).to_contain_text('进入第一天白昼会诊')
         if smoke.BRIDGE: self.assertEqual(self.api('/api/session')['status'],401)
         else: self.assertEqual(self.page.evaluate("fetch('/api/session').then(r=>r.status)"),401)
-        self.start(); self.assertEqual(self.snapshot()['revision'],0)
+        self.page.locator('#consultation-button').click()
+        expect(self.page.locator('#cinema-frame')).to_be_visible()
+        self.assertEqual(self.snapshot()['revision'],0)
 
     def test_design_03_four_days_three_nights_and_fourth_day_ending(self):
         self.start(); self.finish(); moments=[[1,'day']]

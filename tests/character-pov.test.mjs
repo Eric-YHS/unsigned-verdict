@@ -18,7 +18,7 @@ test('ending hands: release lowers the arms; recoil draws them in, not the same 
   }
 });
 
-test('parlor ensemble: visiting witnesses remain central without moving the two seated NPC slots', () => {
+test('parlor ensemble: visiting witnesses remain central without moving the two background NPC slots', () => {
   const fixed = castFor({ location: 'parlor', speaker: 'doctor' });
   for (const speaker of ['mary', 'servant']) {
     const cast = castFor({ location: 'parlor', speaker });
