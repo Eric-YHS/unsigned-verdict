@@ -86,11 +86,18 @@ const sandbox = {
     createTextNode: (t) => ({ textContent: t, _text: t }),
     addEventListener() {},
   },
-  location: { search: "?v=1&found=marriage,letter&from=study", href: "" },
+  /* hash 也要给：问话.js 会读 window.location.hash 兼容 #?... 形式的老链接。
+     桩里漏掉它，整个自测会在第一行就 TypeError 挂掉（2026-09-25 补）。 */
+  location: { search: "?v=1&found=marriage,letter&from=study", hash: "", href: "" },
   setTimeout: (fn, ms) => { timers.push({ id: ++tid, fn, ms: ms || 0 }); return tid; },
   clearTimeout: (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
 };
 sandbox.window = sandbox;
+/* window.parent 要指回自己：问话.js 用它判断"是否被总装外壳装在 iframe 里"。
+   指回自己 = 独立页面这一路，正好是下面几条断言想测的分支（离开时直接改写 location.href）。
+   同样漏了 self（某些代码用 self 代替 window）。 */
+sandbox.parent = sandbox;
+sandbox.self = sandbox;
 const ctx = vm.createContext(sandbox);
 
 // 初始化元素 class

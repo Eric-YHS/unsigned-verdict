@@ -4,7 +4,6 @@
   const stage = document.querySelector("#consult-stage");
   const speakerEl = document.querySelector("#speaker");
   const textEl = document.querySelector("#dialogue-text");
-  const sourceTagEl = document.querySelector("#source-tag");
   const continueButton = document.querySelector("#continue-button");
   const playerTurn = document.querySelector("#player-turn");
   const promptEl = document.querySelector("#player-prompt");
@@ -52,7 +51,6 @@
       const asThought = beat.type === "narration" || beat.type === "monologue";
       textEl.classList.toggle("is-narration", asThought);
       textEl.textContent = asThought ? beat.text : `“${beat.text}”`;
-      sourceTagEl.hidden = beat.source !== "script";
     }
     continueButton.hidden = isPlayerTurn || isEnding;
     playerTurn.hidden = !isPlayerTurn;
@@ -114,7 +112,10 @@
   inputEl.addEventListener("keydown", (event) => {
     if (event.key === "Enter") speak();
   });
-  endingButton.addEventListener("click", () => showNote(queue[index].note));
+  // 会诊收束 → Day 1 夜 · 书房（调查幕）
+  endingButton.addEventListener("click", () => {
+    window.location.href = encodeURI("../day 1书房/study.html");
+  });
 
   render();
 })();

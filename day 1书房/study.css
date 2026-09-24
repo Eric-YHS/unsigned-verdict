@@ -304,3 +304,13 @@
 @media (prefers-reduced-motion: reduce) {
   .drawer-body, .evidence-drawer.is-flashing .drawer-body, .notes-button.has-new .notes-dot { animation: none; transition: none; }
 }
+
+/* 抽屉里的「详情 ›」入口：斜体 + 下划线，点开全屏笔记面板（与走廊同款） */
+.drawer-detail-link {
+  margin-top: 10px; align-self: flex-start; padding: 0;
+  background: none; border: 0; cursor: pointer; font: inherit; font-style: italic;
+  color: var(--accent); font-size: clamp(10px, .84cqw, 13px); letter-spacing: .05em;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(207, 154, 99, .5);
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.drawer-detail-link:hover { color: #f0dcbf; text-decoration-color: rgba(240, 220, 191, .85); }

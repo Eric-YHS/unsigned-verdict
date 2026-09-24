@@ -90,8 +90,13 @@ html, body {
 }
 /* 她原本落在画面 76.4%–91.6%（右侧），展开的证据本纸面约 212px 压在右边，会盖住她。
    往画面里挪：宽屏抽屉占比小、少挪一点；窄屏抽屉占比大、多挪一点。
-   想再微调，改下面这一行的像素区间即可。 */
-.emphasis-servant {
+   想再微调，改下面这一行的像素区间即可。
+
+   ⚠️ 必须限定在 .q-stage 之内（2026-09-25 修）：
+   这是**本幕专属**的取景补偿，不是通用设计。写成裸 .emphasis-servant 会跟着这份样式表
+   一起被别的幕引走 —— Day 3 白天（同一张 1536×740 对位图、但不需要这个偏移）
+   就是被这条推到 x-150，仆人在画面上出现"双影"。以后本幕的取景补偿一律加 .q-stage 前缀。 */
+.q-stage .emphasis-servant {
   filter: brightness(1.08) saturate(1.03) drop-shadow(0 8px 24px rgba(0,0,0,.6));
   transform: translateX(clamp(-190px, -8cqw, -150px));
 }
