@@ -2,6 +2,9 @@ name: Prepare character animation candidate
 on:
   push:
     branches: ['work/character-animation-20260924']
+concurrency:
+  group: character-candidate-preparation
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -39,6 +42,7 @@ jobs:
             'character_animation.py':('tests/e2e/character_animation.py','f7dfac863ab6b3fdd05481b679e18201d14872dd'),
             'CHARACTER_ANIMATION.md':('docs/CHARACTER_ANIMATION.md','9c526d0315e6f93723327ad14be261dbcbf1cb89'),
             'integrate.py':(None,'347b9e30938ae1622f1e17a629a75265a393d53b'),
+            'followup.py':(None,'90ca66492cc162fdf4fc5d2d7092f2d2202c15b2'),
           }
           for name,(dest,sha) in files.items():
             data=(source/name).read_bytes()
@@ -47,7 +51,9 @@ jobs:
               p=Path('candidate')/dest
               assert not p.exists(),str(p)+' already exists'
               p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
-          os.chdir('candidate');runpy.run_path(str(source/'integrate.py'),run_name='__main__')
+          os.chdir('candidate')
+          runpy.run_path(str(source/'integrate.py'),run_name='__main__')
+          runpy.run_path(str(source/'followup.py'),run_name='__main__')
           PY
       - name: Check and test the complete candidate
         working-directory: candidate
@@ -77,7 +83,7 @@ jobs:
           import os,json,base64,subprocess,hashlib,urllib.request
           from pathlib import Path
           base='ead7c0764d016165bec20b22be26fb3a14db0d65'
-          files=['public/character-motion.mjs','public/character-stage.mjs','tests/character-animation.test.mjs','tests/e2e/character_animation.py','docs/CHARACTER_ANIMATION.md','public/cinema.mjs','server/http.mjs','tests/e2e/smoke.py','tests/e2e/animation.py','tests/e2e/story_alignment.py','.github/workflows/ci.yml','README.md']
+          files=['public/character-motion.mjs','public/character-stage.mjs','tests/character-animation.test.mjs','tests/e2e/character_animation.py','docs/CHARACTER_ANIMATION.md','public/cinema.mjs','server/http.mjs','tests/e2e/smoke.py','tests/e2e/animation.py','tests/e2e/story_alignment.py','tests/story-alignment.test.mjs','.github/workflows/ci.yml','README.md']
           def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
           changed=set(git('diff','--name-only').splitlines())|set(git('ls-files','--others','--exclude-standard').splitlines())
           assert changed==set(files),repr(changed)
