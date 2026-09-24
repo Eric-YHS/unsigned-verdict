@@ -1,3 +1,4 @@
+import { RELEASE_ID, releaseStatus } from '/shared/release.mjs';
 import { CinemaDirector, cinemaPlayerView, presentationMode, savePresentation } from '/cinema.mjs';
 import { requestJson } from '/request.mjs';
 import { sceneView } from '/scenes.mjs';
@@ -89,7 +90,7 @@ function errorBox() {
   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
-  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
+  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
 }
 function locationPanel() {
   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(storyDays(game)[game.day - 1].title)}</p></div><div class="day-marks" aria-label="${finalDay(game)}天叙事中的第${game.day}天">${storyDays(game).map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
@@ -205,6 +206,9 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     : (presentation === 'cinema' && director.active) ? cinemaScreen() : game.ending && endingOpen ? endingScreen() : presentation === 'cinema' ? cinemaScreen() : gameScreen();
   if (game && !game.timeline && !prologueOpen) $('#app').insertAdjacentHTML('afterbegin', '<p class="notice-banner" role="status">这是旧版五天存档，保留原进度与记录。重新开始将采用四天三晚；需要保留旧记录可先导出手记。</p>');
 
+  const version = releaseStatus(health?.release);
+  $('#app').insertAdjacentHTML('beforeend', `<footer class="runtime-version" data-runtime-release="${RELEASE_ID}">界面 ${RELEASE_ID} · 服务 ${escape(health?.release || '未报告版本')} · 新局四天三晚${health && version !== 'matched' ? '<br><strong>界面与运行服务版本不一致或服务仍为旧版。请确认启动目录、重建 dist（如使用）并重启服务；无需删除存档。</strong>' : ''}</footer>`);
+
   // One busy policy for every rendered view, including title and dossier.
   $('#app').setAttribute('aria-busy', String(busy));
   if (busy) {
@@ -250,8 +254,12 @@ function reconcileTarget() {
 }
 async function start() {
   if (busy || !health || (health.mode === 'ai' && !consent)) return;
+  const wasExisting = !!game || savedAvailable;
   busy = true; error = ''; needsRefresh = true;
-  try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !savedAvailable }); endingOpen = true; announce('故事已打开。'); }
+  try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !wasExisting }); savedAvailable = true;
+    presentation = 'cinema'; savePresentation(cinemaStorage, presentation); prologueOpen = false; entryPage = 'title';
+    if (game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
+    endingOpen = true; announce('故事已打开。'); }
   catch (err) { error = err.message; sessionError(err); }
   finally { busy = false; render({ scroll: true, focusFlow: true }); }
 }
@@ -385,6 +393,13 @@ $('#app').addEventListener('click', async event => {
   if (navigation) {
     if (busy || navigation.disabled) return;
     const destination = navigation.dataset.prologueAction;
+    if (destination === 'consultation') {
+      if (!game) { entryPage = 'title'; render(); return; }
+      presentation = 'cinema'; savePresentation(cinemaStorage, presentation);
+      prologueOpen = false; cinemaDrawer = null; citationReturn = null;
+      if (game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
+      render({ focusFlow: true }); window.scrollTo(0, 0); return;
+    }
     if (destination === 'continue') {
       if (game) prologueOpen = false; else entryPage = 'title';
     } else entryPage = destination === 'dossier' ? 'dossier' : 'title';

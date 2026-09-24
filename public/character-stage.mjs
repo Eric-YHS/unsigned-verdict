@@ -1,4 +1,4 @@
-import { ACTORS, PERFORMANCE_MS, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp } from './character-motion.mjs';
+import { ACTORS, PERFORMANCE_MS, durationFor, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp } from './character-motion.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
@@ -6,7 +6,7 @@ const rot = (angle, x = 0, y = 0) => `rotate(${Number(angle).toFixed(3)} ${x} ${
 const palettes = Object.freeze({ parlor:['#313f34','#78816a'], attic:['#252e28','#675c42'], study:['#303b33','#776549'], corridor:['#263832','#606652'], garden:['#192f32','#708780'], memory:['#303733','#787d6a'] });
 
 function hand(side, skin) {
-  return `<g data-bone="hand${side}"><path d="M-9 0 Q-11 13-7 21 L-3 27 7 25 11 12 7 0Z" fill="${skin}" stroke="#745c4a" stroke-width="1"/>
+  return `<g data-bone="hand${side}"><path data-palm d="M-9 0 Q-11 13-7 21 L-3 27 7 25 11 12 7 0Z" fill="${skin}" stroke="#745c4a" stroke-width="1"/>
     <g data-fingers="${side}" fill="${skin}" stroke="#745c4a" stroke-width=".7"><path d="M-5 14v17q2 4 4 0V15M0 15v19q2 4 4 0V15M5 14v17q2 3 4-1V12"/></g>
     <path d="M-8 7q-12 6-11 10t7 0l5-6" fill="${skin}" stroke="#745c4a" stroke-width="1"/>
     <g data-hand-prop="${side}"></g></g>`;
@@ -44,12 +44,12 @@ function face(profile, id) {
       ${path('M-30-24Q-25-55 0-52Q34-52 34-11L27-17 22-31Q-2-27-14-42Q-15-27-30-24Z',profile.hair)}
       ${path('M21-29L27-10 25 22Q19 42 2 48Q17 48 26 27L30-16Z','#846b55','opacity=".35"')}
       <g data-face="turn">
-        <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5"><path d="M-25 2q11-10 19 0-9 8-19 0Z"/><path d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
-          <g data-face="gaze" fill="#34433a"><ellipse cx="-15" cy="2" rx="3.3" ry="4.5"/><ellipse cx="16" cy="2" rx="3.3" ry="4.5"/></g>
+        <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5"><path data-face="eyeL" d="M-25 2q11-10 19 0-9 8-19 0Z"/><path data-face="eyeR" d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
+          <g data-face="gaze" fill="#34433a"><ellipse data-face="pupilL" cx="-15" cy="2" rx="3.3" ry="4.5"/><ellipse data-face="pupilR" cx="16" cy="2" rx="3.3" ry="4.5"/></g>
           <g fill="#eee8d4"><circle cx="-14" cy=".7" r="1"/><circle cx="17" cy=".7" r="1"/></g>
         </g>
         <g fill="none" stroke="${profile.hair}" stroke-width="2.6" stroke-linecap="round"><path data-face="browL" d="M-25-9q9-6 19-1"/><path data-face="browR" d="M7-10q9-5 18 0"/></g>
-        ${path('M2 0L-1 20 8 23','none','stroke="#87674f" stroke-width="1.3" stroke-linecap="round"')}
+        ${path('M2 0L-1 20 8 23','none','data-face="nose" stroke="#87674f" stroke-width="1.3" stroke-linecap="round"')}
         <path data-face="mouth" d="M-9 33Q0 37 9 33" fill="none" stroke="#805747" stroke-width="1.8" stroke-linejoin="round"/>
         <path d="M-4 43q5 2 9-1" fill="none" stroke="#96775d" stroke-width=".8"/>
         ${old ? '<g stroke="#8a715d" fill="none" stroke-width=".8"><path d="M-26 12l5 9m45-9-5 9M-18 24l-3 13m39-13 3 13M-16-17q15-5 31 0"/></g>' : ''}
@@ -69,7 +69,7 @@ export function actorView(id, slot = {}) {
       ${path(female ? 'M-23 1L-44 154-31 158-13 1M15 1L24 157 45 151 28 1Z' : 'M-33-10L-36 53-27 56-17-10Z',p.shade,'opacity=".7"')}</g></g>
       <g transform="translate(0 247)"><g data-bone="body"><g transform="translate(0 -247)">
         ${arm('L',p)}
-        ${path('M-34 119L-47 138-25 245-30 265H31L26 243 47 136 33 119 15 111H-14Z',p.coat,`stroke="${p.trim}" stroke-width="1.2"`)}
+        ${path('M-34 119L-47 138-25 245-30 265H31L26 243 47 136 33 119 15 111H-14Z',p.coat,`data-torso stroke="${p.trim}" stroke-width="1.2"`)}
         ${path(female ? 'M-25 129L-20 235 1 247 19 235 25 128 0 148Z' : 'M-17 120L0 147 19 119 20 209 0 245-20 211Z',p.vest)}
         ${path(female ? 'M-30 119L-4 136 0 148 5 135 32 119 15 112 0 122-15 112Z' : 'M-14 111L0 124 14 111 21 130 5 142 0 132-5 142-21 130Z','#ddd3b9')}
         ${!female ? '<path d="M-10 128L0 135 10 128V143L0 137-10 143Z" fill="#2a302a"/><path d="M-34 127L-20 191-32 185-8 231M33 127L21 184 32 180 8 232" fill="none" stroke="#97a49a" stroke-width="1.5"/><g fill="#c7b88d"><circle cy="166" r="2"/><circle cy="186" r="2"/><circle cy="207" r="2"/></g>' : `<path d="M-25 241H25V252H-25Z" fill="${p.trim}"/><circle cy="246" r="4" fill="#ac9563"/>`}
@@ -96,7 +96,7 @@ function roomView(location, night, prefix) {
 }
 function povView(mode) {
   if (!mode) return '';
-  const arm = (side,x) => `<g transform="translate(${x} 490)"><g data-pov-wrist="${side}"><path d="M-32 100L-17 10Q0-2 18 12L30 100Z" fill="#526b60" stroke="#99ad97" stroke-width="2"/><path d="M-18 12V-12Q-12-22-3-12V-30Q2-40 6-29V-15Q16-23 19-10L19 12Z" fill="#c3a084" stroke="#8e7059" stroke-width="1.2"/></g></g>`;
+  const arm = (side,x) => `<g transform="translate(${x} 490)"><g data-pov-wrist="${side}"><path d="M-32 100L-17 10Q0-2 18 12L30 100Z" fill="#526b60" stroke="#99ad97" stroke-width="2"/><path data-pov-palm d="M-18 12V-12Q-12-22-3-12V-30Q2-40 6-29V-15Q16-23 19-10L19 12Z" fill="#c3a084" stroke="#8e7059" stroke-width="1.2"/></g></g>`;
   return `<g data-pov="${mode}"><g data-pov-lift>
     ${arm('L',448)}${arm('R',747)}
     ${mode === 'read' ? '<g data-pov-book><path d="M436 397Q525 373 597 403Q674 373 765 397L744 510Q672 489 600 516Q525 488 453 510Z" fill="#4a3a2c" stroke="#bcaa80" stroke-width="3"/><path d="M448 395Q530 377 599 408V507Q532 482 459 503Z" fill="#dbcfaa"/><path d="M603 408Q674 377 754 395L736 503Q665 482 603 507Z" fill="#d7cba6"/><g stroke="#9e8c68" stroke-width="1.5"><path d="M469 421L565 424M467 438L577 441M470 456L567 460M475 475L553 480M632 425L726 416M627 446L721 434M628 466L715 453M632 484L711 474"/></g><g transform="translate(600 406)"><g data-pov-page><path d="M2 0Q80-27 150-12L136 95Q65 72 2 101Z" fill="#e6d9b6" stroke="#b2a078" stroke-width="1"/></g></g><path d="M598 404v108" stroke="#ac976e" stroke-width="2"/></g><g fill="#c3a084" stroke="#8e7059" stroke-width="1"><path d="M443 466q24-19 25-9l-17 25Z"/><path d="M752 466q-24-19-25-9l17 25Z"/></g>' : ''}
@@ -107,8 +107,8 @@ export function characterStageView(shot = {}) {
   // IDs are deterministic, local, and contain no model/user strings.
   let hash = 0; for (const c of String(shot.id || 'stage')) hash = (hash*31 + c.charCodeAt(0))>>>0;
   const prefix = `rig-${hash.toString(36)}`;
-  return `<svg data-rig-scene="true" data-performance="${plan.clip}" data-duration="${PERFORMANCE_MS}" viewBox="0 0 1200 560" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-    ${roomView(loc,shot.phase === 'night' || shot.ending === 'fire',prefix)}
+  return `<svg data-rig-scene="true" data-performance="${plan.clip || (plan.pov ? 'pov-'+plan.pov : 'quiet')}" data-duration="${durationFor(shot)}" viewBox="0 0 1200 560" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    <g data-room>${roomView(loc,shot.phase === 'night' || shot.ending === 'fire',prefix)}</g>
     <g data-cast>${castFor(shot).map(slot=>actorView(slot.id,slot)).join('')}</g>${povView(plan.pov)}
   </svg>`;
 }
@@ -131,7 +131,7 @@ export class CharacterStage {
   constructor(frame,shot,{enteringActors=null}={}) {
     this.svg = frame?.querySelector?.('[data-rig-scene]');
     if (this.svg?.tagName?.toLowerCase() !== 'svg') { this.svg=null; return; }
-    this.shot=shot; this.plan=performanceFor(shot); this.last=null; this.enteringActors=enteringActors;
+    this.shot=shot; this.duration=durationFor(shot); this.plan=performanceFor(shot); this.last=null; this.enteringActors=enteringActors;
     this.actors=[...this.svg.querySelectorAll('[data-rig-actor]')].map(el=>({ el,id:el.dataset.rigActor,lead:el.dataset.lead==='true',
       bones:Object.fromEntries([...el.querySelectorAll('[data-bone]')].map(b=>[b.dataset.bone,b])),
       faces:Object.fromEntries([...el.querySelectorAll('[data-face]')].map(b=>[b.dataset.face,b])),
@@ -144,23 +144,58 @@ export class CharacterStage {
     this.pov=this.svg.querySelector('[data-pov-lift]');
     this.wrists=[...this.svg.querySelectorAll('[data-pov-wrist]')];
     this.page=this.svg.querySelector('[data-pov-page]');
+    this.layout();
+    const Observer=this.svg.ownerDocument.defaultView?.ResizeObserver;
+    if(Observer){this.observer=new Observer(()=>this.layout());this.observer.observe(this.svg);}
+  }
+  layout(){
+    if(!this.svg)return;
+    const narrow=this.svg.getBoundingClientRect().width<=760;
+    const width=narrow?760:1200;
+    this.svg.setAttribute('viewBox',`0 0 ${width} 560`);
+    this.svg.dataset.layout=narrow?'portrait':'landscape';
+    this.svg.querySelector('[data-room]').setAttribute('transform',`translate(${(width-1200)/2} 0)`);
+    this.svg.querySelector('[data-pov]')?.setAttribute('transform',`translate(${(width-1200)/2} 0)`);
+    const slots=castFor(this.shot);
+    for(const a of this.actors){
+      const slot=slots.find(s=>s.id===a.id);
+      const ensemble=this.shot.location==='parlor' && !this.shot.ending;
+      const side=ensemble && ['doctor','rochester'].includes(a.id);
+      // Farther side actors and a foreground witness form separate depth planes.
+      // The same slots survive speaker changes; no animated camera crop.
+      const x=ensemble ? width/2+(slot.x-600)*(narrow?.74:1) : width/2;
+      const scale=side?(narrow?.72:.84):.99;
+      const y=side?(narrow?142:86):92;
+      a.el.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
+      a.el.dataset.depth=side?'back':'front';
+    }
   }
   paint(ms,{speaking=false,revealed=0,reduced=false}={}) {
     if(!this.svg) return;
-    ms=clamp(ms,0,PERFORMANCE_MS);
-    const signature=`${Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}`;
+    ms=clamp(ms,0,this.duration);
+    const phase=ms/this.duration*PERFORMANCE_MS;
+    const signature=`${ms===this.duration?'end':Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}`;
     if(signature===this.last)return; this.last=signature;
     this.svg.dataset.motionTime=String(Math.round(ms));
     for(const a of this.actors){
       const principal=a.id===this.plan.id;
-      const p=samplePose(principal?this.plan.clip:'listen',ms,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
+      const p=samplePose(principal?this.plan.clip:'listen',phase,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
       const b=a.bones, f=a.faces;
       b.root.setAttribute('transform',`translate(${p.x.toFixed(3)} ${p.y.toFixed(3)})`);
       for(const name of ['body','head','upperL','lowerL','handL','upperR','lowerR','handR','thighL','shinL','footL','thighR','shinR','footR','hair','hem'])b[name]?.setAttribute('transform',rot(p[name]));
-      b.body.setAttribute('transform',`${rot(p.body)} scale(${(1-Math.abs(p.turn)*.014).toFixed(3)} 1)`);
-      f.turn.setAttribute('transform',`translate(${(p.turn*.35).toFixed(3)} 0)`);
+      b.body.setAttribute('transform',`${rot(p.body)} scale(${Math.cos(p.turn*Math.PI/180).toFixed(3)} 1)`);
+      const yaw=p.headYaw || p.turn, shift=Math.sin(yaw*Math.PI/180)*18;
+      a.el.dataset.headYaw=yaw.toFixed(2);
+      f.turn.setAttribute('transform',`translate(${shift.toFixed(3)} 0)`);
+      for(const side of ['L','R']){
+        const far=(yaw>0 && side==='L') || (yaw<0 && side==='R');
+        const opacity=far?Math.max(.12,1-Math.abs(yaw)/58):1;
+        f['eye'+side].setAttribute('opacity',opacity);
+        f['pupil'+side].setAttribute('opacity',opacity);
+      }
+      f.nose.setAttribute('d',`M2 0L${(shift*.55-1).toFixed(2)} 20 ${(shift*.6+8).toFixed(2)} 23`);
       f.eyes.setAttribute('transform',`translate(0 2) scale(1 ${clamp(p.eye,.08,1).toFixed(3)}) translate(0 -2)`);
-      f.gaze.setAttribute('transform',`translate(${p.gaze} 0)`);
+      f.gaze.setAttribute('transform',`translate(${(p.gaze+shift*.28).toFixed(3)} 0)`);
       f.browL.setAttribute('transform',rot(p.brow,-15,-10)); f.browR.setAttribute('transform',rot(-p.brow,16,-10));
       const viseme=mouthFor(this.shot.text,revealed > 0 ? Math.floor((revealed-1)/4)*4+1 : 0,speaking&&principal&&!reduced&&!['lens','discovery','narrative'].includes(this.shot.kind));
       a.el.dataset.viseme=viseme;const [d,fill]=MOUTHS[viseme];f.mouth.setAttribute('d',d);f.mouth.setAttribute('fill',fill);
@@ -168,11 +203,11 @@ export class CharacterStage {
       a.el.setAttribute('opacity',a.lead?'1':'.73');
     }
     if(this.pov){
-      const p=samplePov(ms,this.plan.pov,reduced);
+      const p=samplePov(phase,this.plan.pov,reduced);
       this.pov.setAttribute('transform',`translate(0 ${p.lift.toFixed(3)})`);
-      this.wrists.forEach((w,i)=>w.setAttribute('transform',`translate(${(i?-1:1)*p.spread} 0) ${rot((i?-1:1)*p.wrist)}`));
+      this.wrists.forEach((w,i)=>w.setAttribute('transform',`translate(${(i?-1:1)*p.inset} 0) ${rot((i?-1:1)*p.wrist)}`));
       if(this.page)this.page.setAttribute('transform',`scale(${Math.cos(p.page*Math.PI/180).toFixed(3)} 1)`);
     }
   }
-  dispose(){this.svg=null;this.actors=[];this.pov=null;this.wrists=[];this.page=null;}
+  dispose(){this.observer?.disconnect();this.observer=null;this.svg=null;this.actors=[];this.pov=null;this.wrists=[];this.page=null;}
 }

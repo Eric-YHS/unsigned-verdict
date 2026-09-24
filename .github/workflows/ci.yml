@@ -67,5 +67,11 @@ jobs:
         run: python tests/e2e/character_animation.py
         env:
           VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Stage geometry, motion reachability and introduction entry
+        run: python tests/e2e/stage_review.py
+      - name: Stage review under the offline bridge
+        run: python tests/e2e/stage_review.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
       - name: Browser tests must not modify tracked files
         run: git diff --exit-code

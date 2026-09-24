@@ -5,15 +5,15 @@ import { ACTORS, CLIPS, JOINTS, PERFORMANCE_MS, clamp, solveArm, mouthFor, sampl
 import { actorView, characterStageView, CharacterStage } from '../public/character-stage.mjs';
 const shot = (overrides={}) => ({id:'m1:0',part:0,speaker:'doctor',kind:'npc',location:'parlor',day:1,phase:'day',lenses:{doctor:'madness'},text:'我会听你把话说完。',quotes:[],...overrides});
 
-test('rig: five distinct character designs have all seventeen connected joints',()=>{
-  assert.deepEqual(Object.keys(ACTORS),['doctor','rochester','servant','mary','bertha']);
+test('rig: four reachable NPC character designs have all seventeen connected joints',()=>{
+  assert.deepEqual(Object.keys(ACTORS),['doctor','rochester','servant','mary']);
   for (const id of Object.keys(ACTORS)) {
     const html=actorView(id);
     for (const joint of JOINTS) assert.equal(html.split(`data-bone="${joint}"`).length-1,1,`${id}:${joint}`);
     assert.equal(html.split('data-hand-prop=').length-1,2);
     assert.match(html,/data-face="mouth"/); assert.match(html,/data-face="eyes"/);
   }
-  assert.equal(new Set(Object.keys(ACTORS).map(actorView)).size,5);
+  assert.equal(new Set(Object.keys(ACTORS).map(actorView)).size,4);
 });
 test('rig: arm IK conserves segment lengths and reaches each reachable target',()=>{
   for(let i=0;i<80;i++)for(const bend of [-1,1]){

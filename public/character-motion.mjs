@@ -5,10 +5,18 @@ export const ACTORS = Object.freeze({
   rochester: Object.freeze({ name: 'Rochester', coat: '#493c36', shade: '#292724', trim: '#8e7b5c', vest: '#655b40', skin: '#ba9476', hair: '#302a27', female: false, seed: 7 }),
   servant: Object.freeze({ name: '老仆人', coat: '#615e50', shade: '#393e35', trim: '#a8a58d', vest: '#c2bba1', skin: '#b99a80', hair: '#b0aaa0', female: true, seed: 11 }),
   mary: Object.freeze({ name: '玛丽', coat: '#62694f', shade: '#353f34', trim: '#a6aa8a', vest: '#b8ad8b', skin: '#c8a383', hair: '#584339', female: true, seed: 17 }),
-  bertha: Object.freeze({ name: 'Bertha', coat: '#526b60', shade: '#2e493e', trim: '#99ad97', vest: '#c6bc98', skin: '#c3a084', hair: '#392a26', female: true, seed: 23 }),
 });
-export const CLIPS = Object.freeze(['listen', 'speak', 'write', 'think', 'reassure', 'accuse', 'recoil', 'testify', 'refuse', 'sign', 'leave', 'discover', 'read', 'plead']);
+export const CLIPS = Object.freeze(['listen', 'speak', 'write', 'think', 'reassure', 'accuse', 'recoil', 'testify', 'refuse', 'hesitate', 'quote']);
+// Canonical keyframe time, not a mandatory wait for every utterance.
 export const PERFORMANCE_MS = 4800;
+export const POV_MODES = Object.freeze(['plead', 'read', 'release', 'recoil']);
+export function durationFor(shot = {}) {
+  if (shot.ending) return 4200;
+  if (shot.kind === 'discovery') return 3600;
+  if (shot.kind === 'lens') return 2200;
+  if (shot.kind === 'counter') return 2800;
+  return Math.min(4200, Math.max(1200, 800 + Array.from(String(shot.text ?? '')).length * 40));
+}
 export const JOINTS = Object.freeze(['root', 'body', 'head', 'upperL', 'lowerL', 'handL', 'upperR', 'lowerR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'hair', 'hem']);
 export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
 const ease = t => { const x = clamp(t); return x * x * (3 - 2 * x); };
@@ -33,15 +41,15 @@ export function performanceFor(shot = {}) {
   const id = Object.hasOwn(ACTORS, shot.speaker) ? shot.speaker : 'bertha';
   const lens = ['madness', 'doubt', 'lucid'].includes(shot.lenses?.[id]) ? shot.lenses[id] : 'madness';
   if (shot.ending === 'proof') return { id: 'doctor', clip: 'refuse', emotion: 'resolved', prop: 'document', pov: 'release' };
-  if (shot.ending === 'escape') return { id: 'bertha', clip: 'leave', emotion: 'resolved', prop: null, pov: 'release' };
-  if (shot.ending === 'fire') return { id: 'bertha', clip: 'recoil', emotion: 'sad', prop: null, pov: 'recoil' };
-  if (shot.kind === 'discovery') return { id: 'bertha', clip: 'discover', emotion: 'curious', prop: shot.objectId === 'mother-journal' ? 'diary' : 'document', pov: 'read' };
+  if (shot.ending === 'escape') return { id: 'bertha', clip: null, emotion: 'resolved', prop: null, pov: 'release' };
+  if (shot.ending === 'fire') return { id: 'bertha', clip: null, emotion: 'sad', prop: null, pov: 'recoil' };
+  if (shot.kind === 'discovery') return { id: 'bertha', clip: null, emotion: 'curious', prop: shot.objectId === 'mother-journal' ? 'diary' : 'document', pov: 'read' };
   if (shot.kind === 'counter') return { id: 'rochester', clip: 'accuse', emotion: 'stern', prop: null, pov: null };
   if (shot.kind === 'lens') return { id, clip: lens === 'lucid' ? 'reassure' : lens === 'doubt' ? 'think' : 'recoil', emotion: lens === 'lucid' ? 'warm' : lens === 'doubt' ? 'curious' : 'worried', prop: null, pov: null };
-  if (id === 'bertha') return { id, clip: shot.kind === 'player' ? 'plead' : 'listen', emotion: 'resolved', prop: null, pov: shot.kind === 'player' ? 'plead' : null };
+  if (id === 'bertha') return { id, clip: null, emotion: 'resolved', prop: null, pov: shot.kind === 'player' ? 'plead' : null };
   if (id === 'doctor') return { id, clip: lens === 'madness' ? 'write' : lens === 'doubt' ? 'think' : 'reassure', emotion: lens === 'madness' ? 'stern' : lens === 'doubt' ? 'curious' : 'warm', prop: lens === 'madness' ? 'notebook' : null, pov: null };
-  if (id === 'rochester') return { id, clip: 'speak', emotion: 'stern', prop: null, pov: null };
-  return { id, clip: lens === 'madness' ? 'listen' : lens === 'doubt' ? 'testify' : 'reassure', emotion: lens === 'madness' ? 'worried' : lens === 'doubt' ? 'curious' : 'warm', prop: null, pov: null };
+  if (id === 'rochester') return { id, clip: shot.quotes?.length ? 'quote' : 'speak', emotion: 'stern', prop: null, pov: null };
+  return { id, clip: lens === 'madness' ? 'hesitate' : lens === 'doubt' ? 'testify' : 'reassure', emotion: lens === 'madness' ? 'worried' : lens === 'doubt' ? 'curious' : 'warm', prop: null, pov: null };
 }
 export function castFor(shot = {}) {
   const performance = performanceFor(shot);
@@ -51,8 +59,8 @@ export function castFor(shot = {}) {
   if (shot.location === 'memory') return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
   if (shot.location === 'parlor') {
     // Stable blocking: changing speaker must not teleport both bodies.
-    const cast = [{ id: 'rochester', x: 440, lead: id === 'rochester' }, { id: 'doctor', x: 720, lead: id === 'doctor' || id === 'bertha' }];
-    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 580, lead: true });
+    const cast = [{ id: 'rochester', x: 260, lead: id === 'rochester' }, { id: 'doctor', x: 940, lead: id === 'doctor' || id === 'bertha' }];
+    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 600, lead: true });
     return cast;
   }
   return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
@@ -76,7 +84,7 @@ export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion 
   const gesture = reduced ? 1 : keys(t, [[0, 0], [.65, 0], [1.25, 1], [3.4, 1], [4.8, 0]]);
   const walk = entering && !reduced ? 1 - ease(t / .72) : 0;
   const stride = Math.sin(t * Math.PI * 5) * walk;
-  const p = { x: -45 * walk, y: -2.5 * Math.abs(stride), body: 0, head: 0, turn: 0,
+  const p = { x: -45 * walk, y: -2.5 * Math.abs(stride), body: 0, head: 0, turn: 0, headYaw: 0,
     upperL: 6, lowerL: -12, handL: 0, upperR: -6, lowerR: 12, handR: 0,
     thighL: 0, shinL: 0, footL: 0, thighR: 0, shinR: 0, footR: 0,
     hair: 0, hem: 0, eye: 1, gaze: 0, brow: 0, prop: 1, hand: 'open' };
@@ -94,24 +102,34 @@ export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion 
   p.gaze = actor === 'rochester' ? 2 : -2;
   const g = gesture, beat = Math.sin((t - 1) * 6) * alive;
   switch (clip) {
-    case 'speak': p.upperR -= 39*g; p.lowerR -= 58*g; p.handR = -14*g; p.head += beat; p.turn = -3*g; break;
-    case 'write':
-    case 'sign': { const l=solveArm(22,100,-1), r=solveArm(-29+3*Math.sin(t*14)*alive,78+2*Math.cos(t*10)*alive,1);
+    case 'speak': p.upperR -= 39*g; p.lowerR -= 58*g; p.handR = -14*g; p.head += beat; p.turn = -16*g; p.headYaw = -24*g; break;
+    case 'write': { const l=solveArm(22,100,-1), r=solveArm(-29+3*Math.sin(t*14)*alive,78+2*Math.cos(t*10)*alive,1);
       p.upperL=mix(p.upperL,l.upper,g); p.lowerL=mix(p.lowerL,l.lower,g);
       p.upperR=mix(p.upperR,r.upper,g); p.lowerR=mix(p.lowerR,r.lower,g);
       p.handL=-(p.upperL+p.lowerL); p.handR=-(p.upperR+p.lowerR)-18;
       p.head += 13*g; p.body += 4*g; p.hand = 'grip'; break; }
-    case 'think': p.upperR += 20*g; p.lowerR += 146*g; p.handR = -20*g; p.head -= 11*g; p.turn = 4*g; p.hand = 'grip'; break;
+    case 'think': p.upperR += 20*g; p.lowerR += 146*g; p.handR = -20*g; p.head -= 11*g; p.turn = 18*g; p.headYaw = 34*g; p.hand = 'grip'; break;
     case 'reassure': p.upperR -= 65*g; p.lowerR -= 23*g; p.handR = -45*g; p.head += 4*g + beat*.55; break;
     case 'accuse': p.upperR -= 95*g; p.lowerR += 8*g; p.handR = -7*g; p.body -= 5*g; p.head -= 4*g; p.hand = 'point'; break;
     case 'recoil': p.body += 8*g; p.upperL += 37*g; p.lowerL += 117*g; p.upperR -= 46*g; p.lowerR -= 101*g; p.head -= 9*g; p.x += 16*g; break;
-    case 'testify': p.upperL += 27*g; p.lowerL += 116*g; p.upperR -= 40*g; p.lowerR -= 41*g; p.head += 5*g + beat*.6; p.turn = 3*g; break;
+    case 'testify': p.upperL += 27*g; p.lowerL += 116*g; p.upperR -= 40*g; p.lowerR -= 41*g; p.head += 5*g + beat*.6; p.turn = -18*g; p.headYaw = -28*g; break;
     case 'refuse': p.upperR -= 76*g; p.lowerR -= 53*g; p.handR = -48*g; p.head += 7 * Math.sin(t*5)*alive; p.upperL += 15*g; p.lowerL += 52*g; break;
-    case 'leave': { const walkOut = reduced ? 1 : ease((t-1)/3); p.x += 210*walkOut; p.turn = 13*walkOut; p.thighL += Math.sin(t*8)*25*alive; p.thighR -= Math.sin(t*8)*25*alive; p.shinL += Math.max(0,Math.sin(t*8))*23*alive; p.shinR += Math.max(0,-Math.sin(t*8))*23*alive; p.upperL -= p.thighL*.6; p.upperR -= p.thighR*.6; break; }
-    case 'discover':
-    case 'read': p.body += 8*g; p.head += 14*g; p.upperL += 38*g; p.lowerL += 76*g; p.upperR -= 38*g; p.lowerR -= 76*g; break;
-    case 'plead': p.upperL += 52*g; p.lowerL += 59*g; p.upperR -= 50*g; p.lowerR -= 49*g; p.head -= 3*g; p.body -= 2*g; break;
-    default: if (actor === 'servant') { p.turn=16*g; p.head-=6*g; } p.upperL += 13*g; p.lowerL += 17*g; p.upperR -= 14*g; p.lowerR -= 14*g;
+    case 'hesitate': {
+      // A speaking performance, distinct from passive listening: protect the
+      // chest, check the doorway, return the gaze to Bertha.
+      const look = reduced ? .85 : keys(t, [[0,0],[.7,0],[1.65,1],[2.55,1],[3.3,-.45],[4.8,0]]);
+      p.turn = 24*look; p.headYaw = 52*look; p.head -= 7*g;
+      p.upperL += 24*g; p.lowerL += 123*g;
+      p.upperR -= 31*g; p.lowerR -= 107*g; p.handL = 22*g;
+      p.body += 4*g; break;
+    }
+    case 'quote':
+      p.turn = -20*g; p.headYaw = -32*g; p.head -= 5*g;
+      p.upperL += 43*g; p.lowerL += 67*g; p.handL = 30*g;
+      p.upperR -= 18*g; p.lowerR -= 43*g; break;
+    default: // Quiet secondary cast do not gesticulate across another actor.
+      p.upperL += 2*g; p.lowerL += 2*g; p.upperR -= 2*g; p.lowerR -= 2*g;
+
   }
   // Reduced motion is a meaningful static key pose, not a blank/hidden actor.
   if (reduced) { p.x = 0; p.y = 0; p.thighL = p.thighR = p.shinL = p.shinR = p.footL = p.footR = p.hair = p.hem = 0; }
@@ -122,14 +140,14 @@ export function samplePov(ms, mode = 'plead', reduced = false) {
   // Ending actions need different geometry, not merely different data labels.
   if (mode === 'release') {
     const lower = reduced ? 1 : ease((t - .7) / 2.7);
-    return { lift: -35 + 170*lower, spread: 20 - 15*lower, tilt: 0, page: 0, wrist: -12 + 20*lower };
+    return { lift: -35 + 170*lower, inset: 20 - 15*lower, tilt: 0, page: 0, wrist: -12 + 20*lower };
   }
   if (mode === 'recoil') {
     const drawBack = reduced ? 1 : keys(t, [[0,0],[.3,0],[1.05,1],[3.6,1],[4.8,.88]]);
-    return { lift: 85 - 76*drawBack, spread: 62*drawBack, tilt: 0, page: 0, wrist: 32*drawBack };
+    return { lift: 85 - 76*drawBack, inset: 62*drawBack, tilt: 0, page: 0, wrist: 32*drawBack };
   }
   const raise = reduced ? 1 : keys(t, [[0,0],[.35,0],[1.15,1],[3.9,1],[4.8,.86]]);
-  return { lift: 105*(1-raise), spread: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
+  return { lift: 105*(1-raise), inset: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
     page: mode === 'read' ? (reduced ? 0 : 155*keys(t,[[0,0],[1.65,0],[2.75,1],[3.2,1],[3.7,0]])) : 0,
     wrist: mode === 'read' ? -8*raise : -24*raise };
 }

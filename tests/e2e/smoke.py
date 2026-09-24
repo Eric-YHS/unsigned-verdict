@@ -142,6 +142,7 @@ class BrowserSmoke(unittest.TestCase):
               };
               if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
             }''')
+            release = (ROOT / 'shared/release.mjs').read_text().replace('export ', '')
             catalog = (ROOT / 'shared/catalog.mjs').read_text().replace('export ', '')
             prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
@@ -150,12 +151,12 @@ class BrowserSmoke(unittest.TestCase):
             for url, data in asset_urls.items(): scenes_module = scenes_module.replace(url, data)
             motion_source = (ROOT / 'public/character-motion.mjs').read_text().replace('export ', '')
             stage_source = '\n'.join(line for line in (ROOT / 'public/character-stage.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
-            rig_module = 'const { CharacterStage, characterStageView, PERFORMANCE_MS, castFor } = (() => { const { ACTORS, PERFORMANCE_MS, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp } = (() => {' + motion_source + ';return { ACTORS, PERFORMANCE_MS, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp };})();' + stage_source + ';return {CharacterStage,characterStageView,PERFORMANCE_MS,castFor};})();'
+            rig_module = 'const { CharacterStage, characterStageView, durationFor, castFor } = (() => { const { ACTORS, PERFORMANCE_MS, durationFor, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp } = (() => {' + motion_source + ';return { ACTORS, PERFORMANCE_MS, durationFor, performanceFor, castFor, samplePose, samplePov, mouthFor, clamp };})();' + stage_source + ';return {CharacterStage,characterStageView,durationFor,castFor};})();'
             cinema_model = (ROOT / 'public/cinema-model.mjs').read_text().replace('export ', '')
             cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
+            self.page.evaluate(f'async () => {{ {release}\n{catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
         if enter: expect(self.page.locator('#start-form')).to_be_visible()
     def switch_presentation(self):
         toggle = self.page.locator('[data-action=presentation]')
@@ -433,7 +434,8 @@ class BrowserSmoke(unittest.TestCase):
         expect(self.page.locator('#enter-button')).to_be_focused()
         self.page.locator('#dossier-button').click()
         self.page.locator('#consultation-button').click()
-        self.start()
+        expect(self.page.locator('#cinema-frame')).to_be_visible()
+        self.switch_presentation()
         expect(self.page.locator('.chapter-heading h2')).to_contain_text('第一天')
         expect(self.page.locator('.empty-evidence')).to_be_visible()
         expect(self.page.locator('[data-action=person][data-id=mary]')).to_have_count(1)
@@ -445,9 +447,11 @@ class BrowserSmoke(unittest.TestCase):
         before = self.page.locator('.chapter-heading h2').inner_text()
         messages = self.page.locator('#transcript').inner_text()
         self.page.locator('[data-action=open-prologue]').click()
-        expect(self.page.locator('#consultation-button')).to_contain_text('返回当前进度')
+        expect(self.page.locator('#consultation-button')).to_contain_text('回到当前剧情')
         self.page.locator('#prologue-tab-doctor').click()
         self.page.locator('#consultation-button').click()
+        expect(self.page.locator('#cinema-frame')).to_be_visible()
+        self.switch_presentation()
         expect(self.page.locator('#speech')).to_have_value('这封尚未发出的信不能因查看人物档案而丢失。')
         self.assertEqual(self.page.locator('.chapter-heading h2').inner_text(), before)
         self.assertEqual(self.page.locator('#transcript').inner_text(), messages)
@@ -466,7 +470,8 @@ class BrowserSmoke(unittest.TestCase):
         self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
         self.page.screenshot(path=str(SCREENSHOTS / 'prologue-dossier-mobile.png'), full_page=True)
         self.page.locator('#consultation-button').click()
-        self.start()
+        expect(self.page.locator('#cinema-frame')).to_be_visible()
+        self.switch_presentation()
         self.assertLessEqual(self.page.evaluate('document.body.scrollWidth'), 390)
 
     @unittest.skipIf(BRIDGE, 'Consent, query routing and network assertions use normal origin')

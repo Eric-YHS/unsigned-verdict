@@ -289,3 +289,24 @@
 .cinema.is-reduced .writing-pen { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .writing-pen { animation: none !important; } }
 @media (max-width: 600px) { .cinema-writing { left: 42%; bottom: 8%; width: 100px; } }
+
+/* Review P1/P8: headings take their own space, never the actors' safe area.
+   Full SVG composition uses meet; the renderer re-blocks for portrait widths. */
+.cinema-shot { display: flex; flex-direction: column; aspect-ratio: auto; min-height: 0; }
+.cinema-caption { position: relative; order: -1; inset: auto; max-width: none;
+  padding: 16px 24px; background: #1d281f; border-bottom: 1px solid #66705a; }
+.cinema-caption h1 { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.cinema-stage { position: relative; inset: auto; width: 100%; aspect-ratio: 1200 / 560; }
+.cinema-camera > svg { display: block; width: 100%; height: 100%; }
+.runtime-version { padding: 10px 20px; margin: 0 auto; max-width: 1280px;
+  font-size: .875rem; line-height: 1.7; color: #d3d8c3; background: #1d281f; overflow-wrap: anywhere; }
+.runtime-version strong { color: #edd7ad; }
+.dossier-start-form { display: grid; gap: 12px; text-align: left; min-width: 0; }
+.dossier-start-form input[type=password] { width: 100%; max-width: 100%; min-height: 44px; }
+.dossier-start-form .consent { display: flex; gap: 10px; align-items: start; }
+@media (max-width: 760px) {
+  .cinema-caption { inset: auto; padding: 14px 16px; }
+
+}
+
+.cinema-stage:has([data-rig-scene][data-layout=portrait]) { aspect-ratio: 760 / 560; }

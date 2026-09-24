@@ -1,5 +1,5 @@
 import { CharacterStage, characterStageView } from './character-stage.mjs';
-import { PERFORMANCE_MS, castFor } from './character-motion.mjs';
+import { durationFor, castFor } from './character-motion.mjs';
 import { CinemaPlayback, glyphs } from './cinema-model.mjs';
 import { LOCATIONS, NPCS, LENS_COPY } from '../shared/catalog.mjs';
 
@@ -74,15 +74,17 @@ export class CinemaDirector {
   cursorPersistent = true;
   rig = null;
   performanceMs = 0;
+  performanceDuration = 1200;
   performanceShot = null;
   lastPerformance = null;
   enteringActors = [];
   resetPerformance(shot = this.playback.current, ms = 0) {
     this.performanceShot = shot?.id || null;
-    this.performanceMs = Math.max(0, Math.min(PERFORMANCE_MS, Number.isFinite(ms) ? ms : 0));
+    this.performanceDuration = durationFor(shot || {});
+    this.performanceMs = Math.max(0, Math.min(this.performanceDuration, Number.isFinite(ms) ? ms : 0));
   }
   paintPerformance() {
-    this.rig?.paint(this.active ? this.performanceMs : PERFORMANCE_MS, {
+    this.rig?.paint(this.active ? this.performanceMs : this.performanceDuration, {
       speaking: this.active && !this.playback.lineComplete && !this.paused && !this.busy && !this.suspended && !this.readingQuote && !this.win.document.hidden,
       revealed: this.playback.revealed, reduced: this.reduced,
     });
@@ -222,9 +224,9 @@ export class CinemaDirector {
       if (epoch !== this.epoch || !this.root) return;
       const dt = this.last === null ? 0 : Math.min(100, Math.max(0, now - this.last)); this.last = now;
       const previousMs = this.performanceMs;
-      this.performanceMs = Math.min(PERFORMANCE_MS, this.performanceMs + dt);
+      this.performanceMs = Math.min(this.performanceDuration, this.performanceMs + dt);
       this.paintPerformance();
-      if (previousMs < PERFORMANCE_MS && this.performanceMs === PERFORMANCE_MS) this.persist();
+      if (previousMs < this.performanceDuration && this.performanceMs === this.performanceDuration) this.persist();
       if (!this.playback.lineComplete) {
         this.elapsed += dt;
         if (this.elapsed >= 28) {
@@ -238,9 +240,9 @@ export class CinemaDirector {
         // including quotations, before proceeding. Manual control has no timer.
         const quoteLength = this.playback.current.quotes.reduce((n, q) => n + glyphs(q.text).length, 0);
         const wait = Math.max(1800, (this.playback.length + quoteLength) * 90);
-        if (this.dwell >= wait && this.performanceMs >= PERFORMANCE_MS) { this.handle('next'); return; }
+        if (this.dwell >= wait && this.performanceMs >= this.performanceDuration) { this.handle('next'); return; }
       }
-      if (!this.playback.lineComplete || this.auto || this.performanceMs < PERFORMANCE_MS) this.schedule();
+      if (!this.playback.lineComplete || this.auto || this.performanceMs < this.performanceDuration) this.schedule();
     });
   }
   handle(action) {

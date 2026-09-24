@@ -1,3 +1,4 @@
+import { RELEASE_ID } from '../shared/release.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { serveStatic } from './static.mjs';
@@ -101,7 +102,7 @@ export function createApplication({ store, narrator, config, rateLimits = true }
         }
         if (path === '/api/health') {
           limit(healthReads, ip, '健康检查请求较多，请稍后再试。');
-          return json(res, 200, { status: 'ok', mode: narrator.mode, requiresAccessCode: !!config.accessCode, retentionDays: 7, actionTimeoutMs: config.actionTimeoutMs ?? 30000 });
+          return json(res, 200, { status: 'ok', release: RELEASE_ID, mode: narrator.mode, requiresAccessCode: !!config.accessCode, retentionDays: 7, actionTimeoutMs: config.actionTimeoutMs ?? 30000 });
         }
         const token = cookieToken(req);
         // Only authenticated sessions get a separate bucket; forged cookies cannot bypass IP limits.
@@ -174,6 +175,7 @@ export function createApplication({ store, narrator, config, rateLimits = true }
       let file;
       if (path === '/' || path === '/index.html') file = resolve(ROOT, 'public/index.html');
       else if (path === '/shared/catalog.mjs') file = resolve(ROOT, 'shared/catalog.mjs');
+      else if (path === '/shared/release.mjs') file = resolve(ROOT, 'shared/release.mjs');
       else {
         let decoded;
         try { decoded = decodeURIComponent(path); } catch { throw new GameError('路径无效。'); }
