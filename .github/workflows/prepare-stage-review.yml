@@ -1,0 +1,97 @@
+name: Prepare stage review candidate
+on:
+  push:
+    branches: ['work/stage-review-20260924']
+concurrency:
+  group: stage-review-candidate
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 25f09d148ab926ca8b1a647a7e18479c04c830e5
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify payload and assemble on immutable main baseline
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64,gzip,hashlib,json,os,runpy,subprocess
+          source=Path('.review-fix').resolve()
+          data=base64.b64decode(''.join((source/f'part-{i}.b64').read_text().strip() for i in range(4)),validate=True)
+          assert hashlib.sha256(data).hexdigest()=='0e338e0f8cf6419b27e9a9af3398f4d4b431f25bf0cf04867f3080aa446dbccb','Transfer checksum mismatch'
+          files=json.loads(gzip.decompress(data))
+          assert set(files)=={'repair.py','tests/stage-review.test.mjs','tests/e2e/stage_review.py','docs/CHARACTER_ANIMATION.md','docs/STAGE_REVIEW_FIXES.md'}
+          unpacked=source/'unpacked'
+          for name,text in files.items():
+            p=unpacked/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+          os.chdir('candidate')
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()=='25f09d148ab926ca8b1a647a7e18479c04c830e5'
+          runpy.run_path(str(unpacked/'repair.py'),run_name='__main__')
+          PY
+      - name: Syntax, contracts and build
+        working-directory: candidate
+        run: |
+          npm run check
+          npm test
+          npm run build
+          python -m compileall -q tests/e2e
+          git diff --check
+      - run: python -m pip install -r candidate/tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: New geometry and actual entry regressions
+        working-directory: candidate
+        run: python tests/e2e/stage_review.py
+      - name: New regressions in Offline-Bridge
+        working-directory: candidate
+        run: python tests/e2e/stage_review.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Existing animation behavior after adaptive timing
+        working-directory: candidate
+        run: |
+          python tests/e2e/character_animation.py
+          VERDICT_OFFLINE_BRIDGE=1 python tests/e2e/character_animation.py
+      - name: Publish verified blob objects only, never branch refs
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os,json,base64,subprocess,urllib.request
+          from pathlib import Path
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          files=sorted(set(git('diff','--name-only').splitlines())|set(git('ls-files','--others','--exclude-standard').splitlines()))
+          allowed={'public/character-motion.mjs','public/character-stage.mjs','public/cinema.mjs','public/cinema.css','public/app.mjs','public/prologue.mjs','public/index.html','shared/release.mjs','server/http.mjs','tests/character-animation.test.mjs','tests/character-pov.test.mjs','tests/prologue.test.mjs','tests/stage-review.test.mjs','tests/e2e/smoke.py','tests/e2e/story_alignment.py','tests/e2e/character_animation.py','tests/e2e/stage_review.py','docs/CHARACTER_ANIMATION.md','docs/STAGE_REVIEW_FIXES.md','.github/workflows/ci.yml'}
+          assert set(files)==allowed,repr(files)
+          def api(path,data=None):
+            req=urllib.request.Request('https://api.github.com/repos/'+os.environ['REPOSITORY']+path,data=None if data is None else json.dumps(data).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
+            with urllib.request.urlopen(req,timeout=45) as r:return json.load(r)
+          assert api('/git/ref/heads/main')['object']['sha']=='25f09d148ab926ca8b1a647a7e18479c04c830e5','main changed, reconcile first'
+          git('add','--',*files)
+          tree=git('write-tree');print('EXPECTED_TREE',tree)
+          for path in files:
+            data=Path(path).read_bytes()
+            sha=api('/git/blobs',{'encoding':'base64','content':base64.b64encode(data).decode()})['sha']
+            assert sha==git('hash-object',path),path
+            print('VERIFIED_FILE',path,sha,flush=True)
+          Path(os.environ['GITHUB_STEP_SUMMARY']).write_text('Stage review candidate validated. Tree `'+tree+'`. No branches or refs changed. Full PR CI still required.')
+          PY
