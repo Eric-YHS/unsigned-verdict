@@ -34,7 +34,7 @@ export function performanceFor(shot = {}) {
   const lens = ['madness', 'doubt', 'lucid'].includes(shot.lenses?.[id]) ? shot.lenses[id] : 'madness';
   if (shot.ending === 'proof') return { id: 'doctor', clip: 'refuse', emotion: 'resolved', prop: 'document', pov: 'release' };
   if (shot.ending === 'escape') return { id: 'bertha', clip: 'leave', emotion: 'resolved', prop: null, pov: 'release' };
-  if (shot.ending === 'fire') return { id: 'bertha', clip: 'recoil', emotion: 'sad', prop: null, pov: 'plead' };
+  if (shot.ending === 'fire') return { id: 'bertha', clip: 'recoil', emotion: 'sad', prop: null, pov: 'recoil' };
   if (shot.kind === 'discovery') return { id: 'bertha', clip: 'discover', emotion: 'curious', prop: shot.objectId === 'mother-journal' ? 'diary' : 'document', pov: 'read' };
   if (shot.kind === 'counter') return { id: 'rochester', clip: 'accuse', emotion: 'stern', prop: null, pov: null };
   if (shot.kind === 'lens') return { id, clip: lens === 'lucid' ? 'reassure' : lens === 'doubt' ? 'think' : 'recoil', emotion: lens === 'lucid' ? 'warm' : lens === 'doubt' ? 'curious' : 'worried', prop: null, pov: null };
@@ -52,7 +52,7 @@ export function castFor(shot = {}) {
   if (shot.location === 'parlor') {
     // Stable blocking: changing speaker must not teleport both bodies.
     const cast = [{ id: 'rochester', x: 440, lead: id === 'rochester' }, { id: 'doctor', x: 720, lead: id === 'doctor' || id === 'bertha' }];
-    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 950, lead: true });
+    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 580, lead: true });
     return cast;
   }
   return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
@@ -119,6 +119,15 @@ export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion 
 }
 export function samplePov(ms, mode = 'plead', reduced = false) {
   const t = (reduced ? 2200 : clamp(ms, 0, PERFORMANCE_MS)) / 1000;
+  // Ending actions need different geometry, not merely different data labels.
+  if (mode === 'release') {
+    const lower = reduced ? 1 : ease((t - .7) / 2.7);
+    return { lift: -35 + 170*lower, spread: 20 - 15*lower, tilt: 0, page: 0, wrist: -12 + 20*lower };
+  }
+  if (mode === 'recoil') {
+    const drawBack = reduced ? 1 : keys(t, [[0,0],[.3,0],[1.05,1],[3.6,1],[4.8,.88]]);
+    return { lift: 85 - 76*drawBack, spread: 62*drawBack, tilt: 0, page: 0, wrist: 32*drawBack };
+  }
   const raise = reduced ? 1 : keys(t, [[0,0],[.35,0],[1.15,1],[3.9,1],[4.8,.86]]);
   return { lift: 105*(1-raise), spread: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
     page: mode === 'read' ? (reduced ? 0 : 155*keys(t,[[0,0],[1.65,0],[2.75,1],[3.2,1],[3.7,0]])) : 0,
