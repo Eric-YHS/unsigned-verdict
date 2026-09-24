@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8" /><title>bake</title></head>
+<body>
+<script>
+  function load(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("load fail " + src));
+      img.src = src;
+    });
+  }
+
+  function canvasOf(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    return c;
+  }
+
+  // 场景层：按舞台实际可见的横带裁切（舞台 1536×604.8，底图 1536×923，
+  // object-fit:cover 只会露出垂直中段），再叠夜色调色。
+  // 烘焙成与舞台同比例，取景就被锁死，不随视口漂移。
+  async function bakeScene() {
+    const img = await load("/assets/day1-study-scene-source.jpg");
+    const W = 1536, H = 605;
+    const y0 = Math.round((img.naturalHeight - H) / 2);
+    const c = canvasOf(W, H);
+    const x = c.getContext("2d");
+    // 与 v1 设计稿 mock.css 的 .scene-art 完全同一串滤镜，不另加夜幕/暖光
+    x.filter = "brightness(.86) saturate(.92) contrast(1.04)";
+    x.drawImage(img, 0, -y0);
+    x.filter = "none";
+    return { url: c.toDataURL("image/png"), w: c.width, h: c.height };
+  }
+
+  // 人物层：水平镜像（原图受光在左，翻过来与画面右侧油灯同向）+ 夜景调色，保留 alpha
+  async function bakeBertha() {
+    const img = await load("/assets/day1-study-bertha-source.png");
+    const targetW = 303; // 原图仅 303×547，放大只会糊；舞台显示宽约 238px，原生尺寸刚好
+    const w = targetW;
+    const h = Math.round(img.naturalHeight * (targetW / img.naturalWidth));
+    const c = canvasOf(w, h);
+    const x = c.getContext("2d");
+    x.translate(w, 0);
+    x.scale(-1, 1);
+    // 与 v1 设计稿 mock.css 的 .emphasis-bertha 同一串滤镜（drop-shadow 留在 CSS 里）
+    x.filter = "brightness(.62) contrast(1.1) saturate(.86) sepia(.18)";
+    x.drawImage(img, 0, 0, w, h);
+    return { url: c.toDataURL("image/png"), w, h, srcW: img.naturalWidth, srcH: img.naturalHeight };
+  }
+
+  window.bakeScene = bakeScene;
+  window.bakeBertha = bakeBertha;
+</script>
+</body>
+</html>
