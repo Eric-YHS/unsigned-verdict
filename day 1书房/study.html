@@ -407,6 +407,16 @@ h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weigh
   .drawer-body, .evidence-drawer.is-flashing .drawer-body, .notes-button.has-new .notes-dot { animation: none; transition: none; }
 }
 
+/* 抽屉里的「详情 ›」入口：斜体 + 下划线，点开全屏笔记面板（与走廊同款） */
+.drawer-detail-link {
+  margin-top: 10px; align-self: flex-start; padding: 0;
+  background: none; border: 0; cursor: pointer; font: inherit; font-style: italic;
+  color: var(--accent); font-size: clamp(10px, .84cqw, 13px); letter-spacing: .05em;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(207, 154, 99, .5);
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.drawer-detail-link:hover { color: #f0dcbf; text-decoration-color: rgba(240, 220, 191, .85); }
+
   </style>
 </head>
 <body>
@@ -424,9 +434,6 @@ h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weigh
       </header>
 
       <div class="study-topright">
-        <button class="notes-button" id="notes-button" type="button">
-          笔记 · <span id="notes-count">0</span><span class="notes-dot" aria-hidden="true"></span><kbd>Tab</kbd>
-        </button>
         <a class="back-button" href="../consultation/consult.html">← 返回会诊</a>
       </div>
 
@@ -436,6 +443,7 @@ h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weigh
           <p class="rail-title">证据本</p>
           <p class="rail-sub">今夜要找的 · 书房</p>
           <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
         </div>
       </aside>
 
@@ -674,8 +682,7 @@ window.STUDY_EXIT = {
   const drawerTab = document.querySelector("#drawer-tab");
   const drawerList = document.querySelector("#drawer-list");
 
-  const notesButton = document.querySelector("#notes-button");
-  const notesCountEl = document.querySelector("#notes-count");
+  const detailLink = document.querySelector("#detail-link");
   const notesPanel = document.querySelector("#notes-panel");
   const notesClose = document.querySelector("#notes-close");
   const notesIndexEl = document.querySelector("#notes-index");
@@ -777,7 +784,15 @@ window.STUDY_EXIT = {
 
   /* ── 返回书架 ───────────────────────────────────── */
   resetButton.addEventListener("click", resetBar);
-  exitButton.addEventListener("click", () => showNote(exitConf.note || ""));
+
+  /* 离开书房 → 直接进走廊问话（带状态参数，契约 v1） */
+  exitButton.addEventListener("click", () => {
+    const foundIds = targets.filter((t) => found.has(t.id)).map((t) => t.id);
+    const qs =
+      "v=1&found=" + encodeURIComponent(foundIds.join(",")) +
+      "&testimony=none&from=study";
+    window.location.href = "../day1晚上-问话/问话.html?" + qs;
+  });
 
   /* ── 物证卡模态层 ───────────────────────────────── */
   function openDoc(spot) {
@@ -817,7 +832,6 @@ window.STUDY_EXIT = {
     renderDrawer();
     renderNotes();
     flashDrawer();
-    notesButton.classList.add("has-new");
     maybeExit();
     closeDoc();
     showNote("收进笔记了。");
@@ -847,7 +861,7 @@ window.STUDY_EXIT = {
       name.textContent = t.name;
       const state = document.createElement("span");
       state.className = "drawer-state";
-      state.textContent = done ? "已收进笔记 ✓" : "还没有找到";
+      state.textContent = done ? "已收进笔记 ✓ · 待证实" : "还没有找到";
       li.append(slot, name, state);
       drawerList.appendChild(li);
     });
@@ -1036,24 +1050,22 @@ window.STUDY_EXIT = {
 
     footCountEl.textContent = "合计在册 · " + found.size + " 件凭据 / " + totalLeads() + " 件";
     footCreditEl.textContent = "可信 · 0 件";
-    notesCountEl.textContent = String(found.size);
   }
 
   function openNotes() {
     renderNotes();
     notesPanel.hidden = false;
     notesOpen = true;
-    notesButton.classList.remove("has-new");
     notesClose.focus();
   }
 
   function closeNotes() {
     notesPanel.hidden = true;
     notesOpen = false;
-    notesButton.focus();
+    detailLink.focus();
   }
 
-  notesButton.addEventListener("click", () => (notesOpen ? closeNotes() : openNotes()));
+  detailLink.addEventListener("click", () => (notesOpen ? closeNotes() : openNotes()));
   notesClose.addEventListener("click", closeNotes);
 
   /* ── 键盘 ───────────────────────────────────────── */

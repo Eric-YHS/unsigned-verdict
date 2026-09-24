@@ -23,8 +23,7 @@
   const drawerTab = document.querySelector("#drawer-tab");
   const drawerList = document.querySelector("#drawer-list");
 
-  const notesButton = document.querySelector("#notes-button");
-  const notesCountEl = document.querySelector("#notes-count");
+  const detailLink = document.querySelector("#detail-link");
   const notesPanel = document.querySelector("#notes-panel");
   const notesClose = document.querySelector("#notes-close");
   const notesIndexEl = document.querySelector("#notes-index");
@@ -126,7 +125,15 @@
 
   /* ── 返回书架 ───────────────────────────────────── */
   resetButton.addEventListener("click", resetBar);
-  exitButton.addEventListener("click", () => showNote(exitConf.note || ""));
+
+  /* 离开书房 → 直接进走廊问话（带状态参数，契约 v1） */
+  exitButton.addEventListener("click", () => {
+    const foundIds = targets.filter((t) => found.has(t.id)).map((t) => t.id);
+    const qs =
+      "v=1&found=" + encodeURIComponent(foundIds.join(",")) +
+      "&testimony=none&from=study";
+    window.location.href = "../day1晚上-问话/问话.html?" + qs;
+  });
 
   /* ── 物证卡模态层 ───────────────────────────────── */
   function openDoc(spot) {
@@ -166,7 +173,6 @@
     renderDrawer();
     renderNotes();
     flashDrawer();
-    notesButton.classList.add("has-new");
     maybeExit();
     closeDoc();
     showNote("收进笔记了。");
@@ -196,7 +202,7 @@
       name.textContent = t.name;
       const state = document.createElement("span");
       state.className = "drawer-state";
-      state.textContent = done ? "已收进笔记 ✓" : "还没有找到";
+      state.textContent = done ? "已收进笔记 ✓ · 待证实" : "还没有找到";
       li.append(slot, name, state);
       drawerList.appendChild(li);
     });
@@ -385,24 +391,22 @@
 
     footCountEl.textContent = "合计在册 · " + found.size + " 件凭据 / " + totalLeads() + " 件";
     footCreditEl.textContent = "可信 · 0 件";
-    notesCountEl.textContent = String(found.size);
   }
 
   function openNotes() {
     renderNotes();
     notesPanel.hidden = false;
     notesOpen = true;
-    notesButton.classList.remove("has-new");
     notesClose.focus();
   }
 
   function closeNotes() {
     notesPanel.hidden = true;
     notesOpen = false;
-    notesButton.focus();
+    detailLink.focus();
   }
 
-  notesButton.addEventListener("click", () => (notesOpen ? closeNotes() : openNotes()));
+  detailLink.addEventListener("click", () => (notesOpen ? closeNotes() : openNotes()));
   notesClose.addEventListener("click", closeNotes);
 
   /* ── 键盘 ───────────────────────────────────────── */

@@ -2,7 +2,7 @@ window.Narrative = (function () {
   "use strict";
 
   // 默认关闭。真实调用必须由用户配置 endpoint / apiKey / model 后显式启用，
-  // 否则所有 NPC 直连回应都走脚本兜底，并在界面标注“脚本答复”。
+  // 否则所有 NPC 直连回应都走脚本兜底（本地演示，不向界面暴露来源标签）。
   const config = {
     enabled: false,
     endpoint: "",

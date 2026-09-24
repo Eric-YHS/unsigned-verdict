@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 第二天 · 上午 · 客厅会诊</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./consult.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="d2-screen" id="d2-screen">
+
+      <div class="d2-stage" id="d2-stage" data-speaker="none">
+        <img class="scene-art" src="../assets/dossier-scene-clean.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-bertha" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-servant" src="../assets/servant-aligned.png" alt="" aria-hidden="true" />
+        <div class="grain" aria-hidden="true"></div>
+        <div class="vignette" aria-hidden="true"></div>
+
+        <!-- 桌上的可点之物：医生摊开的笔记（"遗传性疯癫"被红笔圈了起来） -->
+        <button class="hotspot" id="hotspot" style="--x:57%;--y:46%" type="button">
+          <i></i><b>医生的手提包 · 摊开的笔记</b>
+        </button>
+      </div>
+
+      <header class="d2-heading">
+        <p class="eyebrow">第二天 · 上午 · 客厅</p>
+        <p class="d2-situation">第二次会诊。他照旧坐在我对面，Rochester 站在壁炉边。</p>
+      </header>
+
+      <div class="q-topright">
+        <a class="back-button" id="back-button" href="../day1晚上-问话/问话.html">← 返回走廊</a>
+      </div>
+
+      <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 底部对话栏（与 Day 1 会诊同一套结构：署名 + 正文 + 操作区）-->
+      <section class="dialogue-bar" id="dialogue-bar" aria-live="polite">
+        <div class="dialogue-head">
+          <span class="speaker" id="speaker"></span>
+        </div>
+        <p class="dialogue-text" id="dialogue-text"></p>
+        <div class="dialogue-actions">
+          <div class="player-turn" id="player-turn" hidden>
+            <p class="player-prompt" id="player-prompt"></p>
+            <form class="player-input-row" id="say-form">
+              <input id="say-input" type="text" maxlength="120" placeholder="以 Bertha 的身份回应医生……" autocomplete="off" />
+              <button class="speak-button" id="say-send" type="submit">说出</button>
+              <button class="silence-button" id="silence-button" type="button">保持沉默</button>
+              <button class="ending-button" id="wrap-button" type="button">结束今晨的会诊</button>
+            </form>
+          </div>
+          <button class="continue-button" id="continue-button" type="button" hidden>继续 <span aria-hidden="true">→</span></button>
+          <button class="ending-button" id="end-button" type="button" hidden>入夜 · 前往阁楼 <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="bar-note" id="bar-note"></p>
+      </section>
+
+      <!-- 全屏文书卡：证据只以「点场景 → 摊开一张纸」的方式呈现（同书房那幕），无证据面板 -->
+      <section class="notes-panel" id="notes-panel" hidden aria-label="文书">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow" id="notes-eyebrow">客厅 · 他的手提包</p>
+            <h2 id="notes-title">摊开的笔记</h2>
+          </div>
+          <button class="notes-close" id="notes-close" type="button" aria-label="合上">×</button>
+        </header>
+        <div class="notes-body">
+          <div class="notes-detail" id="notes-detail"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <script src="./consult-script.js"></script>
+  <script src="./consult.js"></script>
+</body>
+</html>

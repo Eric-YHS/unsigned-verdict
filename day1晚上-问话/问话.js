@@ -40,8 +40,10 @@
   var drawerList = document.querySelector("#drawer-list");
   var railSubEl = document.querySelector("#rail-sub");
 
-  // ── 跨场景状态（读 URL；found 决定本幕"手上有什么"）──
-  var st = UV ? UV.decode(location.search) : { found: [], testimony: "none", from: "" };
+  // ── 跨场景状态（读 URL；总装版里读 URL fragment #?v=1&found=...）──
+  var hashQuery = window.location.hash.match(/^#\?(.*)$/);
+  var qs = location.search || (hashQuery ? "?" + hashQuery[1] : "");
+  var st = UV ? UV.decode(qs) : { found: [], testimony: "none", from: "" };
   var found = new Set(st.found || []);
 
   // ── 本幕状态 ──
@@ -181,20 +183,57 @@
   }
 
   // ── 离开走廊 → Day 2（必须先和老仆人说上话）──
+  /* 跳转前先探一下目标在不在。
+     预览面板这类「单文件伺服」的宿主会把 ../day2 consultation/consult.html 解析到根外，
+     直接跳就是一个 404 白页（用户看到的是"跳转不了"）。
+     够不着就不跳，留在原地说明该去哪儿接着玩。file:// 下 fetch 被 CORS 拦，探不了，直接跳。 */
+  function leaveUrls(out) {
+    var targets = [];
+    if (D.exit && D.exit.to) targets.push(D.exit.to);
+    targets.push("./day2-consult.html");        // 万一产物被并到同一目录
+    return targets.map(function (t) {
+      return UV
+        ? UV.toUrl(t, out)
+        : t + "?v=1&found=" + encodeURIComponent(out.found.join(",")) +
+          "&testimony=" + encodeURIComponent(out.testimony) + "&from=questioning";
+    });
+  }
+  function tryGo(urls) {
+    if (!/^https?:/.test(location.protocol)) { window.location.href = urls[0]; return; }
+    var i = 0;
+    (function next() {
+      if (i >= urls.length) {
+        var msg = "这里打不开下一幕：预览是单文件伺服，够不到别处的页面。" +
+          "请在项目文件夹里双击打开「day1晚上-问话/问话.html」。";
+        barNote.textContent = msg;
+        showNote("下一幕在项目文件夹里：day2 consultation/consult.html");
+        return;
+      }
+      var u = urls[i++];
+      fetch(u, { method: "HEAD" }).then(function (r) {
+        if (r.ok) window.location.href = u;
+        else next();
+      }).catch(next);
+    })();
+  }
+
   leaveBtn.addEventListener("click", function () {
     if (!hasTalked) {
       barNote.textContent = "别急着走——她还在廊下。再问她几句，也许就肯说了。";
       return;
     }
     var out = { found: Array.from(found), testimony: testimony, from: "questioning" };
-    var url = D.exit && D.exit.to ? D.exit.to : "../day2 consultation/consult.html";
-    if (UV) {
-      url = UV.toUrl(url, out);
-    } else {
-      url += "?v=1&found=" + encodeURIComponent(out.found.join(",")) +
-        "&testimony=" + encodeURIComponent(out.testimony) + "&from=questioning";
+    var urls = leaveUrls(out);
+
+    /* 总装版里（本页被塞在外壳的 iframe 中）：不跳 URL，把状态交给外壳切幕。
+       外壳拿到 query 后用一个新 iframe 载 Day 2，并把 query 放在 iframe 的 name 上，
+       Day 2 那边读 window.name 就能拿到昨夜的成果。 */
+    if (window.parent !== window) {
+      var qs = (urls[0].split("?")[1] || "");
+      window.parent.postMessage({ type: "uv-goto", scene: "day2", query: "?" + qs }, "*");
+      return;
     }
-    window.location.href = url;
+    tryGo(urls);
   });
 
   // ── 证据本抽屉（默认折起成竖排页签，不挡人物）──
