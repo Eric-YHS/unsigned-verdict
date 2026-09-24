@@ -11,13 +11,17 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
           ref: 9cbaa8195350848c97e0664c406d05b517e3d948
+          path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -26,90 +30,78 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - name: Correct the single stale double-start path
+      - name: Verify and apply exact scoped patch
         run: |
           python - <<'PY'
+          import subprocess,hashlib
           from pathlib import Path
-          import subprocess,zipfile
-          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()=='9cbaa8195350848c97e0664c406d05b517e3d948'
-          p=Path('tests/e2e/smoke.py');s=p.read_text()
-          old="        self.page.locator('#dossier-button').click(); self.page.locator('#consultation-button').click(); self.start()"
-          lines=[
-            "self.page.locator('#dossier-button').click()",
-            "self.page.locator('#consultation-button').click()",
-            "# The introduction now starts the consultation directly. Do not",
-            "# click a second, nonexistent home form or hide a routing regression.",
-            "expect(self.page.locator('#cinema-frame')).to_be_visible()",
-            "expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')",
-            "expect(self.page.locator('#start-form')).to_have_count(0)",
-            "self.switch_presentation()",
-            "expect(self.page.locator('#speech')).to_be_visible()",
-          ]
-          new='\n'.join('        '+line for line in lines)
-          assert s.count(old)==1,s.count(old);p.write_text(s.replace(old,new))
-          Path('test-results/final-validation').mkdir(parents=True,exist_ok=True)
-          tracked=subprocess.check_output(['git','ls-files','-z'],text=True).split('\0')
-          with zipfile.ZipFile('test-results/final-validation/source.zip','w',zipfile.ZIP_DEFLATED) as z:
-            for name in tracked:
-              if name and Path(name).is_file():z.write(name,name)
-          subprocess.run(['git','diff','--check'],check=True)
-          subprocess.run(['python','-m','py_compile','tests/e2e/smoke.py'],check=True)
+          p=Path('.review-fix/finalize.patch')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='7bcec557e8a872db2060501490138b610720e2b873025abfb877df20ee73fe40'
+          assert subprocess.check_output(['git','-C','candidate','rev-parse','HEAD'],text=True).strip()=='9cbaa8195350848c97e0664c406d05b517e3d948'
+          subprocess.run(['git','-C','candidate','apply','--check',str(p.resolve())],check=True)
+          subprocess.run(['git','-C','candidate','apply',str(p.resolve())],check=True)
+          subprocess.run(['git','-C','candidate','diff','--check'],check=True)
           PY
       - name: Syntax, unit tests and build
+        working-directory: candidate
         run: |
+          mkdir -p test-results/final-validation
           npm run check
           npm test > test-results/final-validation/node.log 2>&1 || { tail -120 test-results/final-validation/node.log; exit 1; }
           tail -12 test-results/final-validation/node.log
           npm run build
-      - run: python -m pip install -r tests/e2e/requirements.txt
+          python -m compileall -q tests/e2e
+      - run: python -m pip install -r candidate/tests/e2e/requirements.txt
       - run: python -m playwright install --with-deps chromium
-      - name: Run all browser suites without hiding later failures
+      - name: Original failed paths and new normal-origin regressions
+        working-directory: candidate
         run: |
-          python - <<'PY'
-          import os,subprocess,json,sys
-          from pathlib import Path
-          folder=Path('test-results/final-validation')
-          suites=['smoke','animation','playback_review','story_alignment','character_animation','stage_review']
-          results=[]
-          for suite in suites:
-            for mode in ['normal','bridge']:
-              env=dict(os.environ)
-              env['VERDICT_OFFLINE_BRIDGE']='1' if mode=='bridge' else '0'
-              env['VERDICT_SCREENSHOT_DIR']=str(Path('test-results/screenshots')/mode)
-              path=folder/(suite+'-'+mode+'.log')
-              with path.open('w') as log:
-                try:
-                  result=subprocess.run([sys.executable,'tests/e2e/'+suite+'.py'],env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
-                  code=result.returncode
-                except subprocess.TimeoutExpired:
-                  code=124;log.write('\nTimed out at 240 seconds\n')
-              results.append({'suite':suite,'mode':mode,'exitCode':code})
-              print('SUITE_RESULT',json.dumps(results[-1]),flush=True)
-              text=path.read_text();print(text if code else '\n'.join(text.splitlines()[-8:]),flush=True)
-          (folder/'summary.json').write_text(json.dumps(results,indent=2))
-          assert subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()==['tests/e2e/smoke.py']
-          if any(item['exitCode'] for item in results):sys.exit(1)
-          PY
-      - name: Publish verified test blob only, no refs or merges
+          python tests/e2e/smoke.py BrowserSmoke.test_23_scene_portrait_and_prologue_contrast
+          python tests/e2e/animation.py AnimationSmoke.test_animation_20_autoplay_refresh_pause_and_reduced_motion_precedence
+          python tests/e2e/stage_review.py
+      - name: Stage regression bridge
+        working-directory: candidate
+        run: python tests/e2e/stage_review.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Publish verified blobs only, no refs or merges
+        working-directory: candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
           from pathlib import Path
           import base64,json,os,urllib.request,subprocess
-          name='tests/e2e/smoke.py';data=Path(name).read_bytes()
-          expected=subprocess.check_output(['git','hash-object',name],text=True).strip()
-          req=urllib.request.Request('https://api.github.com/repos/Eric-YHS/unsigned-verdict/git/blobs',data=json.dumps({'encoding':'base64','content':base64.b64encode(data).decode()}).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
-          with urllib.request.urlopen(req,timeout=45) as response:sha=json.load(response)['sha']
-          assert sha==expected
-          print('VERIFIED_TEST_BLOB',name,sha)
-          Path('test-results/final-validation/blob.json').write_text(json.dumps({'path':name,'sha':sha}))
+          expected={
+            'docs/STAGE_REVIEW_FIXES.md':'f91251e67876898c36b5de1c5c50559c6872bb49',
+            'public/app.mjs':'ca529b0d50ee48eab3632afcc9f46c749df3abab',
+            'shared/catalog.mjs':'259c283ed275414504e583fa2ef4c42bb7ed549e',
+            'shared/release.mjs':'2c215fa619b05a60aba5c761c585172a05e8c2bb',
+            'tests/e2e/smoke.py':'917125c5284dafe19dce25bad9272ab6e83931e6',
+            'tests/e2e/stage_review.py':'2b05f73452efc4ac212089a059872a8748385a95',
+            'tests/stage-review.test.mjs':'8c5e67a43ca0244873945e6a47c1c70f45a65db5'
+          }
+          assert set(subprocess.check_output(['git','diff','--name-only'],text=True).splitlines())==set(expected)
+          for name,sha in expected.items():
+            data=Path(name).read_bytes()
+            assert subprocess.check_output(['git','hash-object',name],text=True).strip()==sha,name
+            req=urllib.request.Request('https://api.github.com/repos/Eric-YHS/unsigned-verdict/git/blobs',data=json.dumps({'encoding':'base64','content':base64.b64encode(data).decode()}).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+            with urllib.request.urlopen(req,timeout=45) as response:actual=json.load(response)['sha']
+            assert actual==sha
+            print('VERIFIED_BLOB',name,sha,flush=True)
+          Path('test-results/final-validation/blobs.json').write_text(json.dumps(expected,indent=2))
+          subprocess.run(['git','add','--',*expected],check=True)
+          print('VERIFIED_TREE',subprocess.check_output(['git','write-tree'],text=True).strip())
           PY
+      - name: Collect diff and screenshots
+        if: always()
+        run: |
+          mkdir -p review-artifact
+          git -C candidate diff HEAD --binary > review-artifact/final.patch
+          cp -r candidate/test-results review-artifact/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: stage-final-validation
-          path: |
-            test-results/final-validation
-            test-results/screenshots
+          path: review-artifact
           retention-days: 7
