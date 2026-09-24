@@ -38,6 +38,7 @@ jobs:
           data=base64.b64decode(''.join((source/f'part-{i}.b64').read_text().strip() for i in range(4)),validate=True)
           assert hashlib.sha256(data).hexdigest()=='0e338e0f8cf6419b27e9a9af3398f4d4b431f25bf0cf04867f3080aa446dbccb','Transfer checksum mismatch'
           assert hashlib.sha256((source/'followup.py').read_bytes()).hexdigest()=='9d6201023fe588db7fef8a03cc1a09f5e834a3c5ef4887be7ed1c07c2aa6efd1'
+          assert hashlib.sha256((source/'settle.py').read_bytes()).hexdigest()=='a0cd928b82d92d0b6460e61455dc2e648b3537ef4676f94fa6230d0e3f46040f'
           files=json.loads(gzip.decompress(data))
           assert set(files)=={'repair.py','tests/stage-review.test.mjs','tests/e2e/stage_review.py','docs/CHARACTER_ANIMATION.md','docs/STAGE_REVIEW_FIXES.md'}
           unpacked=source/'unpacked'
@@ -47,6 +48,7 @@ jobs:
           assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()=='25f09d148ab926ca8b1a647a7e18479c04c830e5'
           runpy.run_path(str(unpacked/'repair.py'),run_name='__main__')
           runpy.run_path(str(source/'followup.py'),run_name='__main__')
+          runpy.run_path(str(source/'settle.py'),run_name='__main__')
           PY
       - name: Syntax, contracts and build
         working-directory: candidate
