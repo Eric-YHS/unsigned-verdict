@@ -2,7 +2,10 @@ name: Prepare Day1 study integration
 on:
   push:
     branches: ['work/day1-study-review-20260924']
-    paths: ['.github/workflows/prepare-day1-study.yml']
+    paths: ['.github/workflows/prepare-day1-study.yml', '.day1-import/**']
+concurrency:
+  group: day1-study-preparation
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -36,6 +39,7 @@ jobs:
         working-directory: candidate
         run: |
           STAGING_DIR="$GITHUB_WORKSPACE/.day1-import" PROTOTYPE_DIR="$GITHUB_WORKSPACE/prototype" python "$GITHUB_WORKSPACE/.day1-import/assemble.py"
+          python "$GITHUB_WORKSPACE/.day1-import/resume-test.py"
       - name: Contracts, source reproducibility, syntax and build
         working-directory: candidate
         run: |
