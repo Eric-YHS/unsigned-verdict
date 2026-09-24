@@ -119,11 +119,12 @@ class BrowserSmoke(unittest.TestCase):
             self.page.goto(self.base + suffix, wait_until='networkidle')
         else:
             html = (ROOT / 'public/index.html').read_text()
-            html = html.replace('<link rel="stylesheet" href="/cinema.css">', '').replace('<link rel="stylesheet" href="/scenes.css">', '').replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
+            html = html.replace('<link rel="stylesheet" href="/study.css">', '').replace('<link rel="stylesheet" href="/cinema.css">', '').replace('<link rel="stylesheet" href="/scenes.css">', '').replace('<link rel="stylesheet" href="/prologue.css">', '').replace('<link rel="stylesheet" href="/styles.css">', '').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">', '').replace('<script type="module" src="/app.mjs"></script>', '')
             self.page.set_content(html)
             self.page.add_style_tag(content=(ROOT / 'public/styles.css').read_text())
             prologue_css = (ROOT / 'public/prologue.css').read_text()
-            asset_urls = {}
+            asset_urls = {'/assets/study/room.jpg':'data:image/jpeg;base64,' + base64.b64encode((ROOT/'public/assets/study/room.jpg').read_bytes()).decode()}
+            self.page.add_style_tag(content=(ROOT/'public/study.css').read_text())
             for asset in (ROOT / 'public/assets/prologue').iterdir():
                 mime = 'image/avif' if asset.suffix == '.avif' else 'image/webp'
                 asset_urls['/assets/prologue/' + asset.name] = 'data:' + mime + ';base64,' + base64.b64encode(asset.read_bytes()).decode()
@@ -146,6 +147,9 @@ class BrowserSmoke(unittest.TestCase):
             prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
             request_module = (ROOT / 'public/request.mjs').read_text().replace('export ', '')
+            study_data = (ROOT/'public/study-data.mjs').read_text().replace('export ', '')
+            study_module = '\n'.join(line for line in (ROOT/'public/study.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
+            for url, data in asset_urls.items(): study_module = study_module.replace(url, data)
             scenes_module = (ROOT / 'public/scenes.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): scenes_module = scenes_module.replace(url, data)
             motion_source = (ROOT / 'public/character-motion.mjs').read_text().replace('export ', '')
@@ -155,7 +159,8 @@ class BrowserSmoke(unittest.TestCase):
             cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
+            app = app.replace("await import('/study.mjs')", 'offlineStudy')
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\nconst offlineStudy = (()=>{{ {study_data}\n{study_module}\nreturn {{studyView,studyAvailable,studyFragments,studyDocumentView,studyData}}; }})();\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
         if enter: expect(self.page.locator('#start-form')).to_be_visible()
     def switch_presentation(self):
         toggle = self.page.locator('[data-action=presentation]')

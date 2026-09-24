@@ -4,12 +4,12 @@ import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { serveStatic } from './static.mjs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyAction, createGame, GameError, publicState } from './engine.mjs';
+import { applyAction, createGame, GameError, publicState, inspectObject } from './engine.mjs';
 import { requestHash } from './store.mjs';
 import { journalMarkdown } from './journal.mjs';
 import { validateActionEnvelope } from '../shared/schema.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const MIME = { '.avif': 'image/avif', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.jpg': 'image/jpeg', '.avif': 'image/avif', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const hash = str => createHash('sha256').update(str).digest();
 const safeEqual = (a, b) => timingSafeEqual(hash(a), hash(b));
 function cookieToken(req) {
@@ -34,7 +34,7 @@ async function bodyJson(req) {
 }
 const API_METHODS = {
   '/api/health': ['GET', 'HEAD'], '/api/session': ['GET', 'HEAD', 'POST', 'DELETE'],
-  '/api/action': ['POST'], '/api/export': ['GET', 'HEAD'], '/api/session/backup': ['GET', 'HEAD'],
+  '/api/object': ['GET', 'HEAD'], '/api/action': ['POST'], '/api/export': ['GET', 'HEAD'], '/api/session/backup': ['GET', 'HEAD'],
 };
 export class RateLimiter {
   constructor(limit, windowMs) { this.limit = limit; this.windowMs = windowMs; this.entries = new Map(); }
@@ -135,6 +135,7 @@ export function createApplication({ store, narrator, config, rateLimits = true }
           return json(res, 201, publicState(state));
         }
         requireState(state, res);
+        if (path === '/api/object') return json(res, 200, inspectObject(state, url.searchParams.get('id')));
         if (path === '/api/session' && method === 'GET') return json(res, 200, publicState(state));
         if (path === '/api/export' && method === 'GET') {
           const format = url.searchParams.get('format') || 'json';
@@ -180,7 +181,7 @@ export function createApplication({ store, narrator, config, rateLimits = true }
         let decoded;
         try { decoded = decodeURIComponent(path); } catch { throw new GameError('路径无效。'); }
         file = resolve(ROOT, 'public', `.${decoded}`);
-        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !["/character-motion.mjs", "/character-stage.mjs", "/cinema.mjs", "/cinema-model.mjs", "/cinema.css", "/request.mjs", "/scenes.mjs", "/scenes.css", "/app.mjs", "/styles.css", "/favicon.svg", "/prologue.mjs", "/prologue.css", "/assets/prologue/bertha-mask.webp", "/assets/prologue/doctor-mask.webp", "/assets/prologue/dossier.avif", "/assets/prologue/manor.avif", "/assets/prologue/rochester-mask.webp", "/assets/prologue/servant-mask.webp"].includes(decoded)) throw new GameError('未找到页面。', 404);
+        if (!file.startsWith(resolve(ROOT, 'public') + sep) || !["/study.mjs", "/study-data.mjs", "/study.css", "/assets/study/room.jpg", "/character-motion.mjs", "/character-stage.mjs", "/cinema.mjs", "/cinema-model.mjs", "/cinema.css", "/request.mjs", "/scenes.mjs", "/scenes.css", "/app.mjs", "/styles.css", "/favicon.svg", "/prologue.mjs", "/prologue.css", "/assets/prologue/bertha-mask.webp", "/assets/prologue/doctor-mask.webp", "/assets/prologue/dossier.avif", "/assets/prologue/manor.avif", "/assets/prologue/rochester-mask.webp", "/assets/prologue/servant-mask.webp"].includes(decoded)) throw new GameError('未找到页面。', 404);
       }
       return await serveStatic(req, res, file, MIME[extname(file)] || 'application/octet-stream');
     } catch (error) {

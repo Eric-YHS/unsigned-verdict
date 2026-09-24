@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>tune</title></head><body>
+<script>
+  function load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("fail "+src));i.src=src;});}
+
+  function statsOf(d){
+    let n=0,sr=0,sg=0,sb=0,sl=0,ss=0,dark=0;
+    for(let p=0;p<d.length;p+=4){
+      const r=d[p],g=d[p+1],b=d[p+2];
+      const l=.2126*r+.7152*g+.0722*b;
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      sr+=r;sg+=g;sb+=b;sl+=l;ss+=mx?(mx-mn)/mx:0; if(l<40)dark++; n++;
+    }
+    const f=v=>+(v/n).toFixed(1);
+    return {r:f(sr),g:f(sg),b:f(sb),lum:f(sl),sat:+(ss/n*100).toFixed(1),darkPct:+(dark/n*100).toFixed(1)};
+  }
+
+  // 竖直方向：分 26 段，量每段的亮度与「细节能量」（相邻像素梯度均值）—— 细节高=有内容
+  function rowProfile(img){
+    const W=img.naturalWidth,H=img.naturalHeight;
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,W,H).data;
+    const N=26, out=[];
+    for(let s=0;s<N;s++){
+      const y0=Math.floor(H*s/N), y1=Math.floor(H*(s+1)/N);
+      let lum=0,grad=0,n=0;
+      for(let y=y0;y<y1-1;y+=2){
+        for(let px=4;px<W-4;px+=4){
+          const i=(y*W+px)*4, j=((y+1)*W+px)*4, k=(y*W+px+1)*4;
+          const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+          const l2=.2126*d[j]+.7152*d[j+1]+.0722*d[j+2];
+          const l3=.2126*d[k]+.7152*d[k+1]+.0722*d[k+2];
+          lum+=l; grad+=Math.abs(l-l2)+Math.abs(l-l3); n++;
+        }
+      }
+      out.push({band:s, y:Math.round(y0), lum:+(lum/n).toFixed(1), detail:+(grad/n).toFixed(1)});
+    }
+    return out;
+  }
+
+  // 在 923 高里找一个 605 高的窗口，使窗口内细节能量最大
+  function bestWindow(img,winH){
+    const W=img.naturalWidth,H=img.naturalHeight;
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,W,H).data;
+    const rowE=new Float64Array(H);
+    for(let y=0;y<H-1;y++){
+      let e=0,n=0;
+      for(let px=4;px<W-4;px+=4){
+        const i=(y*W+px)*4,k=(y*W+px+1)*4;
+        const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+        const l3=.2126*d[k]+.7152*d[k+1]+.0722*d[k+2];
+        e+=Math.abs(l-l3);n++;
+      }
+      rowE[y]=e/n;
+    }
+    let best=-1,bestY=0,cur=0;
+    for(let y=0;y<winH;y++)cur+=rowE[y];
+    let run=cur;
+    for(let y=1;y+winH<=H;y++){run+=rowE[y+winH-1]-rowE[y-1];if(run>best){best=run;bestY=y;}}
+    return {bestY, centerY:Math.round((H-winH)/2), score:+best.toFixed(1)};
+  }
+
+  function bakeVariant(img,{y0,W,H,filter,mult,multA,glow,glowA}){
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");
+    x.filter=filter; x.drawImage(img,0,-y0); x.filter="none";
+    if(multA>0){x.globalCompositeOperation="multiply";x.fillStyle=mult.replace("A",multA);x.fillRect(0,0,W,H);}
+    if(glowA>0){
+      const g=x.createRadialGradient(W*.64,H*.60,0,W*.64,H*.60,W*.52);
+      g.addColorStop(0,`rgba(255,196,120,${glowA})`);g.addColorStop(1,"rgba(255,196,120,0)");
+      x.globalCompositeOperation="lighter";x.fillStyle=g;x.fillRect(0,0,W,H);
+    }
+    x.globalCompositeOperation="source-over";
+    return statsOf(x.getImageData(0,0,W,H).data);
+  }
+
+  async function run(){
+    const img=await load("/assets/day1-study-scene-source.jpg");
+    const H=img.naturalHeight, W=img.naturalWidth;
+    const winH=605, y0c=Math.round((H-winH)/2);
+    const base=bakeVariant(img,{y0:y0c,W,H,filter:"none",mult:"rgba(0,0,0,A)",multA:0,glow:0,glowA:0});
+    const win=bestWindow(img,winH);
+
+    const variants={
+      "A 当前(sepia.12+暖光)": {filter:"brightness(.9) contrast(1.07) saturate(.9) sepia(.12)",mult:"rgba(38,40,58,A)",multA:.20,glowA:.16},
+      "B 去sepia·弱夜幕":      {filter:"brightness(.92) contrast(1.05) saturate(.95)",mult:"rgba(34,36,52,A)",multA:.12,glowA:.08},
+      "C 更贴近原图":          {filter:"brightness(.98) contrast(1.03) saturate(.96)",mult:"rgba(34,36,52,A)",multA:.06,glowA:.05},
+      "D 只压亮度不换色调":    {filter:"brightness(.88) contrast(1.06) saturate(.94)",mult:"rgba(30,32,44,A)",multA:.08,glowA:.07},
+    };
+    const out={"原图中段(基准)":base};
+    for(const [k,v] of Object.entries(variants)){
+      out[k]=bakeVariant(img,{y0:y0c,W,H,filter:v.filter,mult:v.mult,multA:v.multA,glow:0,glowA:v.glowA});
+      out[k].rB比=+(out[k].r/out[k].b).toFixed(2);
+    }
+    base.rB比=+(base.r/base.b).toFixed(2);
+    out["原图中段(基准)"].rB比=base.rB比;
+    return {原图尺寸:[W,H],细节最丰富窗口起点:win.bestY,居中裁切起点:win.centerY,竖直分布:rowProfile(img),调色方案:out};
+  }
+  window.run=run;
+</script></body></html>

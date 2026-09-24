@@ -1,5 +1,18 @@
 import { CinemaDirector, cinemaPlayerView, presentationMode, savePresentation } from '/cinema.mjs';
 import { requestJson } from '/request.mjs';
+// New scene modules are loaded only after the running server confirms this
+// release. An older process may not yet whitelist them; diagnostics must boot.
+let studyView = () => '', studyAvailable = () => false, studyFragments = () => [], studyDocumentView = () => '';
+let STUDY = {hotspots: []}, studyLoaded = false;
+async function ensureStudy() {
+  if (releaseStatus(health?.release) !== 'matched' || studyLoaded) return;
+  try {
+    ({studyView, studyAvailable, studyFragments, studyDocumentView, studyData: STUDY} = await import('/study.mjs'));
+    studyLoaded = true;
+  } catch {
+    throw new Error('书房场景未能加载。请确认代码已完整更新并重启正确目录的服务，然后刷新；无需删除存档。');
+  }
+}
 import { sceneView } from '/scenes.mjs';
 import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
 import { RELEASE_ID, releaseStatus, DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
@@ -20,6 +33,7 @@ const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const director = new CinemaDirector({ storage: cinemaStorage, reduced: motionPreference.matches });
 let presentation = presentationMode(cinemaStorage), cinemaDrawer = null, citationReturn = null;
 let playbackSettingsOpen = false;
+let studySpot = null, studyModal = null, studyReturnFocus = null, studyChecklistOpen = true;
 const animationActive = () => presentation === 'cinema' && director.active;
 const storyKey = state => state ? `${state.id}:${state.messages[0]?.id}` : null;
 function persistComposer() {
@@ -89,7 +103,7 @@ function errorBox() {
   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
-  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy && releaseStatus(health.release) === 'matched', mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
+  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && studyLoaded && !busy && releaseStatus(health.release) === 'matched', mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
 }
 function locationPanel() {
   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(storyDays(game)[game.day - 1].title)}</p></div><div class="day-marks" aria-label="${finalDay(game)}天叙事中的第${game.day}天">${storyDays(game).map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
@@ -120,10 +134,11 @@ function dialogueTab() {
   return `<div class="transcript" id="transcript" role="log" aria-label="对话记录" aria-live="off">${game.messages.map(messageHtml).join('')}${busy ? '<div class="thinking-message"><span class="thinking-dots">这个房间正在回应你的话</span></div>' : ''}</div>${composer()}`;
 }
 function investigateTab() {
+  if (studyAvailable(game)) return studyView(game, {busy, spotId: studySpot});
   return `<section class="investigate-content"><div class="tab-introduction"><span class="eyebrow">LOOK CLOSER</span><h2>在${escape(LOCATIONS[game.location].name)}，再看一眼。</h2><p>纸张不会自己开口。先观察，再向记得这些事的人询问。</p></div>${game.objects.length ? `<div class="object-grid">${game.objects.map((item, i) => `<button class="object-card" data-action="investigate" data-id="${escape(item.id)}" ${busy || game.ending ? 'disabled' : ''}><span class="object-illustration"><i class="paper-line"></i><i class="paper-line"></i><i class="paper-line short"></i><b>${['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'][i] ?? '◇'}</b></span><span class="object-title">${escape(item.title)} <span>↗</span></span><small>${item.examined ? '再看一次，也许会有不同的问题。' : '靠近，观察这件物品。'}</small></button>`).join('')}</div>` : '<div class="empty-state"><span>⌁</span><p>此处暂时没有可调查的物品。</p><small>有时，一段对话会比一张纸留下更多。</small></div>'}<p class="investigation-note">物证只是开始。完整材料需要你主动询问，并获得可以印证它的证词。</p></section>`;
 }
 function journalTab() {
-  return `<section class="journal-content"><div class="tab-introduction"><span class="eyebrow">MY VERSION</span><h2>这是我留下的记录。</h2><p>没有分数，也没有被系统标记的真相。只有说过的话与看法的变化。</p><div class="journal-downloads"><button class="small-button" data-action="export">下载可读手记（Markdown）</button><button class="text-button" data-action="export-json">下载原始记录（JSON）</button></div></div>${game.evidence.length ? game.evidence.map(ev => `<article class="journal-evidence"><h3>${escape(ev.title)}</h3><small>${ev.status === 'complete' ? '物证与证词已放在一起' : '仍待印证的物证'}</small>${ev.fragments.map(f => `<h4>${escape(f.title)}</h4><p>${escape(f.text)}</p>`).join('')}${ev.testimony ? `<blockquote><strong>${escape(NPCS[ev.testimony.speaker].name)}的证词</strong><p>${escape(ev.testimony.text)}</p></blockquote>` : '<p class="muted">我还需要询问相关的见证者。</p>'}${ev.content ? `<p class="journal-reflection">${escape(ev.content)}</p>` : ''}</article>`).join('') : '<div class="empty-state"><span>✎</span><p>手记还没有夹进任何材料。</p><small>先去看看这所房子留下了什么。</small></div>'}<h3 class="history-title">我感受到的变化</h3>${Object.entries(game.npcs).filter(([, npc]) => npc.history.length).map(([id, npc]) => `<article class="lens-history"><h4>${escape(NPCS[id].name)}</h4>${npc.history.map(item => `<p><small>第${dayNames[item.day - 1]}天 · ${item.source === 'bertha' ? '我的话之后' : 'Rochester 介入之后'}</small>${escape(item.reason)}</p>`).join('')}</article>`).join('') || '<p class="muted">目前还没有明确可感的立场变化。</p>'}</section>`;
+  return `<section class="journal-content"><div class="tab-introduction"><span class="eyebrow">MY VERSION</span><h2>这是我留下的记录。</h2><p>没有分数，也没有被系统标记的真相。只有说过的话与看法的变化。</p><div class="journal-downloads"><button class="small-button" data-action="export">下载可读手记（Markdown）</button><button class="text-button" data-action="export-json">下载原始记录（JSON）</button></div></div>${game.evidence.length ? game.evidence.map(ev => `<article class="journal-evidence"><h3>${escape(ev.title)}</h3><small>${ev.status === 'complete' ? '物证与证词已放在一起' : '仍待印证的物证'}</small>${ev.fragments.map(f => `<h4>${escape(f.title)}</h4><p>${escape(f.text)}</p>${f.document ? `<button type="button" class="small-button" data-study-document="${escape(f.id)}">查看文书原件</button>` : ''}`).join('')}${ev.testimony ? `<blockquote><strong>${escape(NPCS[ev.testimony.speaker].name)}的证词</strong><p>${escape(ev.testimony.text)}</p></blockquote>` : '<p class="muted">我还需要询问相关的见证者。</p>'}${ev.content ? `<p class="journal-reflection">${escape(ev.content)}</p>` : ''}</article>`).join('') : '<div class="empty-state"><span>✎</span><p>手记还没有夹进任何材料。</p><small>先去看看这所房子留下了什么。</small></div>'}<h3 class="history-title">我感受到的变化</h3>${Object.entries(game.npcs).filter(([, npc]) => npc.history.length).map(([id, npc]) => `<article class="lens-history"><h4>${escape(NPCS[id].name)}</h4>${npc.history.map(item => `<p><small>第${dayNames[item.day - 1]}天 · ${item.source === 'bertha' ? '我的话之后' : 'Rochester 介入之后'}</small>${escape(item.reason)}</p>`).join('')}</article>`).join('') || '<p class="muted">目前还没有明确可感的立场变化。</p>'}</section>`;
 }
 function peoplePanel() {
   return `<aside class="people-panel" aria-label="人物与证据"><div class="section-heading"><span>他人眼中的我</span><span>LENS</span></div><p class="panel-caption">这是他们的看法，不是我的清醒度。</p><div class="people-list">${Object.entries(game.npcs).map(([id, npc]) => `<button class="person-card ${target === id ? 'selected' : ''} ${npc.isolated ? 'isolated' : ''}" data-action="person" data-id="${id}" ${busy || npc.isolated || !npc.place || game.ending ? 'disabled' : ''} aria-pressed="${target === id}">${portrait(id, npc.lens)}<span class="person-info"><span class="person-name">${escape(NPCS[id].name)}${target === id ? '<i></i>' : ''}</span><span class="person-role">${escape(NPCS[id].role)}</span><span class="lens-description">${escape(npc.presentation.label)}</span><span class="person-location">${npc.isolated ? '暂被支开 · 次日再寻机会' : npc.available ? '此刻在场' : npc.place ? `前往${LOCATIONS[npc.place].name} →` : id === 'mary' ? '夜晚来访阁楼' : '此时无法接触'}</span></span></button>`).join('')}</div><div class="lens-observation"><span>我留意到</span><p>${escape(game.npcs[target].presentation.expression)}</p></div><div class="evidence-heading"><div class="section-heading"><span>我的话语材料</span><span>EVIDENCE</span></div><p class="panel-caption">选一份材料，再想想要对谁说。</p></div><div class="evidence-list">${game.evidence.length ? game.evidence.map(ev => `<details class="evidence-card" data-evidence-id="${ev.id}" ${(expandedEvidence.get(ev.id) ?? selectedEvidence.includes(ev.id)) ? 'open' : ''}><summary><span class="evidence-symbol">▤</span><span><strong>${escape(ev.title)}</strong><small>${ev.status === 'complete' ? '物证与证词' : ev.testimony ? '已有证词，仍需对照物证' : ev.physicalReady ? '有物证，等待证词' : ev.canAskTestimony ? '日记已找到，可向见证者询问' : '还需更多物证'}</small></span><span class="detail-plus">＋</span></summary><div class="evidence-body"><p>${escape(ev.subtitle)}</p>${ev.fragments.map(f => `<p class="fragment-text">${escape(f.text)}</p>`).join('')}${ev.testimony ? `<p class="testimony-text">${escape(NPCS[ev.testimony.speaker].name)}：“${escape(ev.testimony.text)}”</p>` : ''}<label class="evidence-select"><input type="checkbox" data-evidence="${ev.id}" ${selectedEvidence.includes(ev.id) ? 'checked' : ''} ${busy || game.ending ? 'disabled' : ''}>带入这次对话${ev.status === 'fragment' ? '（可用于询问）' : ''}</label></div></details>`).join('') : '<div class="empty-evidence"><span>▤</span><p>此刻，只有我的记忆。</p><small>调查环境，让那些被遗漏的事有迹可循。</small></div>'}</div></aside>`;
@@ -133,15 +148,16 @@ function gameScreen() {
 }
 function cinemaScreen() {
   const playing = director.active;
+  const study = studyAvailable(game) && !playing;
   const title = { places: '这所房子', people: '人物与话语材料', journal: '我的手记与完整记录' }[cinemaDrawer];
-  const content = !cinemaDrawer ? '' : cinemaDrawer === 'places' ? locationPanel() + investigateTab() : cinemaDrawer === 'people' ? peoplePanel()
+  const content = !cinemaDrawer ? '' : cinemaDrawer === 'places' ? locationPanel() + (studyAvailable(game) ? '<p class="cinema-waiting">书房热点位于剧情舞台，返回即可查看。演出尚未结束时，先继续或跳过本段。</p><button class="small-button" data-cinema-close>返回书房舞台</button>' : investigateTab()) : cinemaDrawer === 'people' ? peoplePanel()
     : journalTab() + `<div id="transcript" class="transcript" role="log" aria-live="off" aria-label="完整对话记录">${game.messages.map(messageHtml).join('')}</div>`;
   const diary = game.evidence.some(ev => ev.fragments.some(f => f.id === 'mother-journal'));
   const shortcuts = game.objects.map(item => `<button class="small-button" data-action="investigate" data-id="${escape(item.id)}" ${busy ? 'disabled' : ''}>${item.examined ? '再看 · ' : '调查 · '}${escape(item.title)}</button>`).join('');
   return `${header(true, true)}${errorBox()}${game.notice ? `<div class="notice-banner" role="status">${escape(game.notice)}</div>` : ''}
     <main id="main" class="cinema-layout"><header class="cinema-toolbar"><p>第${dayNames[game.day - 1]}天 / ${phaseName(game.phase)} · ${LOCATIONS[game.location].name}</p><nav aria-label="动画游戏菜单"><button data-cinema-drawer="places">场所与调查</button><button data-cinema-drawer="people">人物与材料</button><button data-cinema-drawer="journal">手记与记录</button></nav></header>
-      ${cinemaPlayerView()}
-      ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${shortcuts}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < finalDay(game) ? 'advance' : 'adjudicate'}" ${busy || (game.day === finalDay(game) && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === finalDay(game) ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${composer()}</section>`}
+      ${study ? studyView(game, {busy, spotId: studySpot}) + `<details class="study-playback"><summary>回看本场演出与播放设置</summary>${cinemaPlayerView()}</details>` : cinemaPlayerView()}
+      ${playing ? '<p class="cinema-waiting">先听完这一段，再决定如何回应。也可直接跳过演出，保留全部记录。</p>' : game.ending ? '<p class="cinema-waiting">这一版故事已经留下。<button class="small-button" data-action="show-ending">查看结局</button></p>' : `<section class="cinema-interaction" aria-label="我的行动"><div class="cinema-turn-heading"><p>轮到我了 · 调查或向在场的人发声</p><div class="cinema-scene-actions">${study ? '' : shortcuts}${game.timeline && game.day === 1 && game.phase === 'night' && game.location !== 'study' ? '<button class="small-button" data-study="enter">前往书房 · 夜间搜证 →</button>' : ''}${diary && game.phase === 'night' && ['attic', 'corridor'].includes(game.location) ? '<button class="small-button" data-scene-action="servant">带着日记去找仆人 →</button>' : ''}<button class="small-button" data-action="${game.day < finalDay(game) ? 'advance' : 'adjudicate'}" ${busy || (game.day === finalDay(game) && game.location !== 'parlor') ? 'disabled' : ''}>${game.day === finalDay(game) ? '请求最终鉴定' : game.phase === 'day' ? '等到夜晚 →' : '迎来明日 →'}</button></div></div>${study ? '' : composer()}</section>`}
       ${cinemaDrawer ? `<dialog id="cinema-drawer" class="cinema-drawer" aria-labelledby="cinema-drawer-title"><header class="cinema-drawer-heading"><h2 id="cinema-drawer-title">${title}</h2><button class="cinema-drawer-close" data-cinema-close autofocus>返回演出 ×</button></header>${playing ? '<section class="cinema-waiting cinema-drawer-playback" aria-label="面板内演出控制"><p>播放停在原处。可以返回舞台继续观看，或在这里跳过本段；跳过不消耗行动，完整记录仍保留。</p><div><button type="button" data-cinema-resume>返回舞台继续</button><button type="button" data-cinema-skip-from-drawer>跳过本段并返回行动</button></div></section>' : ''}${content}</dialog>` : ''}
     </main>`;
 }
@@ -156,7 +172,7 @@ function rememberFocus(el = document.activeElement) {
   const scope = el.closest('#cinema-drawer') ? '#cinema-drawer' : '#app';
   let selector = el.id ? `#${CSS.escape(el.id)}` : '';
   if (!selector) {
-    const attrs = ['data-quote', 'data-cinema-reference', 'data-action', 'data-id', 'data-cinema', 'data-cinema-drawer', 'data-cinema-close', 'data-cinema-resume', 'data-cinema-skip-from-drawer', 'data-scene-action', 'data-evidence'];
+    const attrs = ['data-study', 'data-spot', 'data-object', 'data-study-document', 'data-quote', 'data-cinema-reference', 'data-action', 'data-id', 'data-cinema', 'data-cinema-drawer', 'data-cinema-close', 'data-cinema-resume', 'data-cinema-skip-from-drawer', 'data-scene-action', 'data-evidence'];
     selector = attrs.filter(name => el.hasAttribute(name)).map(name => `[${name}="${CSS.escape(el.getAttribute(name))}"]`).join('');
   }
   if (!selector && el.matches('button[type="submit"]') && el.form?.id) selector = `#${CSS.escape(el.form.id)} button[type="submit"]`;
@@ -188,16 +204,17 @@ function focusCurrentView() {
     : prologueOpen ? [`#prologue-tab-${prologueCharacter}`]
     : animationActive() ? ['#cinema-frame']
     : game.ending && endingOpen ? ['.ending-paper h1', '#main']
-    : ['#speech', '#story-content', '[data-action=advance]', '#main'];
+    : ['#study-room', '#speech', '#story-content', '[data-action=advance]', '#main'];
   for (const selector of candidates) if (focusElement($(selector))) return;
 }
 function render({ scroll = false, focusSpeech = false, focusFlow = false } = {}) {
   const savedFocus = rememberFocus();
+  studyChecklistOpen = $('.study-checklist')?.open ?? studyChecklistOpen;
   playbackSettingsOpen = $('#playback-settings')?.open ?? playbackSettingsOpen;
   director.detach();
   if (game) { director.sync(game); if (presentation === 'reading') director.playback.skip(); }
   if (renderedStory === storyKey(game)) document.querySelectorAll('.evidence-card[data-evidence-id]').forEach(el => expandedEvidence.set(el.dataset.evidenceId, el.open));
-  else expandedEvidence.clear();
+  else { expandedEvidence.clear(); studySpot = null; studyModal = null; studyReturnFocus = null; }
   renderedStory = storyKey(game);
   const oldTranscript = $('#transcript');
   const scrollTop = oldTranscript?.scrollTop ?? 0;
@@ -205,6 +222,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     : (presentation === 'cinema' && director.active) ? cinemaScreen() : game.ending && endingOpen ? endingScreen() : presentation === 'cinema' ? cinemaScreen() : gameScreen();
   if (game && !game.timeline && !prologueOpen) $('#app').insertAdjacentHTML('afterbegin', '<p class="notice-banner" role="status">这是旧版五天存档，保留原进度与记录。重新开始将采用四天三晚；需要保留旧记录可先导出手记。</p>');
 
+  if (studyModal && game && !prologueOpen) $('#app').insertAdjacentHTML('beforeend', studyDocumentView(studyModal, {busy}));
   const version = releaseStatus(health?.release);
   $('#app').insertAdjacentHTML('beforeend', `<footer class="runtime-version" data-runtime-release="${RELEASE_ID}">界面 ${RELEASE_ID} · 服务 ${escape(health?.release || '未报告版本')} · 新局四天三晚${health && version !== 'matched' ? '<br><strong>界面与运行服务版本不一致或服务仍为旧版。请确认启动目录、重建 dist（如使用）并重启服务；无需删除存档。</strong>' : ''}</footer>`);
 
@@ -222,7 +240,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     else transcript.scrollTop = scrollTop;
     lastMessageCount = game.messages.length;
   }
-  director.attach($('#cinema'), { portrait, announce, busy, suspended: !!cinemaDrawer,
+  director.attach($('#cinema'), { portrait, announce, busy, suspended: !!cinemaDrawer || !!studyModal,
     onBoundary: () => render({ focusFlow: true }),
   });
   document.querySelectorAll('#app :disabled, #app [aria-disabled="true"]').forEach(el => { el.tabIndex = -1; });
@@ -233,7 +251,26 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     drawer.showModal();
     drawer.addEventListener('cancel', event => { event.preventDefault(); if (!busy) closeCinemaDrawer(); });
   }
-  if (!busy) {
+  if ($('.study-checklist')) $('.study-checklist').open = studyChecklistOpen;
+  const documentDialog = $('#study-document');
+  if (documentDialog) {
+    documentDialog.showModal();
+    documentDialog.addEventListener('cancel', event => { event.preventDefault(); if (!busy) closeStudy(); });
+    // Wrap Tab only at this modal's boundaries; normal page Tab is untouched.
+    documentDialog.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      const controls = [...documentDialog.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(el => !el.disabled && el.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); focusElement(last); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); focusElement(first); }
+    });
+    if (!busy) {
+      focusElement(documentDialog.querySelector('#study-document-title'), true);
+      documentDialog.scrollTop = 0;
+    }
+  }
+  if (!busy && !documentDialog) {
     if (focusFlow && !cinemaDrawer) focusCurrentView();
     else if (focusSpeech && !cinemaDrawer) { if (!focusElement($('#speech'))) focusCurrentView(); }
     else if (savedFocus && !restoreFocus(savedFocus) && !cinemaDrawer) {
@@ -252,7 +289,7 @@ function reconcileTarget() {
   selectedEvidence = selectedEvidence.filter(id => game.evidence.some(ev => ev.id === id));
 }
 async function start() {
-  if (busy || !health || releaseStatus(health.release) !== 'matched' || (health.mode === 'ai' && !consent)) return;
+  if (busy || !health || !studyLoaded || releaseStatus(health.release) !== 'matched' || (health.mode === 'ai' && !consent)) return;
   const wasExisting = !!game || savedAvailable, fromDossier = entryPage === 'dossier';
   busy = true; error = ''; needsRefresh = true;
   try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !wasExisting }); savedAvailable = true;
@@ -267,7 +304,7 @@ async function start() {
 async function runAction(action, retry = false) {
   if (busy || !game) return;
   if (animationActive() && action?.type !== 'restart') { announce('请先继续或跳过当前演出，再进行行动。'); return; }
-  cinemaDrawer = null; citationReturn = null;
+  cinemaDrawer = null; citationReturn = null; studyModal = null;
   if (retry && !pendingEnvelope) {
     error = '没有待重试的行动，可以继续操作。'; needsRefresh = false; render(); return;
   }
@@ -303,6 +340,23 @@ async function runAction(action, retry = false) {
     } else sessionError(err);
   } finally { busy = false; render({ scroll: true, focusFlow: true }); }
 }
+function closeStudy() {
+  const saved = studyReturnFocus; studyModal = null; studyReturnFocus = null;
+  render(); if (!restoreFocus(saved)) focusCurrentView();
+}
+async function inspectStudy(spotId) {
+  if (busy || animationActive() || !studyAvailable(game)) return;
+  const spot = STUDY.hotspots.find(s => s.id === spotId); if (!spot) return;
+  studySpot = spot.id;
+  if (!spot.objectId) { render(); announce(spot.observe); return; }
+  studyReturnFocus = rememberFocus(document.querySelector(`[data-spot="${spotId}"]`));
+  busy = true; error = '';
+  try {
+    render();
+    studyModal = await api('/object?id=' + encodeURIComponent(spot.objectId));
+  } catch (err) { error = err.message; sessionError(err); }
+  finally { busy = false; render({focusFlow: !studyModal}); }
+}
 $('#app').addEventListener('input', event => {
   if (event.target.id === 'speech') { draft = event.target.value; persistComposer(); const status = $('[data-draft-status]'); if (status && !draftPersistent) status.textContent = '浏览器未允许保存草稿；刷新前请自行复制正文。'; const button = $('#speak-form button[type="submit"]'); if (button) button.disabled = busy || !draft.trim() || !!game.ending || !game.npcs[target]?.available; }
   if (event.target.id === 'access-code') accessCode = event.target.value;
@@ -321,6 +375,10 @@ $('#app').addEventListener('focusin', () => director.setQuoteFocus(!!$('#cinema-
 $('#app').addEventListener('focusout', () => queueMicrotask(() => director.setQuoteFocus(!!$('#cinema-quotes')?.contains(document.activeElement))));
 $('#app').addEventListener('keydown', event => {
   if (busy) return;
+  if (event.target.closest('#study-room') && !studyModal && !cinemaDrawer && !event.target.closest('input,textarea,select,[contenteditable]') && !event.isComposing && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (/^[1-5]$/.test(event.key)) { event.preventDefault(); inspectStudy(STUDY.hotspots[Number(event.key)-1].id); return; }
+    if (event.key.toLowerCase() === 'n') { event.preventDefault(); document.querySelector('[data-study=notebook]')?.click(); return; }
+  }
   if (presentation === 'cinema' && !cinemaDrawer && event.target.closest('#cinema') && !event.target.closest('input, textarea, select, [contenteditable]') && event.key.toLowerCase() === 'a' && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault(); director.handle('manual'); return;
   }
@@ -346,6 +404,32 @@ $('#app').addEventListener('keydown', event => {
 });
 $('#app').addEventListener('click', async event => {
   if (busy) { event.preventDefault(); announce('这一轮仍在处理，导航暂不可用。'); return; }
+  const docButton = event.target.closest('[data-study-document]');
+  if (docButton && !docButton.disabled && game) {
+    const f = studyFragments(game).find(f => f.id === docButton.dataset.studyDocument);
+    if (f) { studyReturnFocus = rememberFocus(docButton); studyModal = {...f,collected:true}; render(); }
+    return;
+  }
+  const studyButton = event.target.closest('[data-study]');
+  if (studyButton && !studyButton.disabled && game) {
+    const kind = studyButton.dataset.study;
+    if (kind === 'close') { closeStudy(); return; }
+    if (kind === 'collect') {
+      const id = studyModal?.id;
+      if (id && !studyModal.collected && id === studyButton.dataset.object) await runAction({type:'investigate',objectId:id});
+      return;
+    }
+    if (kind === 'enter' && game.day === 1 && game.phase === 'night' && game.location !== 'study' && !animationActive()) { await runAction({type:'move',location:'study'}); return; }
+    if (kind === 'inspect') { await inspectStudy(studyButton.dataset.spot); return; }
+    if (kind === 'notebook') {
+      if (presentation === 'cinema') { citationReturn = rememberFocus(studyButton); cinemaDrawer = 'journal'; } else tab = 'journal';
+      render(); if (presentation === 'reading') focusElement($('#story-content')); return;
+    }
+    if (kind === 'servant' && studyAvailable(game) && !animationActive()) {
+      selectedEvidence = [...new Set([...selectedEvidence, ...game.evidence.filter(ev=>studyFragments(game).some(f=>ev.fragments.some(g=>g.id===f.id))).map(ev=>ev.id)])];
+      target = 'servant'; tab = 'dialogue'; persistComposer(); await runAction({type:'move',location:'corridor'}); return;
+    }
+  }
   const referenceButton = event.target.closest('[data-cinema-reference]');
   if (referenceButton && !referenceButton.disabled) { focusElement($('#cinema-quotes [data-quote]')); return; }
   const playbackButton = event.target.closest('[data-cinema]');
@@ -447,7 +531,7 @@ $('#app').addEventListener('click', async event => {
     try {
       render();
       const oldStory = storyKey(game);
-      health = await api('/health'); game = await api('/session');
+      health = await api('/health'); await ensureStudy(); game = await api('/session');
       if (oldStory && oldStory !== storyKey(game)) clearComposer();
       if (!oldStory) restoreComposer();
       pendingEnvelope = null; error = ''; recoveryRequired = false; reconcileTarget(); persistComposer();
@@ -469,10 +553,10 @@ window.addEventListener('pageshow', event => { if (event.persisted) render(); })
 document.addEventListener('visibilitychange', () => director.visibilityChanged());
 motionPreference.addEventListener('change', event => director.setSystemReduced(event.matches));
 try {
-  health = await api('/health');
+  health = await api('/health'); await ensureStudy();
   try { const saved = await api('/session'); savedAvailable = !!saved; if (savedAvailable) entryPage = 'title'; } catch (err) {
     savedAvailable = false; if (err.status !== 401) { error = err.message; sessionError(err); }
     else { clearComposer(); }
   }
-} catch { error = '暂时无法连接游戏服务。请检查服务是否启动，再刷新页面。'; }
+} catch (err) { error = health ? err.message : '暂时无法连接游戏服务。请检查服务是否启动，再刷新页面。'; }
 render();

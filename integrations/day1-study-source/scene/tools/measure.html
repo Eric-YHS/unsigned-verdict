@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>measure</title></head><body>
+<script>
+  function load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("fail "+src));i.src=src;});}
+  function stats(canvas){
+    const x=canvas.getContext("2d");
+    const d=x.getImageData(0,0,canvas.width,canvas.height).data;
+    let n=0,sr=0,sg=0,sb=0,sl=0,ssat=0,dark=0,bright=0;
+    for(let p=0;p<d.length;p+=4){
+      const r=d[p],g=d[p+1],b=d[p+2];
+      const l=.2126*r+.7152*g+.0722*b;
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      sr+=r;sg+=g;sb+=b;sl+=l;ssat+=mx?(mx-mn)/mx:0;
+      if(l<40)dark++; if(l>170)bright++;
+      n++;
+    }
+    const f=v=>+(v/n).toFixed(1);
+    return {r:f(sr),g:f(sg),b:f(sb),lum:f(sl),sat:+(ssat/n*100).toFixed(1),
+            darkPct:+(dark/n*100).toFixed(1),brightPct:+(bright/n*100).toFixed(1)};
+  }
+  async function run(){
+    const src=await load("/assets/day1-study-scene-source.jpg");
+    const clean=await load("/assets/day1-study-scene-clean.png");
+
+    // 原图整幅
+    const full=document.createElement("canvas");
+    full.width=src.naturalWidth; full.height=src.naturalHeight;
+    full.getContext("2d").drawImage(src,0,0);
+
+    // 原图被 stage 裁掉后实际露出的中段（1536×605）
+    const band=document.createElement("canvas");
+    band.width=1536; band.height=605;
+    band.getContext("2d").drawImage(src,0,-Math.round((src.naturalHeight-605)/2));
+
+    // 烘焙后的场景层
+    const baked=document.createElement("canvas");
+    baked.width=clean.naturalWidth; baked.height=clean.naturalHeight;
+    baked.getContext("2d").drawImage(clean,0,0);
+
+    // 被裁掉的部分（上下两条）有多亮 —— 判断裁切损失
+    const y0=Math.round((src.naturalHeight-605)/2);
+    const lost=document.createElement("canvas");
+    lost.width=1536; lost.height=src.naturalHeight-605;
+    const lx=lost.getContext("2d");
+    lx.drawImage(src,0,-y0);                    // 上条
+    const lostStats=stats(lost);
+
+    return {
+      sourceW:src.naturalWidth, sourceH:src.naturalHeight, cropY:y0,
+      "原图整幅":stats(full),
+      "原图中段(实际可见)":stats(band),
+      "烘焙后场景层":stats(baked),
+      "被裁掉的上下两条":lostStats
+    };
+  }
+  window.run=run;
+</script></body></html>
