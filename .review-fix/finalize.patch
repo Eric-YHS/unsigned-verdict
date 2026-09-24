@@ -1,0 +1,177 @@
+--- a/docs/STAGE_REVIEW_FIXES.md
++++ b/docs/STAGE_REVIEW_FIXES.md
+@@ -50,3 +50,7 @@
+ 运行中的最终结果见本次 PR/CI；动作“有变化”、无几何交叠不等于主观美术质量认可，也不代表所有浏览器或真实手机 GPU 性能已验收。
+ 
+ 自适应时长的终帧不受 24ms 绘制节流桶吞掉：新增 1950→1960ms 同桶终帧回归，保留原浏览器精确结束时刻与零待执行 RAF 断言。
++
++升级提示自身也兼容旧服务静态路由：浏览器从原有 `/shared/catalog.mjs` 读取统一版本，不依赖旧进程尚未放行的新 `/shared/release.mjs` URL。版本缺失或不一致时，首页和人物介绍的新开局入口暂停，防止新“四天三晚”界面在旧服务上又创建五天存档；只提示更新和重启，不删除或迁移存档。新增正常同源回归模拟旧路由 404 与旧健康接口，验证页面仍能启动、显示提示、没有 POST。
++
++全量回归额外区分“从人物介绍进入会诊”和“主页继续/刷新恢复”：仅前者按入口意图重播初始会诊；普通继续保留已经结束的播放游标，不把行动点变回播放中。保留原自动偏好/刷新/减少动态的 E2E 断言，并增加二者对照的真实来源回归。
+--- a/public/app.mjs
++++ b/public/app.mjs
+@@ -1,9 +1,8 @@
+-import { RELEASE_ID, releaseStatus } from '/shared/release.mjs';
+ import { CinemaDirector, cinemaPlayerView, presentationMode, savePresentation } from '/cinema.mjs';
+ import { requestJson } from '/request.mjs';
+ import { sceneView } from '/scenes.mjs';
+ import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
+-import { DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
++import { RELEASE_ID, releaseStatus, DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
+ let entryPage = new URLSearchParams(window.location.search).get('screen') === 'dossier' ? 'dossier' : 'title';
+ let prologueOpen = false, prologueCharacter = 'bertha';
+ const $ = selector => document.querySelector(selector);
+@@ -90,7 +89,7 @@
+   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
+ }
+ function welcome() {
+-  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
++  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy && releaseStatus(health.release) === 'matched', mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
+ }
+ function locationPanel() {
+   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(storyDays(game)[game.day - 1].title)}</p></div><div class="day-marks" aria-label="${finalDay(game)}天叙事中的第${game.day}天">${storyDays(game).map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
+@@ -253,12 +252,14 @@
+   selectedEvidence = selectedEvidence.filter(id => game.evidence.some(ev => ev.id === id));
+ }
+ async function start() {
+-  if (busy || !health || (health.mode === 'ai' && !consent)) return;
+-  const wasExisting = !!game || savedAvailable;
++  if (busy || !health || releaseStatus(health.release) !== 'matched' || (health.mode === 'ai' && !consent)) return;
++  const wasExisting = !!game || savedAvailable, fromDossier = entryPage === 'dossier';
+   busy = true; error = ''; needsRefresh = true;
+   try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !wasExisting }); savedAvailable = true;
+     presentation = 'cinema'; savePresentation(cinemaStorage, presentation); prologueOpen = false; entryPage = 'title';
+-    if (game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
++    // Only the explicit introduction entrance replays a finished opening.
++    // Ordinary reload/resume must keep its completed cursor and action point.
++    if (fromDossier && game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
+     endingOpen = true; announce('故事已打开。'); }
+   catch (err) { error = err.message; sessionError(err); }
+   finally { busy = false; render({ scroll: true, focusFlow: true }); }
+--- a/shared/catalog.mjs
++++ b/shared/catalog.mjs
+@@ -64,3 +64,10 @@
+   if (id === 'rochester') return phase === 'day' ? 'parlor' : null;
+   return null;
+ }
++
++// Keep client release diagnostics on the URL already served by older servers.
++// Deliberate release identity, shared by the browser and the running process.
++export const RELEASE_ID = '2026.09.24.2';
++export function releaseStatus(serverRelease) {
++  return !serverRelease ? 'unreported' : serverRelease === RELEASE_ID ? 'matched' : 'mismatch';
++}
+--- a/shared/release.mjs
++++ b/shared/release.mjs
+@@ -1,5 +1,2 @@
+-// Deliberate release identity, shared by the browser and the running process.
+-export const RELEASE_ID = '2026.09.24.2';
+-export function releaseStatus(serverRelease) {
+-  return !serverRelease ? 'unreported' : serverRelease === RELEASE_ID ? 'matched' : 'mismatch';
+-}
++// Server/tests share the same identity as the existing public catalog module.
++export { RELEASE_ID, releaseStatus } from './catalog.mjs';
+--- a/tests/e2e/smoke.py
++++ b/tests/e2e/smoke.py
+@@ -142,7 +142,6 @@
+               };
+               if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+             }''')
+-            release = (ROOT / 'shared/release.mjs').read_text().replace('export ', '')
+             catalog = (ROOT / 'shared/catalog.mjs').read_text().replace('export ', '')
+             prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
+             for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
+@@ -156,7 +155,7 @@
+             cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
+             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
+             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
+-            self.page.evaluate(f'async () => {{ {release}\n{catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
++            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
+         if enter: expect(self.page.locator('#start-form')).to_be_visible()
+     def switch_presentation(self):
+         toggle = self.page.locator('[data-action=presentation]')
+@@ -599,7 +598,15 @@
+             self.assertGreaterEqual(item['ratio'], 4.5, item)
+             self.assertNotEqual(item['background'], 'rgba(0, 0, 0, 0)')
+             self.assertEqual(item['opacity'], '1')
+-        self.page.locator('#dossier-button').click(); self.page.locator('#consultation-button').click(); self.start()
++        self.page.locator('#dossier-button').click()
++        self.page.locator('#consultation-button').click()
++        # The introduction now starts the consultation directly. Do not
++        # click a second, nonexistent home form or hide a routing regression.
++        expect(self.page.locator('#cinema-frame')).to_be_visible()
++        expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
++        expect(self.page.locator('#start-form')).to_have_count(0)
++        self.switch_presentation()
++        expect(self.page.locator('#speech')).to_be_visible()
+         self.page.set_viewport_size({'width':390, 'height':844})
+         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
+         self.advance(); self.advance()
+--- a/tests/e2e/stage_review.py
++++ b/tests/e2e/stage_review.py
+@@ -174,6 +174,49 @@
+         expect(self.page.locator('meta[name=description]')).to_have_attribute('content',__import__('re').compile('四天三晚'))
+ 
+ 
++    @unittest.skipIf(smoke.BRIDGE,'Old server asset allowlist is emulated with real-origin network routing')
++    def test_review_12_old_server_still_displays_upgrade_guidance_without_new_module_route(self):
++        blocked=[];posts=[]
++        def old_asset_allowlist(route):
++            blocked.append(route.request.url)
++            route.fulfill(status=404,content_type='application/json',body='{"error":"old server route"}')
++        self.page.route('**/shared/release.mjs',old_asset_allowlist)
++        self.page.on('request',lambda req:posts.append(req.url) if req.method=='POST' else None)
++        for release in [None,'2026.09.24.1']:
++            def old_health(route):
++                response=route.fetch();body=response.json()
++                if release is None:body.pop('release',None)
++                else:body['release']=release
++                route.fulfill(response=response,json=body)
++            self.page.route('**/api/health',old_health)
++            self.load(enter=False)
++            expect(self.page.locator('#start-form')).to_be_visible()
++            expect(self.page.locator('[data-runtime-release]')).to_contain_text('重启服务')
++            expect(self.page.locator('[data-runtime-release]')).to_contain_text('无需删除存档')
++            expect(self.page.locator('#enter-button')).to_be_disabled()
++            self.page.locator('#start-form').evaluate("form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))")
++            self.page.locator('#dossier-button').click()
++            expect(self.page.locator('#consultation-button')).to_be_disabled()
++            self.page.unroute('**/api/health',old_health)
++        self.assertEqual(blocked,[],'An old server must not need a new release route just to show upgrade instructions')
++        self.assertEqual(posts,[],'An unaligned server must not create another old-format game')
++
++
++    @unittest.skipIf(smoke.BRIDGE,'Completed cursor persists on a real browser origin')
++    def test_review_13_home_resume_keeps_finished_cursor_but_dossier_can_replay_opening(self):
++        self.start();self.finish();before=self.snapshot()
++        self.assertEqual(before['revision'],0)
++        self.load();self.start()
++        expect(self.page.locator('#cinema')).to_have_attribute('data-playing','false')
++        expect(self.page.locator('#speech')).to_be_visible()
++        self.assertEqual(self.snapshot(),before)
++        self.page.locator('[data-action=open-prologue]').click()
++        self.page.locator('#consultation-button').click()
++        expect(self.page.locator('#cinema')).to_have_attribute('data-playing','true')
++        expect(self.page.locator('#cinema-frame')).to_be_focused()
++        self.assertEqual(self.snapshot(),before)
++
++
+ def load_tests(loader, tests, pattern):
+     return unittest.TestSuite(StageReview(name) for name in loader.getTestCaseNames(StageReview) if name.startswith('test_review_'))
+ if __name__=='__main__':unittest.main(verbosity=2)
+--- a/tests/stage-review.test.mjs
++++ b/tests/stage-review.test.mjs
+@@ -119,3 +119,13 @@
+   rig.paint(1960);assert.equal(svg.dataset.motionTime,'1960');
+   rig.paint(2000);assert.equal(svg.dataset.motionTime,'1960');
+ });
++
++
++test('upgrade: browser identity uses a previously allowed route, with one canonical release', async()=>{
++  const catalog=await import('../shared/catalog.mjs');
++  assert.equal(catalog.RELEASE_ID, RELEASE_ID);
++  assert.equal(catalog.releaseStatus, releaseStatus);
++  const app=readFileSync(new URL('../public/app.mjs',import.meta.url),'utf8');
++  assert.match(app,/import \{ RELEASE_ID, releaseStatus,.*from '\/shared\/catalog\.mjs'/);
++  assert.doesNotMatch(app,/from '\/shared\/release\.mjs'/);
++});
