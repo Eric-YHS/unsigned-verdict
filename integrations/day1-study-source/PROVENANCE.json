@@ -1,0 +1,17 @@
+{
+  "repository": "Eric-YHS/unsigned-verdict",
+  "branch": "day1-study",
+  "commit": "75db09b247547051eec55db208d90e52b6f49859",
+  "original_subtree": "day 1书房",
+  "recovered_assets": {
+    "room.jpg": {
+      "sha256": "785fa4d0b925115ea2665ccb52ee4574c6ad5a07f1b29a638b78d0c7c3292a25",
+      "bytes": 234888
+    },
+    "bertha-source.png": {
+      "sha256": "199b0e9f4d53c74a7bde50c31a0a36d387bedaf71e8273e4609515cd30bb563a",
+      "bytes": 229801
+    }
+  },
+  "note": "Original files untouched. Production adapter lives in public/study.mjs. room.jpg recovered byte-for-byte from original study.html; third-person Bertha layer retained as source only to preserve the first-person game."
+}

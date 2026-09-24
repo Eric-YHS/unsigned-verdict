@@ -1,5 +1,6 @@
 import { GameError } from './errors.mjs';
 import { TIMELINE, finalDay, NPC_IDS, MUTABLE_NPCS, LENSES, LOCATIONS, EVIDENCE_IDS } from '../shared/catalog.mjs';
+import { STUDY_DOCUMENTS, STUDY_DOCUMENT_EDITION } from './study-content.mjs';
 import { OBJECTS } from './content.mjs';
 import { STRATEGIES } from '../shared/schema.mjs';
 
@@ -47,6 +48,7 @@ export function validateSavedState(s, rowRevision = s?.revision) {
   const messages = new Map(s.messages.map(m => [m.id, m]));
   for (const m of s.messages) {
     requireValid(optional(m, 'location', v => typeof v === 'string' && Object.hasOwn(LOCATIONS, v)));
+    requireValid(optional(m, 'documentEdition', v => v === STUDY_DOCUMENT_EDITION && m.kind === 'discovery' && Object.hasOwn(STUDY_DOCUMENTS, m.objectId)));
     requireValid(optional(m, 'stageDirection', v => text(v)));
     requireValid(optional(m, 'speaker', v => member(v, [...NPC_IDS, 'bertha'])));
     requireValid(optional(m, 'target', v => member(v, NPC_IDS)));

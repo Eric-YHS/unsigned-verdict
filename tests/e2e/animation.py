@@ -70,8 +70,10 @@ class AnimationSmoke(smoke.BrowserSmoke):
         self.assertEqual(self.snapshot(), state)
     def test_animation_04_day2_diary_to_servant_is_a_real_playable_route(self):
         self.start(); self.finish(); self.step_action('[data-action=advance]')
-        self.room('study'); self.step_action('[data-action=investigate][data-id=father-letter]')
-        self.step_action('[data-action=investigate][data-id=marriage-copy]')
+        self.room('study')
+        for spot in ['shelf','desk']:
+            self.page.locator(f'[data-study=inspect][data-spot={spot}]').click()
+            self.step_action('[data-study=collect]')
         self.step_action('[data-action=advance]')
         expect(self.page.locator('.cinema-caption h1')).to_have_text('第二次会诊')
         self.assertTrue(any('你今天觉得自己怎样' in m['text'] for m in self.snapshot()['messages']))
@@ -232,7 +234,9 @@ class AnimationSmoke(smoke.BrowserSmoke):
         self.page.locator('[data-action=move][data-id=study]').press('Enter')
         expect(self.page.locator('#cinema-frame')).to_be_focused()
         self.finish()
-        self.page.locator('[data-action=investigate][data-id=father-letter]').press('Enter')
+        self.page.locator('[data-study=inspect][data-spot=shelf]').press('Enter')
+        expect(self.page.locator('#study-document')).to_be_visible()
+        self.page.locator('[data-study=collect]').press('Enter')
         expect(self.page.locator('#cinema[data-playing=true]')).to_be_visible()
         expect(self.page.locator('#cinema-frame')).to_be_focused()
 

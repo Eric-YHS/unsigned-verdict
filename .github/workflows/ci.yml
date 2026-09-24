@@ -73,5 +73,11 @@ jobs:
         run: python tests/e2e/stage_review.py
         env:
           VERDICT_OFFLINE_BRIDGE: '1'
+      - name: Day 1 authored study and server-backed evidence collection
+        run: python tests/e2e/day1_study.py
+      - name: Day 1 study response loss and notebook integrity
+        run: python tests/e2e/day1_study.py
+        env:
+          VERDICT_OFFLINE_BRIDGE: '1'
       - name: Browser tests must not modify tracked files
         run: git diff --exit-code

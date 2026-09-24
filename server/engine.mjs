@@ -3,6 +3,7 @@ import { DAYS, TIMELINE, finalDay, storyDays, LENSES, LENS_COPY, MUTABLE_NPCS, N
 import { validate, TURN_SCHEMA, COUNTER_SCHEMA } from '../shared/schema.mjs';
 import { AMBIENCE, EVIDENCE, ENDINGS, OBJECTS, PERSONAS } from './content.mjs';
 
+import { STUDY_DOCUMENTS, STUDY_DOCUMENT_EDITION, documentText } from './study-content.mjs';
 import { GameError } from './errors.mjs';
 import { openingBeats } from './scenes.mjs';
 import { withinSignal } from './deadline.mjs';
@@ -55,6 +56,23 @@ export function availableNpc(state, id) {
   const isolated = state.npcs[id]?.isolatedUntilDay;
   return !(isolated != null && state.day <= isolated) && npcPlace(id, state.day, state.phase, finalDay(state)) === state.location;
 }
+// A collected document is a snapshot of what this save actually discovered.
+// Old messages keep their original excerpt; never silently rewrite old papers.
+export function collectedObject(state, id) {
+  const item = OBJECTS[id];
+  const original = state.messages.find(m => m.objectId === id && m.kind === 'discovery');
+  const doc = original?.documentEdition === STUDY_DOCUMENT_EDITION ? STUDY_DOCUMENTS[id] : null;
+  return { id, title: item.title, text: original?.text || item.text, ...(doc ? { document: doc } : {}) };
+}
+export function inspectObject(state, id) {
+  const item = OBJECTS[id];
+  if (state.ending || !Object.hasOwn(STUDY_DOCUMENTS, id) || !item || item.place !== state.location || !released(state, item) || !placeOpen(item.place, state.day, state.phase, finalDay(state))) {
+    throw new GameError('这份文书现在无法查看，请先在开放时段前往书房。', 400, 'OBJECT_UNAVAILABLE');
+  }
+  if (!state.timeline) return { ...collectedObject(state,id), collected: state.fragments.includes(id) };
+  if (state.fragments.includes(id)) return { ...collectedObject(state,id), collected: true };
+  return { id, title: item.title, text: documentText(STUDY_DOCUMENTS[id]), document: STUDY_DOCUMENTS[id], collected: false };
+}
 export function publicState(state) {
   return {
     schemaVersion: state.schemaVersion, ...(state.timeline ? { timeline: state.timeline } : {}), finalDay: finalDay(state), id: state.id, revision: state.revision, day: state.day,
@@ -75,7 +93,7 @@ export function publicState(state) {
       status: completeEvidence(state, id) ? 'complete' : 'fragment',
       content: completeEvidence(state, id) ? EVIDENCE[id].content : null,
       canAskTestimony: canAskTestimony(state, id), physicalReady: physicalReady(state, id), testimony: state.testimonies[id] ?? null,
-      fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => ({ id: key, title: OBJECTS[key].title, text: OBJECTS[key].text })),
+      fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => collectedObject(state, key)),
     })),
     objects: Object.entries(OBJECTS).filter(([, item]) => released(state, item) && item.place === state.location && placeOpen(item.place, state.day, state.phase, finalDay(state)))
       .map(([id, item]) => ({ id, title: item.title, examined: state.messages.some(m => m.objectId === id) })),
@@ -89,7 +107,7 @@ export function buildContext(state, action) {
     npcs: state.npcs, personas: PERSONAS,
     evidence: knownEvidenceIds(state).map(id => ({
       id, title: EVIDENCE[id].title, status: completeEvidence(state, id) ? 'complete' : 'fragment',
-      fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => OBJECTS[key].text),
+      fragments: state.fragments.filter(key => OBJECTS[key]?.evidence === id).map(key => collectedObject(state, key).text),
       canAskTestimony: canAskTestimony(state, id), witnesses: EVIDENCE[id].witnesses,
       witnessKnowledge: canAskTestimony(state, id) ? EVIDENCE[id].witnessKnowledge : null,
       content: completeEvidence(state, id) ? EVIDENCE[id].content : null,
@@ -255,7 +273,11 @@ export async function applyAction(original, action, narrator, { signal } = {}) {
     if (!item || item.place !== state.location || !released(state, item) || !placeOpen(item.place, state.day, state.phase, finalDay(state))) throw new GameError('这件物品现在无法调查。');
     const repeat = state.messages.some(m => m.objectId === action.objectId);
     if (item.evidence && !state.fragments.includes(action.objectId)) state.fragments.push(action.objectId);
-    addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${finalDay(state) === 4 ? item.text.replaceAll('第五天', '第四天') : item.text}`, { objectId: action.objectId, evidenceId: item.evidence });
+    const prior = state.messages.find(m => m.objectId === action.objectId && m.kind === 'discovery');
+    const doc = !prior && state.timeline ? STUDY_DOCUMENTS[action.objectId] : null;
+    const text = prior?.text || (doc ? documentText(doc) : finalDay(state) === 4 ? item.text.replaceAll('第五天', '第四天') : item.text);
+    addMessage(state, item.evidence ? 'discovery' : 'narrative', `${repeat ? '我再次翻看它。' : ''}${text}`, { objectId: action.objectId, evidenceId: item.evidence,
+      ...(doc || prior?.documentEdition === STUDY_DOCUMENT_EDITION ? {documentEdition: STUDY_DOCUMENT_EDITION} : {}) });
   } else if (action.type === 'speak') await speak(state, action, narrator, signal);
   else if (action.type === 'advance') {
     if (state.day >= finalDay(state)) throw new GameError('今天是鉴定日。请在客厅作最后陈述，或请求鉴定。');

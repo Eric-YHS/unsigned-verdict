@@ -169,7 +169,7 @@ class StageReview(CharacterAnimation):
     def test_review_11_frontend_and_running_server_report_the_same_release(self):
         health=self.api('/api/health')['body'] if smoke.BRIDGE else self.page.evaluate("fetch('/api/health').then(r=>r.json())")
         if isinstance(health,str):health=json.loads(health)
-        self.assertEqual(health['release'],'2026.09.24.2')
+        self.assertEqual(health['release'],'2026.09.24.3')
         expect(self.page.locator('[data-runtime-release]')).to_have_attribute('data-runtime-release',health['release'])
         expect(self.page.locator('meta[name=description]')).to_have_attribute('content',__import__('re').compile('四天三晚'))
 
