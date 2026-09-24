@@ -1,3 +1,5 @@
+import { CharacterStage, characterStageView } from './character-stage.mjs';
+import { PERFORMANCE_MS, castFor } from './character-motion.mjs';
 import { CinemaPlayback, glyphs } from './cinema-model.mjs';
 import { LOCATIONS, NPCS, LENS_COPY } from '../shared/catalog.mjs';
 
@@ -24,14 +26,8 @@ export function frameView(shot, portrait = () => '') {
   const actor = speaker !== 'bertha' && ['npc', 'counter', 'lens'].includes(shot.kind);
   const effect = shot.ending ? `ending-${shot.ending}` : ['counter', 'lens', 'discovery'].includes(shot.kind) ? shot.kind : 'quiet';
   return `<section class="cinema-shot shot-${cEscape(effect)}" data-staging="event-driven" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.ending === 'fire' ? 'night' : shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
-    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">
-      ${parlor ? `<img class="cinema-ensemble" src="/assets/prologue/dossier.avif" width="1536" height="740" alt="">${['bertha', 'rochester', 'doctor', 'servant'].map(id => `<div class="cinema-mask mask-${id} ${id === speaker ? 'is-speaking' : ''}"></div>`).join('')}` : '<div class="cinema-wall"></div><div class="cinema-window"><i></i></div><div class="cinema-door"><i></i></div><div class="cinema-desk"></div><div class="cinema-shelves"></div><div class="cinema-tree"></div><div class="cinema-chest"></div>'}
-      <div class="cinema-light"></div><div class="cinema-mist"></div><div class="cinema-dust"><i></i><i></i><i></i></div>
-    </div><div class="cinema-shade"></div></div>
+    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">${characterStageView(shot)}</div><div class="cinema-shade"></div></div>
     <header class="cinema-caption"><p>${shot.ending ? `第${cDay[shot.day - 1]}天 · 鉴定之后 / 结局演出` : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
-    ${speaker === 'doctor' && actor ? `<div class="cinema-writing" data-gesture="${lens || 'madness'}" aria-hidden="true"><svg viewBox="0 0 180 100"><path class="writing-page" d="M12 30h142l-12 60H4z"/><path class="writing-lines" d="M24 49h70m-74 14h57m-61 14h74"/><g class="writing-pen"><path d="M91 68l51-58 8 7-50 59z"/><path d="M91 68l-3 13 12-5"/></g></svg></div>` : ''}
-    ${actor ? `<figure class="cinema-actor" data-actor="${speaker}" aria-label="${cNames[speaker]}${observation ? `：${cEscape(observation.label)}` : ''}">${portrait(speaker, lens)}<figcaption>${cNames[speaker]}${observation ? `<small>${cEscape(observation.label)}</small>` : ''}</figcaption></figure>` : ''}
-    ${shot.kind === 'discovery' ? `<div class="cinema-evidence-prop" aria-hidden="true"><span>夹进手记</span><i></i><i></i><i></i><b>▤</b></div>` : ''}
     ${shot.kind === 'lens' ? `<div class="cinema-reaction"><span>我察觉到 · ${cNames[speaker]}</span><strong>${cEscape(LENS_COPY[speaker]?.[shot.from]?.label || '')} → ${cEscape(observation?.label || '')}</strong></div>` : ''}
     ${shot.kind === 'counter' ? '<div class="cinema-counter-cue">Rochester · 另一种解释</div>' : ''}
   </section>`;
@@ -76,6 +72,21 @@ export class CinemaDirector {
   lastAnnounced = null;
   renderedShot = null;
   cursorPersistent = true;
+  rig = null;
+  performanceMs = 0;
+  performanceShot = null;
+  lastPerformance = null;
+  enteringActors = [];
+  resetPerformance(shot = this.playback.current, ms = 0) {
+    this.performanceShot = shot?.id || null;
+    this.performanceMs = Math.max(0, Math.min(PERFORMANCE_MS, Number.isFinite(ms) ? ms : 0));
+  }
+  paintPerformance() {
+    this.rig?.paint(this.active ? this.performanceMs : PERFORMANCE_MS, {
+      speaking: this.active && !this.playback.lineComplete && !this.paused && !this.busy && !this.suspended && !this.readingQuote && !this.win.document.hidden,
+      revealed: this.playback.revealed, reduced: this.reduced,
+    });
+  }
   constructor({ storage, reduced = false, window: win = globalThis.window } = {}) {
     this.storage = storage; this.win = win; this.systemReduced = reduced;
     const settings = cRead(storage, MOTION_KEY);
@@ -94,6 +105,10 @@ export class CinemaDirector {
     const saved = cRead(this.storage, CURSOR_KEY), story = this.playback.story, wasActive = this.active;
     const changed = this.playback.sync(state, { saved, ...options });
     if (changed) {
+      if (this.performanceShot !== this.playback.current?.id || story !== this.playback.story) {
+        const restore = !options.fresh && story !== this.playback.story && saved?.story === this.playback.story && saved?.motionShot === this.playback.current?.id;
+        this.resetPerformance(this.playback.current, restore ? saved.motionMs : 0);
+      }
       if (story !== this.playback.story) {
         this.manualSegment = !options.fresh && saved?.story === this.playback.story && saved?.shot === this.playback.current?.id && saved?.manual === true && this.active;
       } else if (!wasActive || !this.active) this.manualSegment = false;
@@ -104,12 +119,13 @@ export class CinemaDirector {
   }
   persist() {
     if (!this.playback.story) return;
-    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), ...(this.manualSegment && this.active ? { manual: true } : {}) });
+    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), motionShot: this.performanceShot, motionMs: Math.round(this.performanceMs), ...(this.manualSegment && this.active ? { manual: true } : {}) });
   }
   replay({ ending = false } = {}) {
     if (this.busy) return;
     this.cancel(); this.elapsed = 0; this.dwell = 0;
     if (ending) this.playback.replayEnding(); else this.playback.replayScene();
+    this.resetPerformance(); this.lastPerformance = null;
     this.manualSegment = this.active; this.refreshAuto(); this.persist();
   }
   setQuoteFocus(value) {
@@ -118,11 +134,11 @@ export class CinemaDirector {
     this.refreshAuto(); this.draw(); this.schedule();
   }
   clear() {
-    this.detach(); this.playback.clear(); this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
+    this.detach(); this.playback.clear(); this.resetPerformance(); this.lastPerformance = null; this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
     try { this.storage?.removeItem(CURSOR_KEY); } catch { /* Denial is nonfatal. */ }
   }
   detach() {
-    this.cancel(); this.auto = false; this.readingQuote = false; this.root = null; this.renderedShot = null;
+    this.cancel(); this.rig?.dispose(); this.rig = null; this.auto = false; this.readingQuote = false; this.root = null; this.renderedShot = null;
   }
   cancel() {
     this.epoch++;
@@ -150,7 +166,15 @@ export class CinemaDirector {
     if (this.renderedShot !== shot.id) {
       const frame = root.querySelector('#cinema-frame');
       const focused = this.win.document.activeElement === frame;
+      if (this.performanceShot !== shot.id) this.resetPerformance(shot);
+      if (this.lastPerformance?.id !== shot.id) {
+        const previous = this.lastPerformance;
+        this.enteringActors = castFor(shot).filter(a => !previous || previous.sceneKey !== shot.sceneKey || !castFor(previous).some(p => p.id === a.id)).map(a => a.id);
+        this.lastPerformance = shot;
+      }
+      this.rig?.dispose();
       frame.innerHTML = frameView(shot, this.portrait); this.renderedShot = shot.id;
+      this.rig = new CharacterStage(frame, shot, { enteringActors: this.enteringActors });
       root.querySelector('#cinema-speaker').textContent = ['narrative', 'discovery'].includes(shot.kind) ? '我的记忆 · Bertha' : cNames[shot.speaker];
       root.querySelector('#cinema-kind').textContent = ({ narrative: '旁白', discovery: '调查记录', player: '我的原话', npc: '对话记录', counter: '反制 · 真实引用', lens: '看法变化' })[shot.kind] || '记录';
       root.querySelector('#cinema-direction').textContent = shot.stageDirection;
@@ -161,6 +185,7 @@ export class CinemaDirector {
       }
       if (focused) frame.focus({ preventScroll: true });
     }
+    this.paintPerformance();
     root.querySelector('#cinema-line').textContent = glyphs(shot.text).slice(0, this.playback.revealed).join('');
     root.querySelector('[data-cinema=next]').textContent = !this.playback.lineComplete ? '显示整句 →' : this.playback.index === this.playback.shots.length - 1 ? '结束本段 →' : '下一句 →';
     root.querySelector('[data-cinema=next]').disabled = !this.active || this.busy;
@@ -196,6 +221,10 @@ export class CinemaDirector {
       this.raf = null;
       if (epoch !== this.epoch || !this.root) return;
       const dt = this.last === null ? 0 : Math.min(100, Math.max(0, now - this.last)); this.last = now;
+      const previousMs = this.performanceMs;
+      this.performanceMs = Math.min(PERFORMANCE_MS, this.performanceMs + dt);
+      this.paintPerformance();
+      if (previousMs < PERFORMANCE_MS && this.performanceMs === PERFORMANCE_MS) this.persist();
       if (!this.playback.lineComplete) {
         this.elapsed += dt;
         if (this.elapsed >= 28) {
@@ -209,9 +238,9 @@ export class CinemaDirector {
         // including quotations, before proceeding. Manual control has no timer.
         const quoteLength = this.playback.current.quotes.reduce((n, q) => n + glyphs(q.text).length, 0);
         const wait = Math.max(1800, (this.playback.length + quoteLength) * 90);
-        if (this.dwell >= wait) { this.handle('next'); return; }
+        if (this.dwell >= wait && this.performanceMs >= PERFORMANCE_MS) { this.handle('next'); return; }
       }
-      if (!this.playback.lineComplete || this.auto) this.schedule();
+      if (!this.playback.lineComplete || this.auto || this.performanceMs < PERFORMANCE_MS) this.schedule();
     });
   }
   handle(action) {

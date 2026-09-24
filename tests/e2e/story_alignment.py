@@ -93,11 +93,15 @@ class StoryAlignment(PlaybackReview):
         self.assertEqual(camera.evaluate('e=>getComputedStyle(e).transform'),first)
         self.assertEqual(camera.evaluate('e=>e.getAnimations().length'),0)
         for _ in range(24):
-            if self.page.locator('.cinema-writing').count(): break
+            if self.page.locator('[data-rig-actor=doctor][data-clip=write]').count(): break
             self.page.locator('[data-cinema=next]').click()
-        expect(self.page.locator('.cinema-writing')).to_be_visible()
-        self.assertTrue(self.page.locator('.writing-pen').evaluate("e=>e.getAnimations().some(a=>a.effect.getTiming().iterations<Infinity)"))
+        arm=self.page.locator('[data-rig-actor=doctor] [data-bone=lowerR]')
+        expect(arm).to_be_visible()
+        first=arm.get_attribute('transform'); self.page.wait_for_timeout(500)
+        self.assertNotEqual(first,arm.get_attribute('transform'))
         self.page.locator('[data-cinema=pause]').click()
+        frozen=arm.get_attribute('transform'); self.page.wait_for_timeout(350)
+        self.assertEqual(frozen,arm.get_attribute('transform'))
         self.assertEqual(self.page.locator('#cinema').evaluate("e=>e.getAnimations({subtree:true}).filter(a=>a.playState==='running').length"),0)
         self.assertEqual(self.snapshot()['revision'],0)
 
