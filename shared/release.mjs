@@ -1,5 +1,2 @@
-// Deliberate release identity, shared by the browser and the running process.
-export const RELEASE_ID = '2026.09.24.2';
-export function releaseStatus(serverRelease) {
-  return !serverRelease ? 'unreported' : serverRelease === RELEASE_ID ? 'matched' : 'mismatch';
-}
+// Server/tests share the same identity as the existing public catalog module.
+export { RELEASE_ID, releaseStatus } from './catalog.mjs';

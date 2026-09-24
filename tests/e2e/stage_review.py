@@ -174,6 +174,49 @@ class StageReview(CharacterAnimation):
         expect(self.page.locator('meta[name=description]')).to_have_attribute('content',__import__('re').compile('四天三晚'))
 
 
+    @unittest.skipIf(smoke.BRIDGE,'Old server asset allowlist is emulated with real-origin network routing')
+    def test_review_12_old_server_still_displays_upgrade_guidance_without_new_module_route(self):
+        blocked=[];posts=[]
+        def old_asset_allowlist(route):
+            blocked.append(route.request.url)
+            route.fulfill(status=404,content_type='application/json',body='{"error":"old server route"}')
+        self.page.route('**/shared/release.mjs',old_asset_allowlist)
+        self.page.on('request',lambda req:posts.append(req.url) if req.method=='POST' else None)
+        for release in [None,'2026.09.24.1']:
+            def old_health(route):
+                response=route.fetch();body=response.json()
+                if release is None:body.pop('release',None)
+                else:body['release']=release
+                route.fulfill(response=response,json=body)
+            self.page.route('**/api/health',old_health)
+            self.load(enter=False)
+            expect(self.page.locator('#start-form')).to_be_visible()
+            expect(self.page.locator('[data-runtime-release]')).to_contain_text('重启服务')
+            expect(self.page.locator('[data-runtime-release]')).to_contain_text('无需删除存档')
+            expect(self.page.locator('#enter-button')).to_be_disabled()
+            self.page.locator('#start-form').evaluate("form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))")
+            self.page.locator('#dossier-button').click()
+            expect(self.page.locator('#consultation-button')).to_be_disabled()
+            self.page.unroute('**/api/health',old_health)
+        self.assertEqual(blocked,[],'An old server must not need a new release route just to show upgrade instructions')
+        self.assertEqual(posts,[],'An unaligned server must not create another old-format game')
+
+
+    @unittest.skipIf(smoke.BRIDGE,'Completed cursor persists on a real browser origin')
+    def test_review_13_home_resume_keeps_finished_cursor_but_dossier_can_replay_opening(self):
+        self.start();self.finish();before=self.snapshot()
+        self.assertEqual(before['revision'],0)
+        self.load();self.start()
+        expect(self.page.locator('#cinema')).to_have_attribute('data-playing','false')
+        expect(self.page.locator('#speech')).to_be_visible()
+        self.assertEqual(self.snapshot(),before)
+        self.page.locator('[data-action=open-prologue]').click()
+        self.page.locator('#consultation-button').click()
+        expect(self.page.locator('#cinema')).to_have_attribute('data-playing','true')
+        expect(self.page.locator('#cinema-frame')).to_be_focused()
+        self.assertEqual(self.snapshot(),before)
+
+
 def load_tests(loader, tests, pattern):
     return unittest.TestSuite(StageReview(name) for name in loader.getTestCaseNames(StageReview) if name.startswith('test_review_'))
 if __name__=='__main__':unittest.main(verbosity=2)

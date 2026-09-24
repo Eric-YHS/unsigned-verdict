@@ -142,7 +142,6 @@ class BrowserSmoke(unittest.TestCase):
               };
               if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
             }''')
-            release = (ROOT / 'shared/release.mjs').read_text().replace('export ', '')
             catalog = (ROOT / 'shared/catalog.mjs').read_text().replace('export ', '')
             prologue = (ROOT / 'public/prologue.mjs').read_text().replace('export ', '')
             for url, data in asset_urls.items(): prologue = prologue.replace(url, data)
@@ -156,7 +155,7 @@ class BrowserSmoke(unittest.TestCase):
             cinema_module = '\n'.join(line for line in (ROOT / 'public/cinema.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export ', '')
             for url, data in asset_urls.items(): cinema_module = cinema_module.replace(url, data)
             app = '\n'.join(line for line in (ROOT / 'public/app.mjs').read_text().splitlines() if not line.startswith('import '))
-            self.page.evaluate(f'async () => {{ {release}\n{catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
+            self.page.evaluate(f'async () => {{ {catalog}\n{prologue}\n{request_module}\n{scenes_module}\n{cinema_model}\n{rig_module}\n{cinema_module}\n{app}\n }}')
         if enter: expect(self.page.locator('#start-form')).to_be_visible()
     def switch_presentation(self):
         toggle = self.page.locator('[data-action=presentation]')
@@ -599,7 +598,15 @@ class BrowserSmoke(unittest.TestCase):
             self.assertGreaterEqual(item['ratio'], 4.5, item)
             self.assertNotEqual(item['background'], 'rgba(0, 0, 0, 0)')
             self.assertEqual(item['opacity'], '1')
-        self.page.locator('#dossier-button').click(); self.page.locator('#consultation-button').click(); self.start()
+        self.page.locator('#dossier-button').click()
+        self.page.locator('#consultation-button').click()
+        # The introduction now starts the consultation directly. Do not
+        # click a second, nonexistent home form or hide a routing regression.
+        expect(self.page.locator('#cinema-frame')).to_be_visible()
+        expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
+        expect(self.page.locator('#start-form')).to_have_count(0)
+        self.switch_presentation()
+        expect(self.page.locator('#speech')).to_be_visible()
         self.page.set_viewport_size({'width':390, 'height':844})
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
         self.advance(); self.advance()

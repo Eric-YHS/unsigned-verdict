@@ -119,3 +119,13 @@ test('adaptive timing: final pose is painted even within the same 24ms throttle 
   rig.paint(1960);assert.equal(svg.dataset.motionTime,'1960');
   rig.paint(2000);assert.equal(svg.dataset.motionTime,'1960');
 });
+
+
+test('upgrade: browser identity uses a previously allowed route, with one canonical release', async()=>{
+  const catalog=await import('../shared/catalog.mjs');
+  assert.equal(catalog.RELEASE_ID, RELEASE_ID);
+  assert.equal(catalog.releaseStatus, releaseStatus);
+  const app=readFileSync(new URL('../public/app.mjs',import.meta.url),'utf8');
+  assert.match(app,/import \{ RELEASE_ID, releaseStatus,.*from '\/shared\/catalog\.mjs'/);
+  assert.doesNotMatch(app,/from '\/shared\/release\.mjs'/);
+});

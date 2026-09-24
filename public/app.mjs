@@ -1,9 +1,8 @@
-import { RELEASE_ID, releaseStatus } from '/shared/release.mjs';
 import { CinemaDirector, cinemaPlayerView, presentationMode, savePresentation } from '/cinema.mjs';
 import { requestJson } from '/request.mjs';
 import { sceneView } from '/scenes.mjs';
 import { prologueView, nextPrologueCharacter } from '/prologue.mjs';
-import { DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
+import { RELEASE_ID, releaseStatus, DAYS, finalDay, storyDays, LOCATIONS, NPCS, LENS_COPY, placeOpen } from '/shared/catalog.mjs';
 let entryPage = new URLSearchParams(window.location.search).get('screen') === 'dossier' ? 'dossier' : 'title';
 let prologueOpen = false, prologueCharacter = 'bertha';
 const $ = selector => document.querySelector(selector);
@@ -90,7 +89,7 @@ function errorBox() {
   return `<div class="error-banner" role="alert"><span>${escape(error)}</span>${recovery}${pendingEnvelope ? '<button class="small-button" data-action="retry">重试同一行动</button>' : ''}${needsRefresh && !recoveryRequired ? '<button class="text-button" data-action="refresh">刷新存档</button>' : ''}<button class="close-button" data-action="dismiss-error" aria-label="关闭提示">×</button></div>`;
 }
 function welcome() {
-  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy, mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
+  return `${errorBox()}${prologueView({ page: recoveryRequired ? 'title' : entryPage, selected: prologueCharacter, hasGame: !!game, opening: game?.timeline === 'four-day-three-night' && game.day === 1 && game.phase === 'day' && game.revision === 0, hasSave: savedAvailable, ready: !!health && !busy && releaseStatus(health.release) === 'matched', mode: health?.mode, requiresAccessCode: health?.requiresAccessCode, accessCode, consent })}`;
 }
 function locationPanel() {
   return `<aside class="location-panel" aria-label="时间与地点"><div class="chapter-heading"><span class="eyebrow">CHAPTER ${['I', 'II', 'III', 'IV', 'V'][game.day - 1]}</span><h2>第${dayNames[game.day - 1]}天<span>${phaseName(game.phase)}</span></h2><p>${escape(storyDays(game)[game.day - 1].title)}</p></div><div class="day-marks" aria-label="${finalDay(game)}天叙事中的第${game.day}天">${storyDays(game).map((_, i) => `<span class="${i + 1 === game.day ? 'current' : i + 1 < game.day ? 'past' : ''}">${['I', 'II', 'III', 'IV', 'V'][i]}</span>`).join('')}</div><div class="section-heading"><span>这所房子</span><span>LOCATIONS</span></div><nav class="locations">${Object.entries(LOCATIONS).map(([id, place]) => {
@@ -253,12 +252,14 @@ function reconcileTarget() {
   selectedEvidence = selectedEvidence.filter(id => game.evidence.some(ev => ev.id === id));
 }
 async function start() {
-  if (busy || !health || (health.mode === 'ai' && !consent)) return;
-  const wasExisting = !!game || savedAvailable;
+  if (busy || !health || releaseStatus(health.release) !== 'matched' || (health.mode === 'ai' && !consent)) return;
+  const wasExisting = !!game || savedAvailable, fromDossier = entryPage === 'dossier';
   busy = true; error = ''; needsRefresh = true;
   try { render(); game = await api('/session', 'POST', { ...(health?.requiresAccessCode ? { accessCode } : {}) }); recoveryRequired = false; restoreComposer(); reconcileTarget(); director.sync(game, { fresh: !wasExisting }); savedAvailable = true;
     presentation = 'cinema'; savePresentation(cinemaStorage, presentation); prologueOpen = false; entryPage = 'title';
-    if (game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
+    // Only the explicit introduction entrance replays a finished opening.
+    // Ordinary reload/resume must keep its completed cursor and action point.
+    if (fromDossier && game.day === 1 && game.phase === 'day' && game.revision === 0 && !director.active) director.replay();
     endingOpen = true; announce('故事已打开。'); }
   catch (err) { error = err.message; sessionError(err); }
   finally { busy = false; render({ scroll: true, focusFlow: true }); }
