@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 第一天 · 夜 · 走廊问话</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./问话.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="q-screen" id="q-screen">
+      <div class="q-stage" id="q-stage" data-speaker="none">
+        <img class="scene-art" src="../assets/day1-questioning-corridor-source.jpg" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-bertha" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-servant" src="../assets/servant-aligned.png" alt="" aria-hidden="true" />
+        <div class="grain" aria-hidden="true"></div>
+        <div class="vignette" aria-hidden="true"></div>
+      </div>
+
+      <header class="q-heading">
+        <p class="eyebrow">第一天 · 夜 · 走廊</p>
+        <p class="q-situation" id="q-situation">四下无人。老仆人该来取夜灯了。</p>
+      </header>
+
+      <div class="q-topright">
+        <a class="back-button" id="back-button" href="../day 1书房/study.html">← 返回书房</a>
+      </div>
+
+      <!-- 证据本：默认折起成竖排页签；展开是摘要，点「详情」跳大面板 -->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false" aria-controls="drawer-list">证据本</button>
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub" id="rail-sub">今夜要坐实的 · 结婚动机</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+      </aside>
+
+      <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 底部对话栏（结构与早上的会诊一致：署名 + 正文 + 操作区）-->
+      <section class="dialogue-bar" id="dialogue-bar" aria-live="polite">
+        <div class="dialogue-head">
+          <span class="speaker" id="speaker"></span>
+        </div>
+        <p class="dialogue-text" id="dialogue-text"></p>
+        <div class="dialogue-actions">
+          <div class="player-turn" id="player-turn" hidden>
+            <p class="player-prompt" id="player-prompt">压低声，把话递过去——只谈钱，和这桩婚事。</p>
+            <form class="player-input-row" id="say-form">
+              <input id="say-input" type="text" maxlength="120" placeholder="对老仆人说……" autocomplete="off" />
+              <button class="speak-button" id="say-send" type="submit">说出</button>
+              <button class="ending-button" id="leave-button" type="button">离开走廊</button>
+            </form>
+          </div>
+          <button class="continue-button" id="continue-button" type="button">继续 <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="bar-note" id="bar-note"></p>
+      </section>
+
+      <!-- 笔记面板 -->
+      <section class="notes-panel" id="notes-panel" hidden aria-label="伯莎的笔记">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">伯莎的笔记 · 第一天夜</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="notes-close" type="button">合上笔记 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="notes-index"></ul>
+          </nav>
+          <div class="notes-detail" id="notes-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="foot-count">合计在册 · 0 件凭据</span>
+          <span id="foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
+    </section>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <script src="./问话-script.js"></script>
+  <script src="./问话.js"></script>
+</body>
+</html>
