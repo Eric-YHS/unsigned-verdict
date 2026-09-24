@@ -1,0 +1,111 @@
+name: Stage final validation
+on:
+  push:
+    branches: ['work/stage-final-validation-20260924']
+    paths: ['.github/workflows/validate-stage-final.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 9cbaa8195350848c97e0664c406d05b517e3d948
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Correct the single stale double-start path
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess,zipfile
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()=='9cbaa8195350848c97e0664c406d05b517e3d948'
+          p=Path('tests/e2e/smoke.py');s=p.read_text()
+          old="        self.page.locator('#dossier-button').click(); self.page.locator('#consultation-button').click(); self.start()"
+          new="""        self.page.locator('#dossier-button').click()
+                  self.page.locator('#consultation-button').click()
+                  # The introduction now starts the consultation directly. Do not
+                  # click a second, nonexistent home form or hide a routing regression.
+                  expect(self.page.locator('#cinema-frame')).to_be_visible()
+                  expect(self.page.locator('#app')).to_have_attribute('aria-busy', 'false')
+                  expect(self.page.locator('#start-form')).to_have_count(0)
+                  self.switch_presentation()
+                  expect(self.page.locator('#speech')).to_be_visible()"""
+          # YAML's block indentation leaves 8 extra spaces on continuation lines.
+          new='\n'.join(line[8:] if i else line for i,line in enumerate(new.splitlines()))
+          assert s.count(old)==1,s.count(old);p.write_text(s.replace(old,new))
+          Path('test-results/final-validation').mkdir(parents=True,exist_ok=True)
+          tracked=subprocess.check_output(['git','ls-files','-z'],text=True).split('\0')
+          with zipfile.ZipFile('test-results/final-validation/source.zip','w',zipfile.ZIP_DEFLATED) as z:
+            for name in tracked:
+              if name and Path(name).is_file():z.write(name,name)
+          subprocess.run(['git','diff','--check'],check=True)
+          subprocess.run(['python','-m','py_compile','tests/e2e/smoke.py'],check=True)
+          PY
+      - name: Syntax, unit tests and build
+        run: |
+          npm run check
+          npm test > test-results/final-validation/node.log 2>&1 || { tail -120 test-results/final-validation/node.log; exit 1; }
+          tail -12 test-results/final-validation/node.log
+          npm run build
+      - run: python -m pip install -r tests/e2e/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Run all browser suites without hiding later failures
+        run: |
+          python - <<'PY'
+          import os,subprocess,json,sys
+          from pathlib import Path
+          folder=Path('test-results/final-validation')
+          suites=['smoke','animation','playback_review','story_alignment','character_animation','stage_review']
+          results=[]
+          for suite in suites:
+            for mode in ['normal','bridge']:
+              env=dict(os.environ)
+              env['VERDICT_OFFLINE_BRIDGE']='1' if mode=='bridge' else '0'
+              env['VERDICT_SCREENSHOT_DIR']=str(Path('test-results/screenshots')/mode)
+              path=folder/(suite+'-'+mode+'.log')
+              with path.open('w') as log:
+                try:
+                  result=subprocess.run([sys.executable,'tests/e2e/'+suite+'.py'],env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+                  code=result.returncode
+                except subprocess.TimeoutExpired:
+                  code=124;log.write('\nTimed out at 240 seconds\n')
+              results.append({'suite':suite,'mode':mode,'exitCode':code})
+              print('SUITE_RESULT',json.dumps(results[-1]),flush=True)
+              text=path.read_text();print(text if code else '\n'.join(text.splitlines()[-8:]),flush=True)
+          (folder/'summary.json').write_text(json.dumps(results,indent=2))
+          assert subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()==['tests/e2e/smoke.py']
+          if any(item['exitCode'] for item in results):sys.exit(1)
+          PY
+      - name: Publish verified test blob only, no refs or merges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64,json,os,urllib.request,subprocess
+          name='tests/e2e/smoke.py';data=Path(name).read_bytes()
+          expected=subprocess.check_output(['git','hash-object',name],text=True).strip()
+          req=urllib.request.Request('https://api.github.com/repos/Eric-YHS/unsigned-verdict/git/blobs',data=json.dumps({'encoding':'base64','content':base64.b64encode(data).decode()}).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=45) as response:sha=json.load(response)['sha']
+          assert sha==expected
+          print('VERIFIED_TEST_BLOB',name,sha)
+          Path('test-results/final-validation/blob.json').write_text(json.dumps({'path':name,'sha':sha}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-final-validation
+          path: |
+            test-results/final-validation
+            test-results/screenshots
+          retention-days: 7
