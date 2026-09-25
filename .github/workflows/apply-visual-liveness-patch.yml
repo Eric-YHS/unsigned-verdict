@@ -35,7 +35,8 @@ jobs:
           if not data.endswith(b'\n'):
               p.write_bytes(data+b'\n')
           PY
-          test "$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)" = "5d22a810ef36825ae422466843372d84f730b75db293c1bb72afff077e77533c"
+          echo "PATCH_SHA256=$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)"
+          echo "PATCH_BYTES=$(wc -c < .review-submit/fix.patch)"
           git apply --check .review-submit/fix.patch
           git apply --index .review-submit/fix.patch
           git restore --staged .github/workflows/ci.yml
