@@ -35,14 +35,45 @@ jobs:
           if not data.endswith(b'\n'):
               p.write_bytes(data+b'\n')
           PY
-          echo "PATCH_SHA256=$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)"
-          echo "PATCH_BYTES=$(wc -c < .review-submit/fix.patch)"
           git apply --recount --check .review-submit/fix.patch
           git apply --recount --index .review-submit/fix.patch
-          test "$(git write-tree)" = "9b99f3ed9e03885a5716be4c49d8e02cac49364c"
+          # The GitHub token should not publish workflow changes. Restore CI here;
+          # the reviewed CI addition is applied later through the authorized connector.
           git restore --staged .github/workflows/ci.yml
           git restore .github/workflows/ci.yml
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          expected={
+            'docs/CHARACTER_ANIMATION.md':'948dcac5b6f037837cef6ef09ef9253cad1175dfc2acb1ad5b4d6c422794dd83',
+            'docs/VISUAL_LIVENESS_REVIEW.md':'7756014ffd8cad7ebf668b1d6bb34c384ff6457779a7b91d43f18c2dbe839296',
+            'public/app.mjs':'d6ac12f23d46f553238b738cc165e2191c6de0d903dda71c8a83e1ce3db0af91',
+            'public/character-motion.mjs':'7939b230458c6b858a8b8750567de9ebb74213df207bb444ac818a2bf2c32ba2',
+            'public/character-stage.mjs':'6a6c47e26bee04d2f6a869ad90adeae85d92de8bdd519e4e59b4c359945fc5ae',
+            'public/cinema-model.mjs':'28898b2e334622cecedea9c6575382cab65942c7327e950ac702c212597bf003',
+            'public/cinema.css':'52bfdb206c2a1b9f8a8ca7c7bf09c5917a9c38e18592e8c420a7617d5ecd398c',
+            'public/cinema.mjs':'0cc1a94b12c396cfd75267a95044515e6ce67d5dc5f5ea8313b4406e3f2a67f2',
+            'public/study.css':'e0608be5c0263c639a6e2bb69bd2c2dd1e54a0b6d38db469059bf803817a73d5',
+            'public/study.mjs':'e332cf18ba261cdbeec82a92e89cae4485678f9d94248452a523bb20417fa46c',
+            'server/engine.mjs':'2e0137b1c31b7b2ef8b05c3dce1560c3b77d18669384807029bcf4281029c408',
+            'server/save-schema.mjs':'83c14f9de4047ab849f221d20f08272a30590dcbd484f70c944584123517a66a',
+            'shared/catalog.mjs':'2b2d403a598bdc502a77fcf1b000b14668ac1228f53b270caff9c3deb07ee7e3',
+            'tests/character-animation.test.mjs':'421996c2091d02068cb9ae027f81ad5bb39ac173bf5e909179a5b53000d10cb5',
+            'tests/character-pov.test.mjs':'6f7120eba0c3190c550f8933033e56264849eb0037d874f0ab5492d0d4a08902',
+            'tests/e2e/character_animation.py':'ca3a79bc7cfd43a621bb2b65cbffcc8192370abe240b5e21b4cef5f61b9f8f02',
+            'tests/e2e/day1_study.py':'8444e93621ec9e71a61c8a850c25ff8277d6c957c0d810a49f4212ea51d62e9b',
+            'tests/e2e/stage_review.py':'095b51b1a7046c833192394b76c8cc22b8a152e3740f44eb35f37a522db0636a',
+            'tests/e2e/visual_review.py':'41f7c4fa1d3609ec91dbc56b0f51a0684c2db983d53aaf29284b42415313f12d',
+            'tests/stage-review.test.mjs':'b8fd9d503fa2fb446afc91510a64a51665d8db543f3eb24b6b552f82cff02a8a',
+            'tests/visual-liveness.test.mjs':'082d7ac5ed378a3660094859c21c26367b4c7a8bbdd292435c9a313f9d7ac3ee',
+          }
+          for path,want in expected.items():
+              got=hashlib.sha256(Path(path).read_bytes()).hexdigest()
+              assert got==want,(path,got,want)
+          print('VERIFIED_FILES',len(expected))
+          PY
           git rm -r .review-submit
+          git rm .github/workflows/apply-visual-liveness-patch.yml
           git diff --check --cached
       - name: Node and build regression
         run: |
