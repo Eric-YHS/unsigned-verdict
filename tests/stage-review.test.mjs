@@ -46,7 +46,7 @@ test('P4: Rochester varies by committed citation/counter, not a fictitious mutab
 });
 test('P5: the visible hesitant track has a doorway look and a return gaze',()=>{
   const a=samplePose('hesitate',1900,{entering:false}),b=samplePose('hesitate',3300,{entering:false});
-  assert.ok(a.headYaw>=50); assert.ok(b.headYaw<0);assert.ok(a.turn>=20);
+  assert.ok(a.headYaw>=26 && a.headYaw<=32); assert.ok(b.headYaw<0);assert.ok(a.turn>=20);
   assert.equal(samplePose('hesitate',PERFORMANCE_MS,{entering:false}).headYaw,0);
 });
 test('P6: recoil reduces the world-space distance between the two hands',()=>{

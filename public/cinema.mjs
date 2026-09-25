@@ -26,8 +26,8 @@ export function frameView(shot, portrait = () => '') {
   const actor = speaker !== 'bertha' && ['npc', 'counter', 'lens'].includes(shot.kind);
   const effect = shot.ending ? `ending-${shot.ending}` : ['counter', 'lens', 'discovery'].includes(shot.kind) ? shot.kind : 'quiet';
   return `<section class="cinema-shot shot-${cEscape(effect)}" data-staging="event-driven" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.ending === 'fire' ? 'night' : shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
-    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">${characterStageView(shot)}</div><div class="cinema-shade"></div></div>
     <header class="cinema-caption"><p>${shot.ending ? `第${cDay[shot.day - 1]}天 · 鉴定之后 / 结局演出` : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
+    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">${characterStageView(shot)}</div><div class="cinema-shade"></div></div>
     ${shot.kind === 'lens' ? `<div class="cinema-reaction"><span>我察觉到 · ${cNames[speaker]}</span><strong>${cEscape(LENS_COPY[speaker]?.[shot.from]?.label || '')} → ${cEscape(observation?.label || '')}</strong></div>` : ''}
     ${shot.kind === 'counter' ? '<div class="cinema-counter-cue">Rochester · 另一种解释</div>' : ''}
   </section>`;
@@ -74,6 +74,7 @@ export class CinemaDirector {
   cursorPersistent = true;
   rig = null;
   performanceMs = 0;
+  ambientMs = 0; // Presentation-only clock, shared across cuts; never game time.
   performanceDuration = 1200;
   performanceShot = null;
   lastPerformance = null;
@@ -86,7 +87,7 @@ export class CinemaDirector {
   paintPerformance() {
     this.rig?.paint(this.active ? this.performanceMs : this.performanceDuration, {
       speaking: this.active && !this.playback.lineComplete && !this.paused && !this.busy && !this.suspended && !this.readingQuote && !this.win.document.hidden,
-      revealed: this.playback.revealed, reduced: this.reduced,
+      revealed: this.playback.revealed, reduced: this.reduced, ambientMs: this.ambientMs,
     });
   }
   constructor({ storage, reduced = false, window: win = globalThis.window } = {}) {
@@ -112,6 +113,7 @@ export class CinemaDirector {
         this.resetPerformance(this.playback.current, restore ? saved.motionMs : 0);
       }
       if (story !== this.playback.story) {
+        this.ambientMs = !options.fresh && saved?.story === this.playback.story && Number.isFinite(saved.ambientMs) ? Math.max(0, Math.min(86400000, saved.ambientMs)) : 0;
         this.manualSegment = !options.fresh && saved?.story === this.playback.story && saved?.shot === this.playback.current?.id && saved?.manual === true && this.active;
       } else if (!wasActive || !this.active) this.manualSegment = false;
       this.elapsed = 0; this.dwell = 0; this.persist();
@@ -121,7 +123,7 @@ export class CinemaDirector {
   }
   persist() {
     if (!this.playback.story) return;
-    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), motionShot: this.performanceShot, motionMs: Math.round(this.performanceMs), ...(this.manualSegment && this.active ? { manual: true } : {}) });
+    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), motionShot: this.performanceShot, motionMs: Math.round(this.performanceMs), ambientMs: Math.round(this.ambientMs), ...(this.manualSegment && this.active ? { manual: true } : {}) });
   }
   replay({ ending = false } = {}) {
     if (this.busy) return;
@@ -136,7 +138,7 @@ export class CinemaDirector {
     this.refreshAuto(); this.draw(); this.schedule();
   }
   clear() {
-    this.detach(); this.playback.clear(); this.resetPerformance(); this.lastPerformance = null; this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
+    this.detach(); this.playback.clear(); this.ambientMs = 0; this.resetPerformance(); this.lastPerformance = null; this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
     try { this.storage?.removeItem(CURSOR_KEY); } catch { /* Denial is nonfatal. */ }
   }
   detach() {
@@ -225,6 +227,7 @@ export class CinemaDirector {
       const dt = this.last === null ? 0 : Math.min(100, Math.max(0, now - this.last)); this.last = now;
       const previousMs = this.performanceMs;
       this.performanceMs = Math.min(this.performanceDuration, this.performanceMs + dt);
+      this.ambientMs += dt;
       this.paintPerformance();
       if (previousMs < this.performanceDuration && this.performanceMs === this.performanceDuration) this.persist();
       if (!this.playback.lineComplete) {
@@ -242,7 +245,10 @@ export class CinemaDirector {
         const wait = Math.max(1800, (this.playback.length + quoteLength) * 90);
         if (this.dwell >= wait && this.performanceMs >= this.performanceDuration) { this.handle('next'); return; }
       }
-      if (!this.playback.lineComplete || this.auto || this.performanceMs < this.performanceDuration) this.schedule();
+      // Finite gestures settle, but breathing/hair/cloth continue during a
+      // visible manual hold. The single RAF still stops at action boundaries,
+      // pause, reduced motion, hidden tab, quote focus, drawer and detach.
+      this.schedule();
     });
   }
   handle(action) {

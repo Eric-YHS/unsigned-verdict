@@ -8,8 +8,26 @@ import { GameError } from './errors.mjs';
 import { openingBeats } from './scenes.mjs';
 import { withinSignal } from './deadline.mjs';
 export { GameError } from './errors.mjs';
+/** Presentation-only presence, captured at commit time. Availability, dialogue
+ * permissions, witnesses and Lens are still governed by their original rules. */
+function stageCast(state, kind, extra) {
+  if (state.ending?.id === 'fire') return [];
+  if (state.ending?.id === 'escape') return state.ending.helpers.filter(id => ['mary', 'servant'].includes(id));
+  if (Array.isArray(extra.onStage)) return [...extra.onStage]; // Authored cue only.
+  const present = new Set(Object.keys(NPCS).filter(id => availableNpc(state, id)));
+  const previous = state.messages.at(-1);
+  if (previous?.day === state.day && previous?.phase === state.phase && previous?.location === state.location) {
+    for (const id of previous.onStage || []) {
+      const until = state.npcs[id]?.isolatedUntilDay;
+      if (until == null || state.day > until) present.add(id);
+    }
+  }
+  if (['npc', 'counter', 'lens'].includes(kind) && Object.hasOwn(NPCS, extra.speaker)) present.add(extra.speaker);
+  return Object.keys(NPCS).filter(id => present.has(id));
+}
 export function addMessage(state, kind, text, extra = {}) {
-  const message = { id: randomUUID(), day: state.day, phase: state.phase, location: state.location, kind, text, at: new Date().toISOString(), ...extra };
+  const message = { id: randomUUID(), day: state.day, phase: state.phase, location: state.location, kind, text, at: new Date().toISOString(), ...extra,
+    onStage: stageCast(state, kind, extra) };
   state.messages.push(message);
   return message;
 }
@@ -25,8 +43,12 @@ export function createGame(mode = 'preview') {
   return state;
 }
 function appendOpening(state) {
-  for (const [kind, text, speaker] of openingBeats(state.day, state.phase, finalDay(state))) {
-    addMessage(state, kind, text, speaker ? { speaker } : {});
+  for (const [index, [kind, text, speaker]] of openingBeats(state.day, state.phase, finalDay(state)).entries()) {
+    // The authored Day1 opening explicitly puts the servant at the door.
+    // This is staging, not permission to question the servant in the parlor.
+    const doorway = state.day === 1 && state.phase === 'day' && index === 1;
+    addMessage(state, kind, text, { ...(speaker ? { speaker } : {}),
+      ...(doorway ? { onStage: ['rochester', 'doctor', 'servant'] } : {}) });
   }
 }
 // The phase restriction applies only to the first available day, so missed

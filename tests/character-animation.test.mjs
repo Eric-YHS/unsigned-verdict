@@ -37,8 +37,8 @@ test('rig: every authored clip changes linked limb poses, not just the outer ima
     assert.notDeepEqual([before.upperL,before.lowerL,before.upperR,before.lowerR],[after.upperL,after.lowerL,after.upperR,after.lowerR],`${actor} ${clip}`);
   }
 });
-test('rig: performances settle after their finite duration',()=>{
-  for(const clip of CLIPS)assert.deepEqual(samplePose(clip,PERFORMANCE_MS),samplePose(clip,PERFORMANCE_MS+10000));
+test('rig: semantic gestures settle while the separate ambient clock may continue',()=>{
+  for(const clip of CLIPS)assert.deepEqual(samplePose(clip,PERFORMANCE_MS,{ambientMs:7000}),samplePose(clip,PERFORMANCE_MS+10000,{ambientMs:7000}));
 });
 test('rig: reduced motion uses one meaningful fixed pose for every action',()=>{
   for(const clip of CLIPS){
@@ -85,7 +85,7 @@ test('rig: diary discovery and player speech animate first-person hands only',()
   assert.equal(performanceFor(shot({kind:'player',speaker:'bertha'})).pov,'plead');
 });
 test('rig: diary page turns separately; paired hands share its lift parent',()=>{
-  const a=samplePov(1900,'read'),b=samplePov(2600,'read');assert.notEqual(a.page,b.page);assert.equal(a.lift,b.lift);
+  const a=samplePov(1900,'read',false,7000),b=samplePov(2600,'read',false,7000);assert.notEqual(a.page,b.page);assert.equal(a.lift,b.lift);
   assert.deepEqual(samplePov(0,'read',true),samplePov(4000,'read',true));
   const html=characterStageView(shot({kind:'discovery',speaker:'bertha'}));assert.match(html,/data-pov-book/);assert.match(html,/data-pov-wrist="L"/);assert.match(html,/data-pov-wrist="R"/);
 });

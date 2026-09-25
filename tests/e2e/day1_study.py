@@ -31,7 +31,10 @@ class Day1Study(AnimationSmoke):
         self.page.keyboard.press('Escape');self.assertEqual(self.snapshot(),before);expect(self.page.locator('[data-spot=desk]')).to_be_focused()
         expect(self.page.locator('[data-study-collected=marriage-copy]')).to_contain_text('尚未收取')
     def test_study_04_tab_navigation_number_shortcut_and_native_modal_focus(self):
-        self.study();self.page.locator('#study-room').focus();self.page.keyboard.press('Tab');expect(self.page.locator('[data-spot=desk]')).to_be_focused()
+        self.study();self.page.locator('#study-room').focus();self.page.keyboard.press('Tab')
+        expect(self.page.locator('[data-study=notebook]')).to_be_focused()
+        self.page.keyboard.press('Tab');expect(self.page.locator('[data-study=servant]')).to_be_focused()
+        self.page.keyboard.press('Tab');expect(self.page.locator('[data-spot=desk]')).to_be_focused()
         self.assertEqual(self.page.locator('#cinema-drawer').count(),0)
         self.page.keyboard.press('2');expect(self.page.locator('#study-document')).to_be_visible()
         for _ in range(9):

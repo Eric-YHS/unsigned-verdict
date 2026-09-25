@@ -33,17 +33,20 @@ function leg(side, profile) {
     </g></g>
   </g></g>`;
 }
-function face(profile, id) {
+function face(profile, id, prefix) {
+  const clipId = `${prefix}-${id}-face`;
   const female = profile.female, old = ['doctor','servant'].includes(id);
   return `<g transform="translate(0 111)"><g data-bone="head">
     <g transform="translate(0 -64)">
-      <g data-bone="hair">${path(female ? 'M-34-9Q-43-51 0-56Q44-47 36 8L44 88Q8 100-40 77Z' : 'M-34-12Q-39-52 1-56Q38-53 36-10L29 19-29 19Z',profile.hair)}</g>
       <path d="M-12 36L-13 70 0 80 15 69 12 35Z" fill="${profile.skin}"/>
+      <g data-face="skull">
+      <g data-bone="hair">${path(female ? 'M-34-9Q-43-51 0-56Q44-47 36 8L44 88Q8 100-40 77Z' : 'M-34-12Q-39-52 1-56Q38-53 36-10L29 19-29 19Z',profile.hair)}</g>
       <ellipse cx="-33" cy="10" rx="5" ry="12" fill="${profile.skin}"/><ellipse cx="33" cy="10" rx="5" ry="12" fill="${profile.skin}"/>
-      ${path('M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z',profile.skin,'stroke="#806653" stroke-width="1.3"')}
+      ${path('M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z',profile.skin,'data-face-outline stroke="#806653" stroke-width="1.3"')}
       ${path('M-30-24Q-25-55 0-52Q34-52 34-11L27-17 22-31Q-2-27-14-42Q-15-27-30-24Z',profile.hair)}
       ${path('M21-29L27-10 25 22Q19 42 2 48Q17 48 26 27L30-16Z','#846b55','opacity=".35"')}
-      <g data-face="turn">
+      <defs><clipPath id="${clipId}"><path d="M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z"/></clipPath></defs>
+      <g clip-path="url(#${clipId})"><g data-face="turn">
         <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5"><path data-face="eyeL" d="M-25 2q11-10 19 0-9 8-19 0Z"/><path data-face="eyeR" d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
           <g data-face="gaze" fill="#34433a"><ellipse data-face="pupilL" cx="-15" cy="2" rx="3.3" ry="4.5"/><ellipse data-face="pupilR" cx="16" cy="2" rx="3.3" ry="4.5"/></g>
           <g fill="#eee8d4"><circle cx="-14" cy=".7" r="1"/><circle cx="17" cy=".7" r="1"/></g>
@@ -53,9 +56,10 @@ function face(profile, id) {
         <path data-face="mouth" d="M-9 33Q0 37 9 33" fill="none" stroke="#805747" stroke-width="1.8" stroke-linejoin="round"/>
         <path d="M-4 43q5 2 9-1" fill="none" stroke="#96775d" stroke-width=".8"/>
         ${old ? '<g stroke="#8a715d" fill="none" stroke-width=".8"><path d="M-26 12l5 9m45-9-5 9M-18 24l-3 13m39-13 3 13M-16-17q15-5 31 0"/></g>' : ''}
-        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3m-31-2-5-5m65 5 4-5"/></g>' : ''}
-      </g>
+        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3M-29 1l-1-3M30 1v-3"/></g>' : ''}
+      </g></g>
       ${id === 'servant' ? path('M-33-28Q-28-59 0-60Q27-58 34-28L26-31Q0-48-27-30Z','#d7d0b9','stroke="#8f917d" stroke-width="2"') : ''}
+      </g>
     </g>
   </g></g>`;
 }
@@ -74,7 +78,7 @@ export function actorView(id, slot = {}) {
         ${path(female ? 'M-30 119L-4 136 0 148 5 135 32 119 15 112 0 122-15 112Z' : 'M-14 111L0 124 14 111 21 130 5 142 0 132-5 142-21 130Z','#ddd3b9')}
         ${!female ? '<path d="M-10 128L0 135 10 128V143L0 137-10 143Z" fill="#2a302a"/><path d="M-34 127L-20 191-32 185-8 231M33 127L21 184 32 180 8 232" fill="none" stroke="#97a49a" stroke-width="1.5"/><g fill="#c7b88d"><circle cy="166" r="2"/><circle cy="186" r="2"/><circle cy="207" r="2"/></g>' : `<path d="M-25 241H25V252H-25Z" fill="${p.trim}"/><circle cy="246" r="4" fill="#ac9563"/>`}
         ${id === 'servant' ? path('M-19 170H19L31 245H-31Z','#c2bba1','stroke="#e1d8b9" stroke-width="1"') : ''}
-        ${face(p,id)}${arm('R',p)}
+        ${face(p,id, /^rig-[a-z0-9]+$/.test(slot.prefix) ? slot.prefix : 'rig-actor')}${arm('R',p)}
       </g></g></g>
     </g>
   </g>`;
@@ -109,7 +113,7 @@ export function characterStageView(shot = {}) {
   const prefix = `rig-${hash.toString(36)}`;
   return `<svg data-rig-scene="true" data-performance="${plan.clip || (plan.pov ? 'pov-'+plan.pov : 'quiet')}" data-duration="${durationFor(shot)}" viewBox="0 0 1200 560" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
     <g data-room>${roomView(loc,shot.phase === 'night' || shot.ending === 'fire',prefix)}</g>
-    <g data-cast>${castFor(shot).map(slot=>actorView(slot.id,slot)).join('')}</g>${povView(plan.pov)}
+    <g data-cast>${castFor(shot).map(slot=>actorView(slot.id,{...slot,prefix})).join('')}</g>${povView(plan.pov)}
   </svg>`;
 }
 const MOUTHS = Object.freeze({
@@ -159,37 +163,42 @@ export class CharacterStage {
     const slots=castFor(this.shot);
     for(const a of this.actors){
       const slot=slots.find(s=>s.id===a.id);
-      const ensemble=this.shot.location==='parlor' && !this.shot.ending;
+      const ensemble=this.shot.location==='parlor' && !['fire','escape'].includes(this.shot.ending);
       const side=ensemble && ['doctor','rochester'].includes(a.id);
       // Farther side actors and a foreground witness form separate depth planes.
       // The same slots survive speaker changes; no animated camera crop.
-      const x=ensemble ? width/2+(slot.x-600)*(narrow?.74:1) : width/2;
-      const scale=side?(narrow?.72:.84):.99;
+      const x=width/2+(!ensemble && slots.length===1 ? 0 : slot.x-600)*(narrow?.74:1);
+      const scale=side?(narrow?.72:.84):this.actors.length>3?.76:.99;
       const y=side?(narrow?142:86):92;
       a.el.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
       a.el.dataset.depth=side?'back':'front';
     }
   }
-  paint(ms,{speaking=false,revealed=0,reduced=false}={}) {
+  paint(ms,{speaking=false,revealed=0,reduced=false,ambientMs=ms}={}) {
     if(!this.svg) return;
+    ambientMs=Math.max(0,Number.isFinite(ambientMs)?ambientMs:0);
     ms=clamp(ms,0,this.duration);
     const phase=ms/this.duration*PERFORMANCE_MS;
-    const signature=`${ms===this.duration?'end':Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}`;
+    const signature=`${ms===this.duration?'end':Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}:${reduced?'still':Math.floor(ambientMs/16)}`;
     if(signature===this.last)return; this.last=signature;
     this.svg.dataset.motionTime=String(Math.round(ms));
+    this.svg.dataset.ambientTime=String(Math.round(ambientMs));
     for(const a of this.actors){
       const principal=a.id===this.plan.id;
-      const p=samplePose(principal?this.plan.clip:'listen',phase,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
+      const p=samplePose(principal?this.plan.clip:'listen',phase,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,ambientMs,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
       const b=a.bones, f=a.faces;
       b.root.setAttribute('transform',`translate(${p.x.toFixed(3)} ${p.y.toFixed(3)})`);
       for(const name of ['body','head','upperL','lowerL','handL','upperR','lowerR','handR','thighL','shinL','footL','thighR','shinR','footR','hair','hem'])b[name]?.setAttribute('transform',rot(p[name]));
       b.body.setAttribute('transform',`${rot(p.body)} scale(${Math.cos(p.turn*Math.PI/180).toFixed(3)} 1)`);
-      const yaw=p.headYaw || p.turn, shift=Math.sin(yaw*Math.PI/180)*18;
+      const yaw=clamp(p.headYaw || p.turn,-32,32), turn=Math.sin(yaw*Math.PI/180), shift=turn*3;
+      // Skull, hair, outline and features share the head turn. Features also
+      // foreshorten on the face surface; the silhouette clips any edge strokes.
+      f.skull.setAttribute('transform',`translate(${(turn*4).toFixed(3)} 0) scale(${(1-Math.abs(turn)*.16).toFixed(3)} 1)`);
       a.el.dataset.headYaw=yaw.toFixed(2);
-      f.turn.setAttribute('transform',`translate(${shift.toFixed(3)} 0)`);
+      f.turn.setAttribute('transform',`translate(${shift.toFixed(3)} 0) scale(${(1-Math.abs(turn)*.26).toFixed(3)} 1)`);
       for(const side of ['L','R']){
         const far=(yaw>0 && side==='L') || (yaw<0 && side==='R');
-        const opacity=far?Math.max(.12,1-Math.abs(yaw)/58):1;
+        const opacity=far?1-Math.abs(turn)*.65:1;
         f['eye'+side].setAttribute('opacity',opacity);
         f['pupil'+side].setAttribute('opacity',opacity);
       }
@@ -203,7 +212,7 @@ export class CharacterStage {
       a.el.setAttribute('opacity',a.lead?'1':'.73');
     }
     if(this.pov){
-      const p=samplePov(phase,this.plan.pov,reduced);
+      const p=samplePov(phase,this.plan.pov,reduced,ambientMs);
       this.pov.setAttribute('transform',`translate(0 ${p.lift.toFixed(3)})`);
       this.wrists.forEach((w,i)=>w.setAttribute('transform',`translate(${(i?-1:1)*p.inset} 0) ${rot((i?-1:1)*p.wrist)}`));
       if(this.page)this.page.setAttribute('transform',`scale(${Math.cos(p.page*Math.PI/180).toFixed(3)} 1)`);

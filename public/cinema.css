@@ -10,8 +10,8 @@
 .cinema-toolbar button:hover, .cinema-controls button:not(:disabled):hover { background: #3c392f; }
 .cinema { overflow: hidden; border: 1px solid #625644; border-radius: 4px; background: #151713; box-shadow: 0 22px 65px #0006; }
 #cinema-frame { position: relative; overflow: hidden; }
-.cinema-shot { min-height: 320px; aspect-ratio: 16 / 7; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
-.cinema-stage, .cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
+.cinema-shot { display:flex; flex-direction:column; min-height:0; aspect-ratio:auto; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
+.cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
 .cinema-camera { transform-origin: 50% 45%; animation: none; transform: none; }
 .cinema-ensemble, .cinema-mask { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .cinema-ensemble { filter: brightness(.66) saturate(.78); }
@@ -22,7 +22,7 @@
 .mask-doctor { mask-image: url('/assets/prologue/doctor-mask.webp'); }
 .mask-servant { mask-image: url('/assets/prologue/servant-mask.webp'); }
 .cinema-shade { pointer-events: none; background: linear-gradient(180deg, #10120ee6 0, #10120e35 30%, transparent 60%, #12150de6 100%), linear-gradient(90deg, #13160b55, transparent 50%); }
-.cinema-caption { position: absolute; top: 26px; left: 32px; z-index: 4; max-width: calc(100% - 60px); color: #fbf0dc; text-shadow: 0 2px 8px #000; }
+.cinema-caption { position:static; inset:auto; max-width:none; padding:16px 24px; background:#1d281f; border-bottom:1px solid #66705a; color: #fbf0dc; text-shadow: 0 2px 8px #000; }
 .cinema-caption p { font-size: 12px; letter-spacing: .2em; margin: 0 0 7px; }
 .cinema-caption h1 { font-weight: 400; font-family: Georgia, 'Noto Serif SC', serif; font-size: clamp(23px, 3vw, 36px); margin: 0 0 7px; letter-spacing: .08em; }
 .cinema-caption > span { color: #ddd0ba; font-size: 11px; letter-spacing: .13em; }
@@ -134,8 +134,7 @@
   .cinema-toolbar { align-items: stretch; }
   .cinema-toolbar nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .cinema-toolbar button { padding: 9px 5px; font-size: 12px; }
-  .cinema-shot { aspect-ratio: 4 / 3; min-height: 255px; }
-  .cinema-caption { left: 17px; top: 17px; }
+  .cinema-caption { padding:14px 16px; }
   .cinema-caption p { font-size: 11px; }
   .cinema-actor { width: 90px; bottom: 10px; padding: 4px; }
   .cinema-actor small { font-size: 10px; }
@@ -292,9 +291,6 @@
 
 /* Review P1/P8: headings take their own space, never the actors' safe area.
    Full SVG composition uses meet; the renderer re-blocks for portrait widths. */
-.cinema-shot { display: flex; flex-direction: column; aspect-ratio: auto; min-height: 0; }
-.cinema-caption { position: relative; order: -1; inset: auto; max-width: none;
-  padding: 16px 24px; background: #1d281f; border-bottom: 1px solid #66705a; }
 .cinema-caption h1 { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
 .cinema-stage { position: relative; inset: auto; width: 100%; aspect-ratio: 1200 / 560; }
 .cinema-camera > svg { display: block; width: 100%; height: 100%; }
@@ -304,9 +300,12 @@
 .dossier-start-form { display: grid; gap: 12px; text-align: left; min-width: 0; }
 .dossier-start-form input[type=password] { width: 100%; max-width: 100%; min-height: 44px; }
 .dossier-start-form .consent { display: flex; gap: 10px; align-items: start; }
-@media (max-width: 760px) {
-  .cinema-caption { inset: auto; padding: 14px 16px; }
-
-}
 
 .cinema-stage:has([data-rig-scene][data-layout=portrait]) { aspect-ratio: 760 / 560; }
+
+/* Reaction/counter captions also need their own row: a large-type reaction
+   must not climb from the bottom of a short mobile canvas over a face. */
+.cinema-reaction, .cinema-counter-cue {
+  position:static; inset:auto; max-width:none; margin:0; padding:12px 20px;
+  border-top:1px solid #625644; background:#22271e; overflow-wrap:anywhere;
+}

@@ -14,7 +14,7 @@ test('ending hands: release lowers the arms; recoil draws them in, not the same 
   }
   for (const mode of ['release', 'recoil']) {
     assert.deepEqual(samplePov(0, mode, true), samplePov(4000, mode, true));
-    assert.deepEqual(samplePov(PERFORMANCE_MS, mode), samplePov(PERFORMANCE_MS + 1000, mode));
+    assert.deepEqual(samplePov(PERFORMANCE_MS, mode, false, 7000), samplePov(PERFORMANCE_MS + 1000, mode, false, 7000));
   }
 });
 
