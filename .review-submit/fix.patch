@@ -997,7 +997,7 @@ index 0000000..78d1a01
 +                worst=max(worst,abs(dx),abs(dy));self.assertLess(max(abs(dx),abs(dy)),.5,(width,key,dx,dy))
 +                hit=self.page.locator(f'[data-spot={key}]').bounding_box();self.assertGreaterEqual(hit['width'],44);self.assertGreaterEqual(hit['height'],44)
 +            report.append({'width':width,'artHeight':stage['height']})
-+        print('S1_S4_ANCHORS',json.dumps({'maxErrorPx':worst,'viewports':report}))+
++        print('S1_S4_ANCHORS',json.dumps({'maxErrorPx':worst,'viewports':report}))
 +    def test_cs_03_document_title_and_collect_button_visible_before_body_scroll(self):
 +        self.study();report=[]
 +        for w,h in SIZES:
