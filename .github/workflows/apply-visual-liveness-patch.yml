@@ -77,7 +77,6 @@ jobs:
           git diff --check --cached
       - name: Node and build regression
         run: |
-          npm ci
           npm run check
           npm test
           npm run build
