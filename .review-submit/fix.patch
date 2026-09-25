@@ -1,0 +1,1243 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 0e614a1..d9b2bfb 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -37,6 +37,12 @@ jobs:
+           python-version: '3.13'
+       - run: python -m pip install -r tests/e2e/requirements.txt
+       - run: python -m playwright install --with-deps chromium
++      - name: C1-C5 and S1-S5 rendered long holds and exact viewport geometry
++        run: python tests/e2e/visual_review.py
++      - name: Visual review with the isolated API bridge
++        run: python tests/e2e/visual_review.py
++        env:
++          VERDICT_OFFLINE_BRIDGE: '1'
+       - name: Normal browser navigation and tab-storage recovery
+         run: python tests/e2e/smoke.py
+       - name: Response-loss injection and idempotent retry
+diff --git a/docs/CHARACTER_ANIMATION.md b/docs/CHARACTER_ANIMATION.md
+index 59d94de..88f87bb 100644
+--- a/docs/CHARACTER_ANIMATION.md
++++ b/docs/CHARACTER_ANIMATION.md
+@@ -35,7 +35,7 @@ Rochester 的立场不可改变；动作根据真实的引用或反制上下文
+ 
+ `PERFORMANCE_MS = 4800` 只定义标准化关键帧采样域，**不是所有短句都等待 4.8 秒**。普通对话按字数取 1.2–4.2 秒；调查 3.6 秒，Lens 2.2 秒，反制 2.8 秒，结局 4.2 秒。渲染器把当前片段时间归一化后采样完整动作。
+ 
+-仍由 `CinemaDirector` 持有唯一 RAF。自动推进同时满足动作时长与正文/引用的阅读时间；短句不再被固定 4.8 秒阻塞。手动结束后没有循环空跑。暂停、减少动态、抽屉、引文、后台和网络忙态优先。ResizeObserver 只重排构图，没有另一条动画时钟，销毁时断开。
++仍由 `CinemaDirector` 持有唯一 RAF。自动推进同时满足动作时长与正文/引用的阅读时间；短句不再被固定 4.8 秒阻塞。有限语义动作结束后，当前镜头中的呼吸、发丝和衣摆继续使用独立环境时间；手动停留不推进台词或游戏。结束本段/进入行动边界后停止 RAF。详见 `VISUAL_LIVENESS_REVIEW.md`。暂停、减少动态、抽屉、引文、后台和网络忙态优先。ResizeObserver 只重排构图，没有另一条动画时钟，销毁时断开。
+ 
+ `motionShot/motionMs` 仍只在本标签页保存，按实际片段时长限制，旧游标可读取。表现层不调用模型、不改存档、不提前播放未知结果。
+ 
+diff --git a/docs/VISUAL_LIVENESS_REVIEW.md b/docs/VISUAL_LIVENESS_REVIEW.md
+new file mode 100644
+index 0000000..1756894
+--- /dev/null
++++ b/docs/VISUAL_LIVENESS_REVIEW.md
+@@ -0,0 +1,80 @@
++# C1–C5 / S1–S5：镜头生命感与书房可用性修复
++
++基线：`cb38c2c54c68bd870502d642931f74b960aadb10`（PR11 合并后）。修复版标识：`2026.09.25.1`。
++这是视觉、交互和相应回归修复，不重新设计证词、Lens、反制、行动计数、四天三晚或三结局。
++
++## 复现范围
++
++用户报告中的 234 镜通关日志及其测量脚本没有随本轮提供，不能声称复现了同一条路线或完全相同的统计数字。代码基线通过文件树 `6624fef1714017ba27ab29c48b7e5293f16ae3bf` 与远程 main 核对一致。
++
++本地 Chromium 无法正常导航到测试来源（ERR_BLOCKED_BY_ADMINISTRATOR），故本地使用仓库已有 Offline-Bridge：真实 DOM/CSS/浏览器与本地 HTTP 服务，不能代替正常来源的 cookie、刷新或 CSP 验证。工作流已在本地加入正常来源与桥接两种模式的回归，但本轮 GitHub 写入调用被安全检查拦截：没有生成代码提交或 PR，也没有触发本次修复的 GitHub CI。因此正常来源的结果仍未验证，不能用桥接结果代替。
++
++在同一浏览器/字体环境的基线副本动态确认：
++
++| 视口 | 写字台圆徽相对锚点水平误差 | 走廊按钮底边 | 笔记按钮底边 | 文书收取按钮初始底边 |
++| --- | ---: | ---: | ---: | ---: |
++| 1440×900 | −51.969 px | 1237.34 | 1126.55 | 841.34 |
++| 390×844 | −0.002 px | 1309.36 | 1138.97 | 1063.38 |
++| 360×640 | −0.014 px | 1361.36 | 1190.97 | 1125.75 |
++| 320×640 | −0.005 px | 1447.75 | 1277.36 | 1268.61 |
++
++数值受字体及字体回退影响，和用户报告不必相同，但桌面标签拉偏圆徽、入口按钮低于首屏、手机文书主按钮不在视口内均可复现。320px 基线画面宽高比为 1.987，而坐标按 2.540 的美术横带定义。
++
++## 修复与边界
++
++| 编号 | 实现 |
++| --- | --- |
++| C1 | 分离有限语义动作 `performanceMs` 和持续环境动作 `ambientMs`。手动停留、长旁白中呼吸/发丝/衣摆持续；不重播一次性写字、指责或拒签动作。环境时钟跨镜头延续，不再每次切镜等 0.68 秒；渲染环境采样桶为 16ms。仍只有 CinemaDirector 的一条 RAF；暂停、减少动态、后台、抽屉、引文阅读、网络忙态、行动边界和卸载停止。 |
++| C2 | 服务器为新消息写入可选 `onStage` 快照，从当时的在场安排、已确认角色和明确的开场 cue 取得；不从模型散文解析登场，也不借用最终状态重写历史。玛丽的阁楼镜头、仆人走廊镜头不再空场；没有其他人在场时显示 Bertha 第一人称静候双手。物证阅读叠加手部，不清空原在场角色。成功结局保留客厅人物；逃离只带实际帮助者；火结局转阁楼 POV。 |
++| C3 | 头部轮廓、头发和五官共用有限侧转及缩短投影，五官只保留小幅表面偏移；yaw 限定 ±32°。眼镜缩回脸宽，五官绘制限制在真实脸部轮廓中，不再把面具整体移出颅骨。仍保留看门口及回看玩家的动作。 |
++| C4 | 按角色 seed 和时间槽散列产生不同眨眼时间及持续时间。每帧纯函数，无 Math.random、无新计时器；恢复/回放可重现。 |
++| C5 | 标题/字幕、Lens 提示和反制提示都放在画面外的正常文档流；长字和 200% 字体撑开文字区域而不压住头部。 |
++| S1 | 锚定的按钮固定 44×44，圆徽中心就是百分比锚点；文本标签绝对定位到按钮旁，不参与居中宽度。760px 断点隐藏标签不会改变圆徽相对美术的锚点。 |
++| S2 | 走廊、笔记及键盘说明提前至书房标题后、画面前，DOM 顺序和视觉顺序一致；不缩小正文，不以隐藏原文换首屏。 |
++| S3 | 原生文书 dialog 使用 header / minmax(0,1fr) 内容 / footer 三行；仅中间正文滚动。标题首次聚焦，收取与放回按钮始终在独立底栏，不覆盖正文。 |
++| S4 | 删除小屏舞台 min-height:150px；按 1536/604.8 横带同比例显示，原 jpg 和裁切方式不变，44px 触区保留。 |
++| S5 | 当前远程 main 没有用户提到的 `.study-dialog*` 或 `.stage dialog.study-document` 规则，未声称删除不存在的代码。新样式直接匹配挂在 #app 的 `.study-document`；静态检查和实际计算样式/滚动/按钮几何共同验证。 |
++
++`onStage` 是表现元数据，不增加问话权限、证词、行动或材料。它只允许四个已知 NPC ID、无重复；旧 schemaVersion1 无此字段仍通过。旧记录只延续同一场景已确认的说话人/对象，不根据任意文字猜出场。旧存档若原来没有角色元数据和已确认发言，就保留保守的第一人称画面，而不是伪造历史到场。
++
++原作者书房资产、16 个归档文件、文书内容及 documentEdition 保持原样。服务器新增的是表现快照，不运行数据库迁移。环境游标仅存在既有浏览器播放游标内，不进入行动状态或模型判断。
++
++## 新回归与测量
++
++新增 `tests/visual-liveness.test.mjs` 的 12 项测试、`tests/e2e/visual_review.py` 的 9 项场景。全部旧测试保留；对“整个人物必须在动作结束后冻结”的旧断言明确改为“固定环境时间时，一次性动作已收束；环境时间推进时基础姿态仍变化”。暂停/结束后的零 RAF 断言保留。侧转旧的 >45° 断言改为受支持的 26–32°，仍检验回望、五官空间约束与实际轮廓移动。新增命令栏后相应调整 Tab 顺序，未删掉键盘断言。
++
++本地实测（桥接模式，非外部用户探针）：
++
++- 292/292 Node 测试通过，0 失败/0 跳过；58 个 JS 模块检查与构建通过。
++- 每个角色 0–30 秒、60Hz 取样的基础关节（不算眨眼）没有静止尾段。实际 SVG 0–680ms 的 41 帧、5–30s 的 1500 帧采样均为 0 次连续相同关节变换；这是姿态采样，不是声称所有设备实帧率都达到 60fps。
++- 实际导演的 30 秒手动时钟测试始终只有 1 条待执行 RAF，镜头、存档、行动不变；一次性动作时间保持终点。真实页面手动停留 6.5 秒后呼吸仍变，暂停后停止。
++- 本次独立四天引擎路线产生 59 镜：`listen:22, write:6, pov-plead:7, hesitate:6, pov-rest:3, pov-read:15`；无身体且无 POV 为 0。该路线包含物证及预览模式问话，不是用户那条 234 镜日志，也不宣称验证真实模型的所有散文。
++- 52,844 次作者动作 yaw 采样最大 32°。实际 SVG 四角色共 504 次检查，五官组超出脸宽最大 0px，且头部轮廓确实移动；另有脸部路径裁切保护。
++- 九个画面宽度（320 到 1440，包括 759/760/761）所有热点中心相对美术锚点最大偏差 0.016px；保留 44px 触区。
++- 1440×900、1280×720、1024×768、768×1024、390×844、360×640、320×640：走廊/笔记/说明均在未滚动首屏。走廊按钮底边在桌面 325.8px，390px 手机 351.5px，360px 手机 403.5px。
++- 同七个视口下文书标题、正文标题和收取按钮初始即在视口内；390×844 按钮底边 821px，360×640 为 617px。滚动正文后头尾按钮位置不变，并以 elementFromPoint 检查实际可点击，不只检查 display/visibility。
++- 八个宽度 × 两种字体尺寸 × 五类镜头 × 四个动作时间的标题/Lens/反制提示与所有头部最大重叠为 0px²。
++
++截图输出在 `test-results/screenshots/visual-*.png`，不会覆盖已归档参考图。工作流配置包含新视觉套件和既有七组 Normal/Bridge 回归，尚未在 GitHub 上运行。
++
++本地完整 Offline-Bridge 结果：
++
++| 套件 | 通过 | 模式跳过 |
++| --- | ---: | ---: |
++| smoke | 19 | 5 |
++| animation | 19 | 5 |
++| playback_review | 11 | 1 |
++| story_alignment | 8 | 1 |
++| character_animation | 10 | 0 |
++| stage_review | 10 | 3 |
++| day1_study | 13 | 3 |
++| visual_review（新增） | 9 | 0 |
++| 合计 | **99** | **18** |
++
++这 18 项需要正常浏览器来源或特定模式的测试没有在本轮本地执行，不能标为通过。上轮 PR11 的 CI 结果也不作为本轮新代码的验收结果。
++
++## 使用
++
++交付为基于上述基线的补丁和 22 个变更文件，尚未提交到 GitHub。最后读取的远程 main 仍为 `cb38c2c54c68bd870502d642931f74b960aadb10`；没有为本轮修复生成 GitHub commit 或 PR。
++
++应用补丁前保存本地修改，并在独立修复分支检查补丁。试用界面/服务版本需同时为 `2026.09.25.1`；不需要删存档。`npm run build` 会重建 dist，运行数据和配置必须先备份到 dist 外。应用和提交不等于部署，不自动修改 main 或启动/替换生产服务。
+diff --git a/public/app.mjs b/public/app.mjs
+index 78c7879..aaef061 100644
+--- a/public/app.mjs
++++ b/public/app.mjs
+@@ -268,6 +268,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
+     if (!busy) {
+       focusElement(documentDialog.querySelector('#study-document-title'), true);
+       documentDialog.scrollTop = 0;
++      documentDialog.querySelector('.study-document-body').scrollTop = 0;
+     }
+   }
+   if (!busy && !documentDialog) {
+diff --git a/public/character-motion.mjs b/public/character-motion.mjs
+index 3a30ac8..226c172 100644
+--- a/public/character-motion.mjs
++++ b/public/character-motion.mjs
+@@ -9,7 +9,7 @@ export const ACTORS = Object.freeze({
+ export const CLIPS = Object.freeze(['listen', 'speak', 'write', 'think', 'reassure', 'accuse', 'recoil', 'testify', 'refuse', 'hesitate', 'quote']);
+ // Canonical keyframe time, not a mandatory wait for every utterance.
+ export const PERFORMANCE_MS = 4800;
+-export const POV_MODES = Object.freeze(['plead', 'read', 'release', 'recoil']);
++export const POV_MODES = Object.freeze(['plead', 'read', 'release', 'recoil', 'rest']);
+ export function durationFor(shot = {}) {
+   if (shot.ending) return 4200;
+   if (shot.kind === 'discovery') return 3600;
+@@ -35,6 +35,23 @@ export function mouthFor(text, revealed, speaking) {
+   if (/[eiEI]/u.test(c)) return 'wide';
+   return ['open', 'wide', 'round', 'small'][c.codePointAt(0) % 4];
+ }
++/** Presence is recorded by the server, independently of who is speaking.
++ * Unmarked legacy shots use only established speakers/targets and parlor blocking;
++ * never infer an arrival from arbitrary model prose or the final NPC state. */
++function stageIds(shot) {
++  if (shot.ending === 'fire') return [];
++  if (shot.ending === 'escape') {
++    const helpers = Array.isArray(shot.onStage) ? shot.onStage : Array.isArray(shot.helpers) ? shot.helpers : [];
++    return [...new Set(helpers.filter(id => ['mary', 'servant'].includes(id)))];
++  }
++  if (Array.isArray(shot.onStage)) return [...new Set(shot.onStage.filter(id => Object.hasOwn(ACTORS, id)))];
++  const id = Object.hasOwn(ACTORS, shot.speaker) ? shot.speaker : null;
++  if (shot.ending === 'proof') return ['rochester', 'doctor'];
++  const present = shot.location === 'parlor' ? ['rochester', 'doctor'] : [];
++  if (id && !present.includes(id)) present.push(id);
++  if (shot.kind === 'player' && Object.hasOwn(ACTORS, shot.target) && !present.includes(shot.target)) present.push(shot.target);
++  return present;
++}
+ /** Only shot.kind / historical Lens / committed ending choose the clip. Model
+  * prose is never evaluated as code, and its stage directions cannot issue cues. */
+ export function performanceFor(shot = {}) {
+@@ -46,24 +63,43 @@ export function performanceFor(shot = {}) {
+   if (shot.kind === 'discovery') return { id: 'bertha', clip: null, emotion: 'curious', prop: shot.objectId === 'mother-journal' ? 'diary' : 'document', pov: 'read' };
+   if (shot.kind === 'counter') return { id: 'rochester', clip: 'accuse', emotion: 'stern', prop: null, pov: null };
+   if (shot.kind === 'lens') return { id, clip: lens === 'lucid' ? 'reassure' : lens === 'doubt' ? 'think' : 'recoil', emotion: lens === 'lucid' ? 'warm' : lens === 'doubt' ? 'curious' : 'worried', prop: null, pov: null };
+-  if (id === 'bertha') return { id, clip: null, emotion: 'resolved', prop: null, pov: shot.kind === 'player' ? 'plead' : null };
++  if (id === 'bertha') {
++    if (shot.kind === 'player') return { id, clip: null, emotion: 'resolved', prop: null, pov: 'plead' };
++    const present = stageIds(shot);
++    const observer = present.includes('doctor') ? 'doctor' : present[0];
++    // Narration is not NPC speech: silent breathing/listening, not lip sync.
++    return observer ? { id: observer, clip: 'listen', emotion: 'neutral', prop: null, pov: null }
++      : { id, clip: null, emotion: 'neutral', prop: null, pov: 'rest' };
++  }
+   if (id === 'doctor') return { id, clip: lens === 'madness' ? 'write' : lens === 'doubt' ? 'think' : 'reassure', emotion: lens === 'madness' ? 'stern' : lens === 'doubt' ? 'curious' : 'warm', prop: lens === 'madness' ? 'notebook' : null, pov: null };
+   if (id === 'rochester') return { id, clip: shot.quotes?.length ? 'quote' : 'speak', emotion: 'stern', prop: null, pov: null };
+   return { id, clip: lens === 'madness' ? 'hesitate' : lens === 'doubt' ? 'testify' : 'reassure', emotion: lens === 'madness' ? 'worried' : lens === 'doubt' ? 'curious' : 'warm', prop: null, pov: null };
+ }
+ export function castFor(shot = {}) {
+-  const performance = performanceFor(shot);
+-  // Bertha stays the first-person player; her arms replace a third-person body.
+-  if (shot.ending || shot.kind === 'discovery') return performance.id === 'doctor' ? [{ id: 'doctor', x: 705, lead: true }] : [];
+-  const id = performance.id;
+-  if (shot.location === 'memory') return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
+-  if (shot.location === 'parlor') {
+-    // Stable blocking: changing speaker must not teleport both bodies.
+-    const cast = [{ id: 'rochester', x: 260, lead: id === 'rochester' }, { id: 'doctor', x: 940, lead: id === 'doctor' || id === 'bertha' }];
+-    if (!['bertha', 'doctor', 'rochester'].includes(id)) cast.push({ id, x: 600, lead: true });
+-    return cast;
+-  }
+-  return id === 'bertha' ? [] : [{ id, x: 640, lead: true }];
++  const plan = performanceFor(shot), ids = stageIds(shot);
++  // Discovery overlays hands/paper; it does not erase people in the room.
++  // Proof stays in the parlor. Escape/fire have their own explicit exit cast.
++  const parlor = shot.location === 'parlor' && !['escape', 'fire'].includes(shot.ending);
++  return ids.map((id, i) => ({ id, lead: id === plan.id,
++    x: parlor ? (id === 'rochester' ? 260 : id === 'doctor' ? 940 :
++      ids.includes('mary') && ids.includes('servant') ? (id === 'mary' ? 460 : 730) : 600)
++      : ids.length === 1 ? 640 : 600 + (i - (ids.length - 1) / 2) * 340 }));
++}
++/** Seeded, O(1), non-periodic blink timing. A slot has exactly one event, but
++ * its centre and duration vary by actor and slot. No random calls/extra clocks. */
++function motionNoise(index, seed) {
++  let n = Math.imul((index | 0) ^ Math.imul(seed, 0x45d9f3b), 0x27d4eb2d);
++  n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
++  return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
++}
++export function blinkAt(ms, seed = 3) {
++  const clock = Math.max(0, Number.isFinite(ms) ? ms : 0);
++  const slot = Math.floor(clock / 3000);
++  const centre = (slot + .2 + .6 * motionNoise(slot, seed)) * 3000;
++  const length = 150 + 65 * motionNoise(slot, seed + 23);
++  const phase = (clock - centre) / length;
++  return phase < -.35 || phase > .65 ? 1 :
++    phase < 0 ? 1 - .92 * ease((phase + .35) / .35) : .08 + .92 * ease(phase / .65);
+ }
+ /** Two linked bones, down-axis angles in degrees; clamps unreachable targets. */
+ export function solveArm(dx, dy, bend = 1, a = 72, b = 68) {
+@@ -74,13 +110,15 @@ export function solveArm(dx, dy, bend = 1, a = 72, b = 68) {
+   return { upper: (target-sign*beta)*180/Math.PI,
+     lower: sign*Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1))*180/Math.PI };
+ }
+-export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion = 'neutral', entering = true, reduced = false } = {}) {
++export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion = 'neutral', entering = true, reduced = false, ambientMs = ms } = {}) {
+   if (!CLIPS.includes(clip)) clip = 'listen';
+   const profile = ACTORS[actor] || ACTORS.doctor;
+   const t = (reduced ? 2200 : clamp(ms, 0, PERFORMANCE_MS)) / 1000;
+   const settle = 1 - ease((t - 4.05) / .75);
+   const start = ease((t - .68) / .45);
+-  const alive = reduced ? 0 : start * settle;
++  const alive = reduced ? 0 : start * settle; // Finite semantic gesture only.
++  const life = reduced ? 2.2 : Math.max(0, Number.isFinite(ambientMs) ? ambientMs : 0) / 1000;
++  const idle = reduced ? 0 : 1;
+   const gesture = reduced ? 1 : keys(t, [[0, 0], [.65, 0], [1.25, 1], [3.4, 1], [4.8, 0]]);
+   const walk = entering && !reduced ? 1 - ease(t / .72) : 0;
+   const stride = Math.sin(t * Math.PI * 5) * walk;
+@@ -92,12 +130,14 @@ export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion
+   p.shinL = Math.max(0, -stride) * 28; p.shinR = Math.max(0, stride) * 28;
+   p.footL = -p.thighL - p.shinL; p.footR = -p.thighR - p.shinR;
+   p.upperL += -16 * stride; p.upperR += 16 * stride;
+-  p.body = .9 * Math.sin(t * 2 + profile.seed) * alive;
+-  p.head = -1.4 * Math.sin(t * 1.7) * alive;
+-  p.hair = Math.sin(t * 3 + .6) * 2 * alive;
+-  p.hem = 3 * stride + Math.sin(t * 2 - .7) * alive;
+-  const blink = ((t + profile.seed * .13) % 2.75);
+-  p.eye = reduced ? 1 : blink > 1.95 && blink < 2.12 ? .08 + .92 * Math.abs((blink - 2.035) / .085) : 1;
++  // Ambient time is NOT clamped to the 4.8s gesture. It advances for the full
++  // visible shot (including manual holds) and survives cuts in the director.
++  p.y += .65 * Math.sin(life * 1.65 + profile.seed) * idle;
++  p.body = (.9 * Math.sin(life * 1.65 + profile.seed) + .2 * Math.sin(life * .63)) * idle;
++  p.head = -1.4 * Math.sin(life * 1.31 + profile.seed * .4) * idle;
++  p.hair = Math.sin(life * 2.73 + profile.seed * .6) * 2 * idle;
++  p.hem = 3 * stride + Math.sin(life * 1.77 + profile.seed * .3) * idle;
++  p.eye = reduced ? 1 : blinkAt(ambientMs, profile.seed);
+   p.brow = ({ stern: -9, worried: 10, curious: 5, warm: -1, sad: 12, resolved: -3 })[emotion] || 0;
+   p.gaze = actor === 'rochester' ? 2 : -2;
+   const g = gesture, beat = Math.sin((t - 1) * 6) * alive;
+@@ -131,23 +171,29 @@ export function samplePose(clip = 'listen', ms = 0, { actor = 'doctor', emotion
+       p.upperL += 2*g; p.lowerL += 2*g; p.upperR -= 2*g; p.lowerR -= 2*g;
+ 
+   }
++  // Limit yaw to the supported three-quarter drawing rather than sliding an
++  // unbounded facial mask outside a front-facing skull.
++  p.headYaw = clamp(p.headYaw, -32, 32);
+   // Reduced motion is a meaningful static key pose, not a blank/hidden actor.
+   if (reduced) { p.x = 0; p.y = 0; p.thighL = p.thighR = p.shinL = p.shinR = p.footL = p.footR = p.hair = p.hem = 0; }
+   return p;
+ }
+-export function samplePov(ms, mode = 'plead', reduced = false) {
++export function samplePov(ms, mode = 'plead', reduced = false, ambientMs = ms) {
+   const t = (reduced ? 2200 : clamp(ms, 0, PERFORMANCE_MS)) / 1000;
++  const life = reduced ? 2.2 : Math.max(0, Number.isFinite(ambientMs) ? ambientMs : 0) / 1000;
++  const breath = reduced ? 0 : Math.sin(life * 1.65 + .8) * 1.4;
++  if (mode === 'rest') return { lift: 32 + breath, inset: -8, tilt: 0, page: 0, wrist: 5 + breath * .3 };
+   // Ending actions need different geometry, not merely different data labels.
+   if (mode === 'release') {
+     const lower = reduced ? 1 : ease((t - .7) / 2.7);
+-    return { lift: -35 + 170*lower, inset: 20 - 15*lower, tilt: 0, page: 0, wrist: -12 + 20*lower };
++    return { lift: -35 + 170*lower + breath, inset: 20 - 15*lower, tilt: 0, page: 0, wrist: -12 + 20*lower };
+   }
+   if (mode === 'recoil') {
+     const drawBack = reduced ? 1 : keys(t, [[0,0],[.3,0],[1.05,1],[3.6,1],[4.8,.88]]);
+-    return { lift: 85 - 76*drawBack, inset: 62*drawBack, tilt: 0, page: 0, wrist: 32*drawBack };
++    return { lift: 85 - 76*drawBack + breath, inset: 62*drawBack, tilt: 0, page: 0, wrist: 32*drawBack };
+   }
+   const raise = reduced ? 1 : keys(t, [[0,0],[.35,0],[1.15,1],[3.9,1],[4.8,.86]]);
+-  return { lift: 105*(1-raise), inset: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
++  return { lift: 105*(1-raise) + breath, inset: mode === 'read' ? 0 : 35*raise, tilt: mode === 'read' ? -4*raise : -16*raise,
+     page: mode === 'read' ? (reduced ? 0 : 155*keys(t,[[0,0],[1.65,0],[2.75,1],[3.2,1],[3.7,0]])) : 0,
+     wrist: mode === 'read' ? -8*raise : -24*raise };
+ }
+diff --git a/public/character-stage.mjs b/public/character-stage.mjs
+index 6f83013..3f813f4 100644
+--- a/public/character-stage.mjs
++++ b/public/character-stage.mjs
+@@ -33,17 +33,20 @@ function leg(side, profile) {
+     </g></g>
+   </g></g>`;
+ }
+-function face(profile, id) {
++function face(profile, id, prefix) {
++  const clipId = `${prefix}-${id}-face`;
+   const female = profile.female, old = ['doctor','servant'].includes(id);
+   return `<g transform="translate(0 111)"><g data-bone="head">
+     <g transform="translate(0 -64)">
+-      <g data-bone="hair">${path(female ? 'M-34-9Q-43-51 0-56Q44-47 36 8L44 88Q8 100-40 77Z' : 'M-34-12Q-39-52 1-56Q38-53 36-10L29 19-29 19Z',profile.hair)}</g>
+       <path d="M-12 36L-13 70 0 80 15 69 12 35Z" fill="${profile.skin}"/>
++      <g data-face="skull">
++      <g data-bone="hair">${path(female ? 'M-34-9Q-43-51 0-56Q44-47 36 8L44 88Q8 100-40 77Z' : 'M-34-12Q-39-52 1-56Q38-53 36-10L29 19-29 19Z',profile.hair)}</g>
+       <ellipse cx="-33" cy="10" rx="5" ry="12" fill="${profile.skin}"/><ellipse cx="33" cy="10" rx="5" ry="12" fill="${profile.skin}"/>
+-      ${path('M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z',profile.skin,'stroke="#806653" stroke-width="1.3"')}
++      ${path('M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z',profile.skin,'data-face-outline stroke="#806653" stroke-width="1.3"')}
+       ${path('M-30-24Q-25-55 0-52Q34-52 34-11L27-17 22-31Q-2-27-14-42Q-15-27-30-24Z',profile.hair)}
+       ${path('M21-29L27-10 25 22Q19 42 2 48Q17 48 26 27L30-16Z','#846b55','opacity=".35"')}
+-      <g data-face="turn">
++      <defs><clipPath id="${clipId}"><path d="M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z"/></clipPath></defs>
++      <g clip-path="url(#${clipId})"><g data-face="turn">
+         <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5"><path data-face="eyeL" d="M-25 2q11-10 19 0-9 8-19 0Z"/><path data-face="eyeR" d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
+           <g data-face="gaze" fill="#34433a"><ellipse data-face="pupilL" cx="-15" cy="2" rx="3.3" ry="4.5"/><ellipse data-face="pupilR" cx="16" cy="2" rx="3.3" ry="4.5"/></g>
+           <g fill="#eee8d4"><circle cx="-14" cy=".7" r="1"/><circle cx="17" cy=".7" r="1"/></g>
+@@ -53,9 +56,10 @@ function face(profile, id) {
+         <path data-face="mouth" d="M-9 33Q0 37 9 33" fill="none" stroke="#805747" stroke-width="1.8" stroke-linejoin="round"/>
+         <path d="M-4 43q5 2 9-1" fill="none" stroke="#96775d" stroke-width=".8"/>
+         ${old ? '<g stroke="#8a715d" fill="none" stroke-width=".8"><path d="M-26 12l5 9m45-9-5 9M-18 24l-3 13m39-13 3 13M-16-17q15-5 31 0"/></g>' : ''}
+-        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3m-31-2-5-5m65 5 4-5"/></g>' : ''}
+-      </g>
++        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3M-29 1l-1-3M30 1v-3"/></g>' : ''}
++      </g></g>
+       ${id === 'servant' ? path('M-33-28Q-28-59 0-60Q27-58 34-28L26-31Q0-48-27-30Z','#d7d0b9','stroke="#8f917d" stroke-width="2"') : ''}
++      </g>
+     </g>
+   </g></g>`;
+ }
+@@ -74,7 +78,7 @@ export function actorView(id, slot = {}) {
+         ${path(female ? 'M-30 119L-4 136 0 148 5 135 32 119 15 112 0 122-15 112Z' : 'M-14 111L0 124 14 111 21 130 5 142 0 132-5 142-21 130Z','#ddd3b9')}
+         ${!female ? '<path d="M-10 128L0 135 10 128V143L0 137-10 143Z" fill="#2a302a"/><path d="M-34 127L-20 191-32 185-8 231M33 127L21 184 32 180 8 232" fill="none" stroke="#97a49a" stroke-width="1.5"/><g fill="#c7b88d"><circle cy="166" r="2"/><circle cy="186" r="2"/><circle cy="207" r="2"/></g>' : `<path d="M-25 241H25V252H-25Z" fill="${p.trim}"/><circle cy="246" r="4" fill="#ac9563"/>`}
+         ${id === 'servant' ? path('M-19 170H19L31 245H-31Z','#c2bba1','stroke="#e1d8b9" stroke-width="1"') : ''}
+-        ${face(p,id)}${arm('R',p)}
++        ${face(p,id, /^rig-[a-z0-9]+$/.test(slot.prefix) ? slot.prefix : 'rig-actor')}${arm('R',p)}
+       </g></g></g>
+     </g>
+   </g>`;
+@@ -109,7 +113,7 @@ export function characterStageView(shot = {}) {
+   const prefix = `rig-${hash.toString(36)}`;
+   return `<svg data-rig-scene="true" data-performance="${plan.clip || (plan.pov ? 'pov-'+plan.pov : 'quiet')}" data-duration="${durationFor(shot)}" viewBox="0 0 1200 560" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+     <g data-room>${roomView(loc,shot.phase === 'night' || shot.ending === 'fire',prefix)}</g>
+-    <g data-cast>${castFor(shot).map(slot=>actorView(slot.id,slot)).join('')}</g>${povView(plan.pov)}
++    <g data-cast>${castFor(shot).map(slot=>actorView(slot.id,{...slot,prefix})).join('')}</g>${povView(plan.pov)}
+   </svg>`;
+ }
+ const MOUTHS = Object.freeze({
+@@ -159,37 +163,42 @@ export class CharacterStage {
+     const slots=castFor(this.shot);
+     for(const a of this.actors){
+       const slot=slots.find(s=>s.id===a.id);
+-      const ensemble=this.shot.location==='parlor' && !this.shot.ending;
++      const ensemble=this.shot.location==='parlor' && !['fire','escape'].includes(this.shot.ending);
+       const side=ensemble && ['doctor','rochester'].includes(a.id);
+       // Farther side actors and a foreground witness form separate depth planes.
+       // The same slots survive speaker changes; no animated camera crop.
+-      const x=ensemble ? width/2+(slot.x-600)*(narrow?.74:1) : width/2;
+-      const scale=side?(narrow?.72:.84):.99;
++      const x=width/2+(!ensemble && slots.length===1 ? 0 : slot.x-600)*(narrow?.74:1);
++      const scale=side?(narrow?.72:.84):this.actors.length>3?.76:.99;
+       const y=side?(narrow?142:86):92;
+       a.el.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
+       a.el.dataset.depth=side?'back':'front';
+     }
+   }
+-  paint(ms,{speaking=false,revealed=0,reduced=false}={}) {
++  paint(ms,{speaking=false,revealed=0,reduced=false,ambientMs=ms}={}) {
+     if(!this.svg) return;
++    ambientMs=Math.max(0,Number.isFinite(ambientMs)?ambientMs:0);
+     ms=clamp(ms,0,this.duration);
+     const phase=ms/this.duration*PERFORMANCE_MS;
+-    const signature=`${ms===this.duration?'end':Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}`;
++    const signature=`${ms===this.duration?'end':Math.floor(ms/24)}:${speaking}:${revealed}:${reduced}:${reduced?'still':Math.floor(ambientMs/16)}`;
+     if(signature===this.last)return; this.last=signature;
+     this.svg.dataset.motionTime=String(Math.round(ms));
++    this.svg.dataset.ambientTime=String(Math.round(ambientMs));
+     for(const a of this.actors){
+       const principal=a.id===this.plan.id;
+-      const p=samplePose(principal?this.plan.clip:'listen',phase,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
++      const p=samplePose(principal?this.plan.clip:'listen',phase,{actor:a.id,emotion:principal?this.plan.emotion:'neutral',reduced,ambientMs,entering:this.shot.part===0 && (this.enteringActors===null || this.enteringActors.includes(a.id))});
+       const b=a.bones, f=a.faces;
+       b.root.setAttribute('transform',`translate(${p.x.toFixed(3)} ${p.y.toFixed(3)})`);
+       for(const name of ['body','head','upperL','lowerL','handL','upperR','lowerR','handR','thighL','shinL','footL','thighR','shinR','footR','hair','hem'])b[name]?.setAttribute('transform',rot(p[name]));
+       b.body.setAttribute('transform',`${rot(p.body)} scale(${Math.cos(p.turn*Math.PI/180).toFixed(3)} 1)`);
+-      const yaw=p.headYaw || p.turn, shift=Math.sin(yaw*Math.PI/180)*18;
++      const yaw=clamp(p.headYaw || p.turn,-32,32), turn=Math.sin(yaw*Math.PI/180), shift=turn*3;
++      // Skull, hair, outline and features share the head turn. Features also
++      // foreshorten on the face surface; the silhouette clips any edge strokes.
++      f.skull.setAttribute('transform',`translate(${(turn*4).toFixed(3)} 0) scale(${(1-Math.abs(turn)*.16).toFixed(3)} 1)`);
+       a.el.dataset.headYaw=yaw.toFixed(2);
+-      f.turn.setAttribute('transform',`translate(${shift.toFixed(3)} 0)`);
++      f.turn.setAttribute('transform',`translate(${shift.toFixed(3)} 0) scale(${(1-Math.abs(turn)*.26).toFixed(3)} 1)`);
+       for(const side of ['L','R']){
+         const far=(yaw>0 && side==='L') || (yaw<0 && side==='R');
+-        const opacity=far?Math.max(.12,1-Math.abs(yaw)/58):1;
++        const opacity=far?1-Math.abs(turn)*.65:1;
+         f['eye'+side].setAttribute('opacity',opacity);
+         f['pupil'+side].setAttribute('opacity',opacity);
+       }
+@@ -203,7 +212,7 @@ export class CharacterStage {
+       a.el.setAttribute('opacity',a.lead?'1':'.73');
+     }
+     if(this.pov){
+-      const p=samplePov(phase,this.plan.pov,reduced);
++      const p=samplePov(phase,this.plan.pov,reduced,ambientMs);
+       this.pov.setAttribute('transform',`translate(0 ${p.lift.toFixed(3)})`);
+       this.wrists.forEach((w,i)=>w.setAttribute('transform',`translate(${(i?-1:1)*p.inset} 0) ${rot((i?-1:1)*p.wrist)}`));
+       if(this.page)this.page.setAttribute('transform',`scale(${Math.cos(p.page*Math.PI/180).toFixed(3)} 1)`);
+diff --git a/public/cinema-model.mjs b/public/cinema-model.mjs
+index 02a3d61..afee5a9 100644
+--- a/public/cinema-model.mjs
++++ b/public/cinema-model.mjs
+@@ -28,22 +28,37 @@ export function buildShots(state) {
+   if (!state) return [];
+   const lenses = { doctor: 'madness', mary: 'madness', servant: 'madness' };
+   const shots = [];
++  let priorScene = null, priorCast = [];
+   state.messages.forEach((message, messageIndex) => {
+     if (message.kind === 'lens' && Object.hasOwn(lenses, message.speaker)) lenses[message.speaker] = message.to;
+     // Legacy v1 messages have no location. A neutral memory stage is preferable
+     // to claiming an invented historic location; all new messages include it.
+     const location = cinemaLocations.has(message.location) ? message.location : 'memory';
++    const sceneKey = `${message.day}:${message.phase}:${location}`;
++    // Legacy records have no cast snapshot. Retain confirmed speakers/targets
++    // within the scene rather than borrowing the final state's availability.
++    const legacyCast = priorScene === sceneKey ? [...priorCast] : location === 'parlor' ? ['rochester', 'doctor'] : [];
++    for (const id of [message.speaker, message.kind === 'player' ? message.target : null]) {
++      if (cinemaActors.has(id) && id !== 'bertha' && !legacyCast.includes(id)) legacyCast.push(id);
++    }
++    const ending = state.ending && messageIndex === state.messages.length - 1 ? state.ending.id : null;
++    const onStage = ending === 'fire' ? [] : ending === 'escape' && !Array.isArray(message.onStage)
++      ? (Array.isArray(state.ending.helpers) ? state.ending.helpers.filter(id => ['mary', 'servant'].includes(id)) : [])
++      : Array.isArray(message.onStage)
++      ? [...new Set(message.onStage.filter(id => cinemaActors.has(id) && id !== 'bertha'))] : legacyCast;
++    priorScene = sceneKey; priorCast = onStage;
+     const parts = splitShots(message.text);
+     parts.forEach((text, part) => shots.push({
+       id: `${message.id}:${part}`, messageId: message.id, messageIndex, part,
+       finalDay: state.finalDay || (state.timeline ? 4 : 5), day: message.day, phase: message.phase, location, text,
+       speaker: cinemaActors.has(message.speaker) ? message.speaker : 'bertha',
++      onStage: [...onStage], target: message.target,
+       kind: message.kind, stageDirection: message.stageDirection || '',
+       lenses: { ...lenses }, from: message.from, to: message.to,
+       quotes: part === 0 ? (message.quotes || []).map(q => ({ ...q })) : [],
+       objectId: message.objectId || null, evidenceId: message.evidenceId || null,
+-      ending: state.ending && messageIndex === state.messages.length - 1 ? state.ending.id : null,
+-      sceneKey: `${message.day}:${message.phase}:${location}`,
++      ending,
++      sceneKey,
+     }));
+   });
+   return shots;
+diff --git a/public/cinema.css b/public/cinema.css
+index 5589f65..08a2117 100644
+--- a/public/cinema.css
++++ b/public/cinema.css
+@@ -10,8 +10,8 @@
+ .cinema-toolbar button:hover, .cinema-controls button:not(:disabled):hover { background: #3c392f; }
+ .cinema { overflow: hidden; border: 1px solid #625644; border-radius: 4px; background: #151713; box-shadow: 0 22px 65px #0006; }
+ #cinema-frame { position: relative; overflow: hidden; }
+-.cinema-shot { min-height: 320px; aspect-ratio: 16 / 7; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
+-.cinema-stage, .cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
++.cinema-shot { display:flex; flex-direction:column; min-height:0; aspect-ratio:auto; position: relative; isolation: isolate; background: #151713; animation: cinema-cut 500ms ease-out both; }
++.cinema-camera, .cinema-shade { position: absolute; inset: 0; overflow: hidden; }
+ .cinema-camera { transform-origin: 50% 45%; animation: none; transform: none; }
+ .cinema-ensemble, .cinema-mask { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+ .cinema-ensemble { filter: brightness(.66) saturate(.78); }
+@@ -22,7 +22,7 @@
+ .mask-doctor { mask-image: url('/assets/prologue/doctor-mask.webp'); }
+ .mask-servant { mask-image: url('/assets/prologue/servant-mask.webp'); }
+ .cinema-shade { pointer-events: none; background: linear-gradient(180deg, #10120ee6 0, #10120e35 30%, transparent 60%, #12150de6 100%), linear-gradient(90deg, #13160b55, transparent 50%); }
+-.cinema-caption { position: absolute; top: 26px; left: 32px; z-index: 4; max-width: calc(100% - 60px); color: #fbf0dc; text-shadow: 0 2px 8px #000; }
++.cinema-caption { position:static; inset:auto; max-width:none; padding:16px 24px; background:#1d281f; border-bottom:1px solid #66705a; color: #fbf0dc; text-shadow: 0 2px 8px #000; }
+ .cinema-caption p { font-size: 12px; letter-spacing: .2em; margin: 0 0 7px; }
+ .cinema-caption h1 { font-weight: 400; font-family: Georgia, 'Noto Serif SC', serif; font-size: clamp(23px, 3vw, 36px); margin: 0 0 7px; letter-spacing: .08em; }
+ .cinema-caption > span { color: #ddd0ba; font-size: 11px; letter-spacing: .13em; }
+@@ -134,8 +134,7 @@
+   .cinema-toolbar { align-items: stretch; }
+   .cinema-toolbar nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+   .cinema-toolbar button { padding: 9px 5px; font-size: 12px; }
+-  .cinema-shot { aspect-ratio: 4 / 3; min-height: 255px; }
+-  .cinema-caption { left: 17px; top: 17px; }
++  .cinema-caption { padding:14px 16px; }
+   .cinema-caption p { font-size: 11px; }
+   .cinema-actor { width: 90px; bottom: 10px; padding: 4px; }
+   .cinema-actor small { font-size: 10px; }
+@@ -292,9 +291,6 @@
+ 
+ /* Review P1/P8: headings take their own space, never the actors' safe area.
+    Full SVG composition uses meet; the renderer re-blocks for portrait widths. */
+-.cinema-shot { display: flex; flex-direction: column; aspect-ratio: auto; min-height: 0; }
+-.cinema-caption { position: relative; order: -1; inset: auto; max-width: none;
+-  padding: 16px 24px; background: #1d281f; border-bottom: 1px solid #66705a; }
+ .cinema-caption h1 { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
+ .cinema-stage { position: relative; inset: auto; width: 100%; aspect-ratio: 1200 / 560; }
+ .cinema-camera > svg { display: block; width: 100%; height: 100%; }
+@@ -304,9 +300,12 @@
+ .dossier-start-form { display: grid; gap: 12px; text-align: left; min-width: 0; }
+ .dossier-start-form input[type=password] { width: 100%; max-width: 100%; min-height: 44px; }
+ .dossier-start-form .consent { display: flex; gap: 10px; align-items: start; }
+-@media (max-width: 760px) {
+-  .cinema-caption { inset: auto; padding: 14px 16px; }
+-
+-}
+ 
+ .cinema-stage:has([data-rig-scene][data-layout=portrait]) { aspect-ratio: 760 / 560; }
++
++/* Reaction/counter captions also need their own row: a large-type reaction
++   must not climb from the bottom of a short mobile canvas over a face. */
++.cinema-reaction, .cinema-counter-cue {
++  position:static; inset:auto; max-width:none; margin:0; padding:12px 20px;
++  border-top:1px solid #625644; background:#22271e; overflow-wrap:anywhere;
++}
+diff --git a/public/cinema.mjs b/public/cinema.mjs
+index 1f27028..c244a78 100644
+--- a/public/cinema.mjs
++++ b/public/cinema.mjs
+@@ -26,8 +26,8 @@ export function frameView(shot, portrait = () => '') {
+   const actor = speaker !== 'bertha' && ['npc', 'counter', 'lens'].includes(shot.kind);
+   const effect = shot.ending ? `ending-${shot.ending}` : ['counter', 'lens', 'discovery'].includes(shot.kind) ? shot.kind : 'quiet';
+   return `<section class="cinema-shot shot-${cEscape(effect)}" data-staging="event-driven" data-shot="${cEscape(shot.id)}" data-location="${loc}" data-phase="${shot.ending === 'fire' ? 'night' : shot.phase}" data-speaker="${speaker}" data-lens="${cEscape(lens || '')}">
+-    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">${characterStageView(shot)}</div><div class="cinema-shade"></div></div>
+     <header class="cinema-caption"><p>${shot.ending ? `第${cDay[shot.day - 1]}天 · 鉴定之后 / 结局演出` : `第${cDay[shot.day - 1]}天 · ${shot.phase === 'day' ? '白昼' : '夜晚'} · ${LOCATIONS[loc]?.name || '旧记录 / 地点未记录'}`}</p><h1>${title}</h1><span>BERTHA · 我的视角</span></header>
++    <div class="cinema-stage" aria-hidden="true"><div class="cinema-camera location-${loc}">${characterStageView(shot)}</div><div class="cinema-shade"></div></div>
+     ${shot.kind === 'lens' ? `<div class="cinema-reaction"><span>我察觉到 · ${cNames[speaker]}</span><strong>${cEscape(LENS_COPY[speaker]?.[shot.from]?.label || '')} → ${cEscape(observation?.label || '')}</strong></div>` : ''}
+     ${shot.kind === 'counter' ? '<div class="cinema-counter-cue">Rochester · 另一种解释</div>' : ''}
+   </section>`;
+@@ -74,6 +74,7 @@ export class CinemaDirector {
+   cursorPersistent = true;
+   rig = null;
+   performanceMs = 0;
++  ambientMs = 0; // Presentation-only clock, shared across cuts; never game time.
+   performanceDuration = 1200;
+   performanceShot = null;
+   lastPerformance = null;
+@@ -86,7 +87,7 @@ export class CinemaDirector {
+   paintPerformance() {
+     this.rig?.paint(this.active ? this.performanceMs : this.performanceDuration, {
+       speaking: this.active && !this.playback.lineComplete && !this.paused && !this.busy && !this.suspended && !this.readingQuote && !this.win.document.hidden,
+-      revealed: this.playback.revealed, reduced: this.reduced,
++      revealed: this.playback.revealed, reduced: this.reduced, ambientMs: this.ambientMs,
+     });
+   }
+   constructor({ storage, reduced = false, window: win = globalThis.window } = {}) {
+@@ -112,6 +113,7 @@ export class CinemaDirector {
+         this.resetPerformance(this.playback.current, restore ? saved.motionMs : 0);
+       }
+       if (story !== this.playback.story) {
++        this.ambientMs = !options.fresh && saved?.story === this.playback.story && Number.isFinite(saved.ambientMs) ? Math.max(0, Math.min(86400000, saved.ambientMs)) : 0;
+         this.manualSegment = !options.fresh && saved?.story === this.playback.story && saved?.shot === this.playback.current?.id && saved?.manual === true && this.active;
+       } else if (!wasActive || !this.active) this.manualSegment = false;
+       this.elapsed = 0; this.dwell = 0; this.persist();
+@@ -121,7 +123,7 @@ export class CinemaDirector {
+   }
+   persist() {
+     if (!this.playback.story) return;
+-    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), motionShot: this.performanceShot, motionMs: Math.round(this.performanceMs), ...(this.manualSegment && this.active ? { manual: true } : {}) });
++    this.cursorPersistent = cWrite(this.storage, CURSOR_KEY, { ...this.playback.serialize(), motionShot: this.performanceShot, motionMs: Math.round(this.performanceMs), ambientMs: Math.round(this.ambientMs), ...(this.manualSegment && this.active ? { manual: true } : {}) });
+   }
+   replay({ ending = false } = {}) {
+     if (this.busy) return;
+@@ -136,7 +138,7 @@ export class CinemaDirector {
+     this.refreshAuto(); this.draw(); this.schedule();
+   }
+   clear() {
+-    this.detach(); this.playback.clear(); this.resetPerformance(); this.lastPerformance = null; this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
++    this.detach(); this.playback.clear(); this.ambientMs = 0; this.resetPerformance(); this.lastPerformance = null; this.auto = false; this.manualSegment = false; this.lastAnnounced = null;
+     try { this.storage?.removeItem(CURSOR_KEY); } catch { /* Denial is nonfatal. */ }
+   }
+   detach() {
+@@ -225,6 +227,7 @@ export class CinemaDirector {
+       const dt = this.last === null ? 0 : Math.min(100, Math.max(0, now - this.last)); this.last = now;
+       const previousMs = this.performanceMs;
+       this.performanceMs = Math.min(this.performanceDuration, this.performanceMs + dt);
++      this.ambientMs += dt;
+       this.paintPerformance();
+       if (previousMs < this.performanceDuration && this.performanceMs === this.performanceDuration) this.persist();
+       if (!this.playback.lineComplete) {
+@@ -242,7 +245,10 @@ export class CinemaDirector {
+         const wait = Math.max(1800, (this.playback.length + quoteLength) * 90);
+         if (this.dwell >= wait && this.performanceMs >= this.performanceDuration) { this.handle('next'); return; }
+       }
+-      if (!this.playback.lineComplete || this.auto || this.performanceMs < this.performanceDuration) this.schedule();
++      // Finite gestures settle, but breathing/hair/cloth continue during a
++      // visible manual hold. The single RAF still stops at action boundaries,
++      // pause, reduced motion, hidden tab, quote focus, drawer and detach.
++      this.schedule();
+     });
+   }
+   handle(action) {
+diff --git a/public/study.css b/public/study.css
+index 79d8880..b21547a 100644
+--- a/public/study.css
++++ b/public/study.css
+@@ -1,16 +1,83 @@
+-/* Adapted from day1-study@75db09b: same room art, hotspots, paper/red mark/tear.
+-   Scoped selectors, readable type, native modal, no background animation loop. */
+-.study-room{background:#171614;border:1px solid #625542;color:#f0e2cd;min-width:0;font-size:1rem;line-height:1.8}
+-.study-heading{padding:22px 28px;background:#171614}.study-heading>p:first-child{color:#e6cba4;font-size:.875rem;letter-spacing:.12em}.study-heading h1{font:clamp(1.4rem,3vw,2rem)/1.5 var(--serif);margin:5px 0 10px}.study-heading p{max-width:72ch}
+-.study-room-stage{position:relative;width:100%;aspect-ratio:1536 / 604.8;background:#171614;isolation:isolate}.study-room-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.86) saturate(.92) contrast(1.04);pointer-events:none}
+-.study-hotspot{position:absolute;z-index:1;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;min-width:44px;min-height:44px;padding:0;color:#f6ebd9;background:transparent;font-size:.875rem}
+-.study-hotspot b{display:grid;place-content:center;min-width:44px;min-height:44px;border:1px solid #e6cba4;border-radius:50%;background:#221c15;font:1rem var(--sans)}.study-hotspot span{white-space:nowrap;background:#171614;padding:3px 6px;border:1px solid #625542}.study-hotspot:focus-visible{outline:3px solid #ffe2b3;outline-offset:4px}.study-hotspot:hover b{background:#584532}
+-.study-hotspot[data-spot=desk]{left:56%;top:87%}.study-hotspot[data-spot=shelf]{left:43%;top:22%}.study-hotspot[data-spot=shelves]{left:9.5%;top:30%}.study-hotspot[data-spot=cabinet]{left:8.8%;top:62%}.study-hotspot[data-spot=window]{left:71.5%;top:28%}
+-.study-hotspot[data-spot=shelves],.study-hotspot[data-spot=cabinet]{transform:translate(-22px,-50%)}
+-.study-legend{display:none}.study-investigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);gap:24px;padding:24px 28px;background:#121211}.study-observation h2{font-size:1rem;color:#e6cba4}.study-observation blockquote{margin:12px 0;color:#e3cfad;font-family:var(--serif);font-style:italic}.study-muted,.study-keyboard{font-size:.875rem;color:#d2c5b0}.study-checklist{border:1px solid #625542;padding:12px 16px}.study-checklist summary{cursor:pointer;min-height:44px;color:#e6cba4;font-size:1rem}.study-checklist ul{list-style:none;margin:0;padding:0}.study-checklist li{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid #625542}.study-checklist strong{font-size:.875rem;color:#e6cba4;font-weight:400}.study-checklist button{border:1px solid #a88f6d;min-height:44px;padding:8px 14px;margin-top:12px;font-size:1rem}
+-.study-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px 28px;border-top:1px solid #625542}.study-actions p{flex:1;min-width:min(100%,280px)}.study-actions button{font-size:1rem}.study-keyboard{padding:0 28px 18px}.study-playback{margin:18px 0;border:1px solid var(--line);padding:12px}.study-playback>summary{min-height:44px;font-size:1rem;cursor:pointer}
+-.study-document{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:24px;border:1px solid #a88f6d;background:#171614;color:#f0e2cd;font-size:1rem;line-height:1.85;margin:auto}.study-document::backdrop{background:#080706dc}.study-document>header{display:flex;align-items:center;justify-content:space-between;gap:16px}.study-document h2{font-size:1.2rem}.study-document button{min-height:44px;min-width:44px;padding:8px 14px;font-size:1rem;border:1px solid #a88f6d}.study-document>footer{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:18px}
++/* Day1 source art is unchanged. Hotspot badges are anchored to the cropped
++   art coordinate system; labels and control panels do not affect those anchors. */
++.study-room {
++  background:#171614; border:1px solid #625542; color:#f0e2cd;
++  min-width:0; font-size:1rem; line-height:1.8;
++}
++.study-heading { padding:16px 28px 10px; background:#171614; }
++.study-heading>p:first-child { color:#e6cba4; font-size:.875rem; letter-spacing:.12em; }
++.study-heading h1 { font:clamp(1.4rem,3vw,2rem)/1.5 var(--serif); margin:5px 0; }
++/* Commands precede art in DOM as well as visually: reachable on the first
++   viewport, not placed below a potentially very tall observation/checklist. */
++.study-command { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:0 28px 16px; }
++.study-command button { font:1rem/1.6 var(--sans); min-height:44px; max-width:100%; padding:8px 14px; border:1px solid #a88f6d; }
++.study-command .primary-button { margin-left:auto; gap:8px; letter-spacing:0; }
++.study-keyboard { flex-basis:100%; margin:0; font-size:.875rem; line-height:1.7; color:#d2c5b0; }
++.study-room-stage { position:relative; width:100%; aspect-ratio:1536 / 604.8; background:#171614; isolation:isolate; }
++.study-room-art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; filter:brightness(.86) saturate(.92) contrast(1.04); pointer-events:none; }
++.study-hotspot {
++  position:absolute; z-index:1; transform:translate(-50%,-50%);
++  display:grid; place-items:center; width:44px; height:44px; min-width:44px; min-height:44px;
++  padding:0; border:0; color:#f6ebd9; background:transparent; font-size:.875rem;
++}
++.study-hotspot b { display:grid; place-content:center; width:44px; height:44px; border:1px solid #e6cba4; border-radius:50%; background:#221c15; font:1rem var(--sans); }
++.study-hotspot span { position:absolute; left:calc(100% + 8px); top:50%; transform:translateY(-50%); white-space:nowrap; background:#171614; padding:3px 6px; border:1px solid #625542; }
++.study-hotspot:focus-visible { outline:3px solid #ffe2b3; outline-offset:4px; }
++.study-hotspot:hover b { background:#584532; }
++.study-hotspot[data-spot=desk] { left:56%; top:87%; }
++.study-hotspot[data-spot=shelf] { left:43%; top:22%; }
++.study-hotspot[data-spot=shelves] { left:9.5%; top:30%; }
++.study-hotspot[data-spot=cabinet] { left:8.8%; top:62%; }
++.study-hotspot[data-spot=window] { left:71.5%; top:28%; }
++.study-legend { display:none; }
++.study-investigation { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,32%); gap:24px; padding:24px 28px; background:#121211; }
++.study-observation h2 { font-size:1rem; color:#e6cba4; }
++.study-observation blockquote { margin:12px 0; color:#e3cfad; font-family:var(--serif); font-style:italic; }
++.study-muted { font-size:.875rem; color:#d2c5b0; }
++.study-checklist { border:1px solid #625542; padding:12px 16px; }
++.study-checklist summary { cursor:pointer; min-height:44px; color:#e6cba4; font-size:1rem; }
++.study-checklist ul { list-style:none; margin:0; padding:0; }
++.study-checklist li { display:flex; flex-direction:column; gap:4px; padding:8px 0; border-top:1px solid #625542; }
++.study-checklist strong { font-size:.875rem; color:#e6cba4; font-weight:400; }
++.study-exit-hint { margin:0; padding:12px 28px; border-top:1px solid #625542; font-size:.875rem; }
++.study-playback { margin:18px 0; border:1px solid var(--line); padding:12px; }
++.study-playback>summary { min-height:44px; font-size:1rem; cursor:pointer; }
++/* Native dialog is mounted under #app, not inside the scene. Header and footer
++   are grid rows; only the middle region scrolls. No sticky/fixed overlay hides
++   the text or depends on a guessed footer height. */
++.study-document {
++  box-sizing:border-box; width:min(860px,calc(100vw - 24px));
++  height:min(900px,calc(100dvh - 24px)); max-height:calc(100dvh - 24px);
++  padding:0; overflow:hidden; border:1px solid #a88f6d; background:#171614;
++  color:#f0e2cd; font-size:1rem; line-height:1.85; margin:auto;
++}
++.study-document[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
++.study-document::backdrop { background:#080706dc; }
++.study-document>header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-bottom:1px solid #625542; }
++.study-document h2 { font-size:1.2rem; min-width:0; margin:0; overflow-wrap:anywhere; }
++.study-document button { min-height:44px; min-width:44px; max-width:100%; padding:8px 14px; font:1rem/1.6 var(--sans); border:1px solid #a88f6d; }
++.study-document>header button { flex-shrink:0; }
++.study-document-body { min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 24px; scrollbar-gutter:stable; }
++.study-document-body:focus-visible { outline:2px solid #ffe2b3; outline-offset:-3px; }
++.study-document>footer { display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap; padding:12px 20px max(12px,env(safe-area-inset-bottom)); border-top:1px solid #625542; }
++.study-document>footer .primary-button { gap:8px; letter-spacing:0; }
+ .study-paper{position:relative;background:#dfcfab;color:#2d251c;padding:clamp(20px,4vw,44px);margin:18px 0;font:1rem/1.95 var(--serif);box-shadow:inset 0 0 46px #78603e40;white-space:pre-line;overflow-wrap:anywhere}.study-paper h3{font:600 1.25rem/1.5 var(--serif);text-align:center;margin:8px 0 14px}.study-paper p{margin:18px 0}.study-paper .study-doc-meta{text-align:center;font-size:.875rem;color:#594831}.study-paper .study-doc-sign{text-align:right;font-size:.875rem}.study-paper.is-torn{padding-bottom:45px;clip-path:polygon(0 0,100% 0,100% 95%,98% 98%,95% 95%,92% 99%,88% 96%,84% 99%,80% 95%,76% 98%,72% 96%,68% 99%,64% 96%,60% 98%,56% 95%,52% 99%,48% 96%,44% 98%,40% 95%,36% 99%,32% 96%,28% 98%,24% 95%,20% 99%,16% 96%,12% 98%,8% 95%,4% 99%,0 96%)}
+ .study-circled{display:inline-block;font-weight:700;font-style:normal;position:relative;padding:0 5px;color:#78230f}.study-circled::before,.study-circled::after{content:"";position:absolute;inset:3px 0;border:2px solid #8f2e19;border-radius:50%;transform:rotate(-9deg)}.study-circled::after{inset:0 -3px;transform:rotate(7deg)}.study-seal{margin:20px 0 0 auto;border-radius:50%;border:4px double #d48c67;background:#8f2e19;color:#f3d9c8;width:60px;height:60px;display:grid;place-items:center;transform:rotate(-8deg);font:1.4rem var(--serif)}.study-credit{padding:12px 14px;border:1px solid #8e675c;color:#f0c9b8;font-size:.875rem}
+-@media(max-width:760px){.study-heading{padding:16px}.study-room-stage{min-height:150px}.study-hotspot span{display:none}.study-hotspot{transform:translate(-50%,-50%)!important}.study-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 16px 14px 34px;gap:8px 20px;margin:0;font-size:.875rem;background:#171614}.study-investigation{grid-template-columns:1fr;padding:16px;gap:16px}.study-actions{padding:16px}.study-keyboard{padding:0 16px 16px}.study-document{padding:16px}.study-document>header{align-items:flex-start}.study-document footer button{flex:1}}
+-@media(prefers-reduced-motion:reduce){.study-room *,.study-document *{animation:none!important;transition:none!important}}
++
++@media(max-width:760px) {
++  .study-heading { padding:12px 16px 8px; }
++  .study-command { padding:0 16px 12px; gap:8px; }
++  .study-command button { padding:8px 10px; }
++  .study-hotspot span { display:none; }
++  .study-hotspot b { width:32px; height:32px; }
++  .study-legend { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:18px 16px 14px 34px; gap:8px 20px; margin:0; font-size:.875rem; background:#171614; }
++  .study-investigation { grid-template-columns:1fr; padding:16px; gap:16px; }
++  .study-exit-hint { padding:12px 16px; }
++  .study-document>header { padding:10px 12px; }
++  .study-document-body { padding:8px 12px; }
++  .study-document>footer { padding:10px 12px max(10px,env(safe-area-inset-bottom)); gap:8px; }
++  .study-document footer button { flex:1 1 auto; padding-inline:8px; }
++}
++@media(prefers-reduced-motion:reduce) {
++  .study-room *, .study-document * { animation:none!important; transition:none!important; }
++}
+diff --git a/public/study.mjs b/public/study.mjs
+index 97a60c1..5b40ceb 100644
+--- a/public/study.mjs
++++ b/public/study.mjs
+@@ -13,25 +13,30 @@ export function studyView(state, {busy=false, spotId=null}={}) {
+   const spot = STUDY.hotspots.find(s => s.id === spotId);
+   const collected = id => found.some(f => f.id === id);
+   const both = STUDY.targets.every(t => collected(t.objectId));
+-  return `<section class="study-room" id="study-room" tabindex="-1" aria-labelledby="study-title" aria-busy="${busy}">
+-    <header class="study-heading"><p>第一天 · 夜 · 书房</p><h1 id="study-title">纸上的命令，缺席的理由</h1><p>${sEscape(STUDY.opening.observe)}</p></header>
++  return `<section class="study-room" id="study-room" tabindex="-1" aria-labelledby="study-title" aria-busy="${busy}" aria-describedby="study-keyboard">
++    <header class="study-heading"><p>第一天 · 夜 · 书房</p><h1 id="study-title">纸上的命令，缺席的理由</h1></header>
++    <nav class="study-command" aria-label="书房操作">
++      <button type="button" data-study="notebook" ${disabled}>打开笔记 · ${found.length}</button>
++      <button type="button" class="primary-button" data-study="servant" ${disabled}>前往走廊 →</button>
++      <p class="study-keyboard" id="study-keyboard">Tab 切换 · Enter 查看 · 1–5 热点 · N 笔记 · Esc 合上</p>
++    </nav>
+     <div class="study-room-stage"><img class="study-room-art" src="/assets/study/room.jpg" width="1536" height="923" alt="夜晚的书房：左侧书架与壁柜，中间高书柜、近景写字台，右侧窗户。">
+       ${STUDY.hotspots.map((s,i) => `<button type="button" class="study-hotspot" data-study="inspect" data-spot="${s.id}" aria-label="${i+1} · ${sEscape(s.label)}${s.objectId && collected(s.objectId) ? ' · 已收进笔记' : ''}" ${disabled}><b aria-hidden="true">${i+1}</b><span>${sEscape(s.label)}</span></button>`).join('')}
+     </div>
+     <ol class="study-legend" aria-hidden="true">${STUDY.hotspots.map(s=>`<li>${sEscape(s.label)}</li>`).join('')}</ol>
+     <div class="study-investigation"><section class="study-observation" aria-live="polite"><h2>${sEscape(spot?.label || STUDY.opening.target)}</h2><p>${sEscape(spot?.observe || STUDY.opening.observe)}</p><blockquote>${sEscape(spot?.monologue || STUDY.opening.monologue)}</blockquote>${spot && !spot.objectId ? '<p class="study-muted">观察 · 不计入物证，不消耗行动。</p>' : '<p class="study-muted">查看文书不会自动收集；只有确认收下后，才写入服务器存档。</p>'}</section>
+-    <details class="study-checklist" open><summary>证据本 · 本幕待办</summary><ul>${STUDY.targets.map(t=>`<li data-study-collected="${t.objectId}"><span>${sEscape(t.name)}</span><strong>${collected(t.objectId) ? '已收进笔记 ✓' : '尚未收取'}</strong></li>`).join('')}</ul><button type="button" data-study="notebook" ${disabled}>打开笔记 · ${found.length} 件物证</button></details></div>
+-    <footer class="study-actions"><p>${both ? '两件物证已收下。纸张不能代替证人，接下来去走廊询问仆人。' : '屋里的纸给不出所有答案。也可以先去走廊，稍后再回来找。'}</p><button type="button" class="primary-button" data-study="servant" ${disabled}>${both ? '带着物证去找仆人' : '前往走廊'} →</button></footer>
+-    <p class="study-keyboard">Tab 依次移动，Enter 查看；焦点在书房内时，1–5 查看热点，N 打开笔记。Esc 合上文书。</p>
++    <details class="study-checklist" open><summary>证据本 · 本幕待办</summary><ul>${STUDY.targets.map(t=>`<li data-study-collected="${t.objectId}"><span>${sEscape(t.name)}</span><strong>${collected(t.objectId) ? '已收进笔记 ✓' : '尚未收取'}</strong></li>`).join('')}</ul></details></div>
++    <p class="study-exit-hint">${both ? '两件物证已收下。纸张不能代替证人，接下来去走廊询问仆人。' : '屋里的纸给不出所有答案。也可以先去走廊，稍后再回来找。'}</p>
++
+   </section>`;
+ }
+ export function studyDocumentView(item, {busy=false}={}) {
+   if (!item) return '';
+   const doc=item.document, disabled=busy?'disabled':'';
+   return `<dialog id="study-document" class="study-document" aria-labelledby="study-document-title"><header><h2 id="study-document-title" tabindex="-1">${sEscape(item.title)}</h2><button type="button" data-study="close" aria-label="合上文书" ${disabled}>合上 ×</button></header>
+-    <p class="study-muted">故事中的文书 · ${item.collected ? '已收进笔记' : '查看中，尚未收取'}${!doc?' · 保留本存档原有摘录':''}</p>
++    <div class="study-document-body" tabindex="0" role="region" aria-label="文书正文，可滚动阅读"><p class="study-muted">故事中的文书 · ${item.collected ? '已收进笔记' : '查看中，尚未收取'}${!doc?' · 保留本存档原有摘录':''}</p>
+     <article class="study-paper ${doc?.torn?'is-torn':''}" aria-label="文书正文">${doc?`<h3>${sEscape(doc.title)}</h3><p class="study-doc-meta">${sEscape(doc.meta)}</p>${doc.body.map(p=>`<p>${sEscape(p.text)}${p.mark?`<em class="study-circled">${sEscape(p.mark)}</em>`:''}${sEscape(p.after)}</p>`).join('')}${doc.sign?`<p class="study-doc-sign">${sEscape(doc.sign)}</p>`:''}${doc.kind==='contract'?'<div class="study-seal" aria-hidden="true">罗</div>':''}`:`<p>${sEscape(item.text)}</p>`}</article>
+-    <p class="study-credit">物证不等于完整证据。是否已有证词，以服务器手记中实际记录为准；收下文书不会自动改变人物立场。</p>
++    <p class="study-credit">物证不等于完整证据。是否已有证词，以服务器手记中实际记录为准；收下文书不会自动改变人物立场。</p></div>
+     <footer><button type="button" data-study="close" ${disabled}>${item.collected?'返回':'放回原处'}</button>${!item.collected?`<button type="button" class="primary-button" data-study="collect" data-object="${sEscape(item.id)}" ${disabled}>收下这条线索 →</button>`:''}</footer>
+   </dialog>`;
+ }
+diff --git a/server/engine.mjs b/server/engine.mjs
+index 6ae8ff7..644b0f7 100644
+--- a/server/engine.mjs
++++ b/server/engine.mjs
+@@ -8,8 +8,26 @@ import { GameError } from './errors.mjs';
+ import { openingBeats } from './scenes.mjs';
+ import { withinSignal } from './deadline.mjs';
+ export { GameError } from './errors.mjs';
++/** Presentation-only presence, captured at commit time. Availability, dialogue
++ * permissions, witnesses and Lens are still governed by their original rules. */
++function stageCast(state, kind, extra) {
++  if (state.ending?.id === 'fire') return [];
++  if (state.ending?.id === 'escape') return state.ending.helpers.filter(id => ['mary', 'servant'].includes(id));
++  if (Array.isArray(extra.onStage)) return [...extra.onStage]; // Authored cue only.
++  const present = new Set(Object.keys(NPCS).filter(id => availableNpc(state, id)));
++  const previous = state.messages.at(-1);
++  if (previous?.day === state.day && previous?.phase === state.phase && previous?.location === state.location) {
++    for (const id of previous.onStage || []) {
++      const until = state.npcs[id]?.isolatedUntilDay;
++      if (until == null || state.day > until) present.add(id);
++    }
++  }
++  if (['npc', 'counter', 'lens'].includes(kind) && Object.hasOwn(NPCS, extra.speaker)) present.add(extra.speaker);
++  return Object.keys(NPCS).filter(id => present.has(id));
++}
+ export function addMessage(state, kind, text, extra = {}) {
+-  const message = { id: randomUUID(), day: state.day, phase: state.phase, location: state.location, kind, text, at: new Date().toISOString(), ...extra };
++  const message = { id: randomUUID(), day: state.day, phase: state.phase, location: state.location, kind, text, at: new Date().toISOString(), ...extra,
++    onStage: stageCast(state, kind, extra) };
+   state.messages.push(message);
+   return message;
+ }
+@@ -25,8 +43,12 @@ export function createGame(mode = 'preview') {
+   return state;
+ }
+ function appendOpening(state) {
+-  for (const [kind, text, speaker] of openingBeats(state.day, state.phase, finalDay(state))) {
+-    addMessage(state, kind, text, speaker ? { speaker } : {});
++  for (const [index, [kind, text, speaker]] of openingBeats(state.day, state.phase, finalDay(state)).entries()) {
++    // The authored Day1 opening explicitly puts the servant at the door.
++    // This is staging, not permission to question the servant in the parlor.
++    const doorway = state.day === 1 && state.phase === 'day' && index === 1;
++    addMessage(state, kind, text, { ...(speaker ? { speaker } : {}),
++      ...(doorway ? { onStage: ['rochester', 'doctor', 'servant'] } : {}) });
+   }
+ }
+ // The phase restriction applies only to the first available day, so missed
+diff --git a/server/save-schema.mjs b/server/save-schema.mjs
+index db25fa9..a0415b0 100644
+--- a/server/save-schema.mjs
++++ b/server/save-schema.mjs
+@@ -47,6 +47,7 @@ export function validateSavedState(s, rowRevision = s?.revision) {
+   requireValid(s.messages.length > 0 && new Set(s.messages.map(m => m.id)).size === s.messages.length);
+   const messages = new Map(s.messages.map(m => [m.id, m]));
+   for (const m of s.messages) {
++    requireValid(optional(m, 'onStage', v => list(v, id => member(id, NPC_IDS), 4) && new Set(v).size === v.length));
+     requireValid(optional(m, 'location', v => typeof v === 'string' && Object.hasOwn(LOCATIONS, v)));
+     requireValid(optional(m, 'documentEdition', v => v === STUDY_DOCUMENT_EDITION && m.kind === 'discovery' && Object.hasOwn(STUDY_DOCUMENTS, m.objectId)));
+     requireValid(optional(m, 'stageDirection', v => text(v)));
+diff --git a/shared/catalog.mjs b/shared/catalog.mjs
+index 037f6a5..57a5700 100644
+--- a/shared/catalog.mjs
++++ b/shared/catalog.mjs
+@@ -67,7 +67,7 @@ export function npcPlace(id, day, phase, endDay = 4) {
+ 
+ // Keep client release diagnostics on the URL already served by older servers.
+ // Deliberate release identity, shared by the browser and the running process.
+-export const RELEASE_ID = '2026.09.24.3';
++export const RELEASE_ID = '2026.09.25.1';
+ export function releaseStatus(serverRelease) {
+   return !serverRelease ? 'unreported' : serverRelease === RELEASE_ID ? 'matched' : 'mismatch';
+ }
+diff --git a/tests/character-animation.test.mjs b/tests/character-animation.test.mjs
+index 26770bf..1b656e8 100644
+--- a/tests/character-animation.test.mjs
++++ b/tests/character-animation.test.mjs
+@@ -37,8 +37,8 @@ test('rig: every authored clip changes linked limb poses, not just the outer ima
+     assert.notDeepEqual([before.upperL,before.lowerL,before.upperR,before.lowerR],[after.upperL,after.lowerL,after.upperR,after.lowerR],`${actor} ${clip}`);
+   }
+ });
+-test('rig: performances settle after their finite duration',()=>{
+-  for(const clip of CLIPS)assert.deepEqual(samplePose(clip,PERFORMANCE_MS),samplePose(clip,PERFORMANCE_MS+10000));
++test('rig: semantic gestures settle while the separate ambient clock may continue',()=>{
++  for(const clip of CLIPS)assert.deepEqual(samplePose(clip,PERFORMANCE_MS,{ambientMs:7000}),samplePose(clip,PERFORMANCE_MS+10000,{ambientMs:7000}));
+ });
+ test('rig: reduced motion uses one meaningful fixed pose for every action',()=>{
+   for(const clip of CLIPS){
+@@ -85,7 +85,7 @@ test('rig: diary discovery and player speech animate first-person hands only',()
+   assert.equal(performanceFor(shot({kind:'player',speaker:'bertha'})).pov,'plead');
+ });
+ test('rig: diary page turns separately; paired hands share its lift parent',()=>{
+-  const a=samplePov(1900,'read'),b=samplePov(2600,'read');assert.notEqual(a.page,b.page);assert.equal(a.lift,b.lift);
++  const a=samplePov(1900,'read',false,7000),b=samplePov(2600,'read',false,7000);assert.notEqual(a.page,b.page);assert.equal(a.lift,b.lift);
+   assert.deepEqual(samplePov(0,'read',true),samplePov(4000,'read',true));
+   const html=characterStageView(shot({kind:'discovery',speaker:'bertha'}));assert.match(html,/data-pov-book/);assert.match(html,/data-pov-wrist="L"/);assert.match(html,/data-pov-wrist="R"/);
+ });
+diff --git a/tests/character-pov.test.mjs b/tests/character-pov.test.mjs
+index 18fb06e..522a401 100644
+--- a/tests/character-pov.test.mjs
++++ b/tests/character-pov.test.mjs
+@@ -14,7 +14,7 @@ test('ending hands: release lowers the arms; recoil draws them in, not the same
+   }
+   for (const mode of ['release', 'recoil']) {
+     assert.deepEqual(samplePov(0, mode, true), samplePov(4000, mode, true));
+-    assert.deepEqual(samplePov(PERFORMANCE_MS, mode), samplePov(PERFORMANCE_MS + 1000, mode));
++    assert.deepEqual(samplePov(PERFORMANCE_MS, mode, false, 7000), samplePov(PERFORMANCE_MS + 1000, mode, false, 7000));
+   }
+ });
+ 
+diff --git a/tests/e2e/character_animation.py b/tests/e2e/character_animation.py
+index 6a30f51..b1413cd 100644
+--- a/tests/e2e/character_animation.py
++++ b/tests/e2e/character_animation.py
+@@ -77,8 +77,15 @@ class CharacterAnimation(AnimationSmoke):
+         self.page.wait_for_timeout(5200)
+         self.assertEqual(self.page.locator('[data-rig-scene]').get_attribute('data-motion-time'),self.page.locator('[data-rig-scene]').get_attribute('data-duration'))
+         self.assertLessEqual(self.page.evaluate('window.__rigPeak'),1)
++        self.assertEqual(self.page.evaluate('window.__rigPending()'),1)
++        snapshot=self.snapshot();shot=self.page.locator('.cinema-shot').get_attribute('data-shot')
++        before=self.transforms();self.page.wait_for_timeout(300);self.assertNotEqual(before,self.transforms())
++        self.assertEqual(shot,self.page.locator('.cinema-shot').get_attribute('data-shot'))
++        self.assertEqual(snapshot,self.snapshot())
++        self.page.locator('[data-cinema=pause]').click()
+         self.assertEqual(self.page.evaluate('window.__rigPending()'),0)
+-        before=self.transforms(); self.page.wait_for_timeout(300); self.assertEqual(before,self.transforms())
++        before=self.transforms();self.page.wait_for_timeout(300);self.assertEqual(before,self.transforms())
++        self.finish();self.assertEqual(self.page.evaluate('window.__rigPending()'),0)
+     def test_character_08_drawer_suspends_bones_and_restores_without_reentering(self):
+         self.doctor_shot(); self.page.wait_for_timeout(1450)
+         self.page.locator('[data-cinema-drawer=people]').click(); before=self.transforms()
+diff --git a/tests/e2e/day1_study.py b/tests/e2e/day1_study.py
+index 9a50db2..bf020ff 100644
+--- a/tests/e2e/day1_study.py
++++ b/tests/e2e/day1_study.py
+@@ -31,7 +31,10 @@ class Day1Study(AnimationSmoke):
+         self.page.keyboard.press('Escape');self.assertEqual(self.snapshot(),before);expect(self.page.locator('[data-spot=desk]')).to_be_focused()
+         expect(self.page.locator('[data-study-collected=marriage-copy]')).to_contain_text('尚未收取')
+     def test_study_04_tab_navigation_number_shortcut_and_native_modal_focus(self):
+-        self.study();self.page.locator('#study-room').focus();self.page.keyboard.press('Tab');expect(self.page.locator('[data-spot=desk]')).to_be_focused()
++        self.study();self.page.locator('#study-room').focus();self.page.keyboard.press('Tab')
++        expect(self.page.locator('[data-study=notebook]')).to_be_focused()
++        self.page.keyboard.press('Tab');expect(self.page.locator('[data-study=servant]')).to_be_focused()
++        self.page.keyboard.press('Tab');expect(self.page.locator('[data-spot=desk]')).to_be_focused()
+         self.assertEqual(self.page.locator('#cinema-drawer').count(),0)
+         self.page.keyboard.press('2');expect(self.page.locator('#study-document')).to_be_visible()
+         for _ in range(9):
+diff --git a/tests/e2e/stage_review.py b/tests/e2e/stage_review.py
+index 4d6852f..f1720b2 100644
+--- a/tests/e2e/stage_review.py
++++ b/tests/e2e/stage_review.py
+@@ -104,8 +104,10 @@ class StageReview(CharacterAnimation):
+             first=actor.locator('[data-bone=lowerR]').get_attribute('transform')
+             self.page.evaluate('window.__stageReview.paint(.4)')
+             self.assertNotEqual(first,actor.locator('[data-bone=lowerR]').get_attribute('transform'))
+-            self.assertGreater(float(actor.get_attribute('data-head-yaw')),45)
+-            self.assertLess(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),.3)
++            self.assertGreaterEqual(float(actor.get_attribute('data-head-yaw')),26)
++            self.assertLessEqual(float(actor.get_attribute('data-head-yaw')),32)
++            self.assertLess(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),1)
++            self.assertGreater(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),.6)
+             self.page.evaluate('window.__stageReview.paint(.7)')
+             self.assertLess(float(actor.get_attribute('data-head-yaw')),0)
+ 
+@@ -169,7 +171,7 @@ class StageReview(CharacterAnimation):
+     def test_review_11_frontend_and_running_server_report_the_same_release(self):
+         health=self.api('/api/health')['body'] if smoke.BRIDGE else self.page.evaluate("fetch('/api/health').then(r=>r.json())")
+         if isinstance(health,str):health=json.loads(health)
+-        self.assertEqual(health['release'],'2026.09.24.3')
++        self.assertEqual(health['release'],'2026.09.25.1')
+         expect(self.page.locator('[data-runtime-release]')).to_have_attribute('data-runtime-release',health['release'])
+         expect(self.page.locator('meta[name=description]')).to_have_attribute('content',__import__('re').compile('四天三晚'))
+ 
+diff --git a/tests/e2e/visual_review.py b/tests/e2e/visual_review.py
+new file mode 100644
+index 0000000..78d1a01
+--- /dev/null
++++ b/tests/e2e/visual_review.py
+@@ -0,0 +1,163 @@
++"""C1-C5 / S1-S5: rendered long holds and exact viewport/anchor geometry.
++Fixtures use shipped modules; gameplay assertions use the isolated real HTTP API.
++No live model calls. Normal-origin and the repository's bridge run separately.
++"""
++import json
++import unittest
++from pathlib import Path
++import smoke
++from day1_study import Day1Study
++from playwright.sync_api import expect
++
++SIZES=[(1440,900),(1280,720),(1024,768),(768,1024),(390,844),(360,640),(320,640)]
++ANCHORS={'desk':(.56,.87),'shelf':(.43,.22),'shelves':(.095,.30),'cabinet':(.088,.62),'window':(.715,.28)}
++
++def rects(page, selector):
++    return page.locator(selector).evaluate_all('''els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}})''')
++
++def overlap(a,b):
++    return max(0,min(a['right'],b['right'])-max(a['x'],b['x']))*max(0,min(a['bottom'],b['bottom'])-max(a['y'],b['y']))
++
++class VisualReview(Day1Study):
++    def full_control(self,selector,width,height):
++        e=self.page.locator(selector);r=e.bounding_box();self.assertIsNotNone(r,selector)
++        self.assertGreaterEqual(r['x'],-.5);self.assertGreaterEqual(r['y'],-.5)
++        self.assertLessEqual(r['x']+r['width'],width+.5,(selector,r))
++        self.assertLessEqual(r['y']+r['height'],height+.5,(selector,r))
++        self.assertTrue(e.evaluate('e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}'),selector)
++        return r
++
++    def mount_rig_fixture(self):
++        self.start();self.finish()
++        motion=(smoke.ROOT/'public/character-motion.mjs').read_text().replace('export ','')
++        stage='\n'.join(l for l in (smoke.ROOT/'public/character-stage.mjs').read_text().splitlines() if not l.startswith('import ')).replace('export ','')
++        cinema='\n'.join(l for l in (smoke.ROOT/'public/cinema.mjs').read_text().splitlines() if not l.startswith('import ')).replace('export ','')
++        catalog=(smoke.ROOT/'shared/catalog.mjs').read_text().replace('export ','')
++        self.page.evaluate('()=>{'+catalog+'\n'+motion+'\n'+stage+'\n'+cinema+'''
++          let rig,current;const root=document.querySelector('#cinema-frame');
++          window.__visual={
++            mount(extra={}){rig?.dispose();current={id:'visual:0',part:0,day:1,finalDay:4,phase:'day',kind:'narrative',speaker:'bertha',location:'parlor',onStage:['doctor','rochester'],lenses:{doctor:'madness',mary:'madness'},quotes:[],text:'旁白。',...extra};root.innerHTML=frameView(current);rig=new CharacterStage(root,current,{enteringActors:[]});rig.paint(0,{ambientMs:0});},
++            paint(ms,ambient=ms){rig.paint(ms,{ambientMs:ambient});},
++            signature(){return [...root.querySelectorAll('[data-bone],[data-pov-lift]')].map(e=>e.getAttribute('transform')).join('|');},
++            scan(){const values=[];let maxSpill=0,skullMoves=0,seen=0;
++              for(const a of rig.actors){let last='';for(let t=0;t<=5000;t+=40){rig.paint(t,{ambientMs:t});
++                const outline=a.el.querySelector('[data-face-outline]'),o=outline.getBBox(),face=a.faces.turn,box=face.getBBox();
++                const matrix=outline.getScreenCTM().inverse().multiply(face.getScreenCTM());
++                const corners=[[box.x,box.y],[box.x+box.width,box.y],[box.x,box.y+box.height],[box.x+box.width,box.y+box.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(matrix));
++                maxSpill=Math.max(maxSpill,...corners.map(p=>Math.max(o.x-p.x,p.x-o.x-o.width,0)));
++                const value=a.faces.skull.getAttribute('transform');if(last && value!==last)skullMoves++;last=value;seen++;
++                const clip=face.parentElement.getAttribute('clip-path');if(!clip||!root.querySelector(clip.slice(4,-1)))throw Error('Missing actual face clip');
++              }}return {maxSpill,skullMoves,seen};}
++          };
++        }''')
++        # Idle replay is folded in the study only; these tests are on the parlor.
++
++    def test_cs_01_study_primary_commands_fully_visible_without_scrolling(self):
++        report=[]
++        self.study()
++        for w,h in SIZES:
++            self.page.set_viewport_size({'width':w,'height':h});self.page.evaluate('window.scrollTo(0,0)')
++            r={k:self.full_control(sel,w,h) for k,sel in [('exit','[data-study=servant]'),('notes','[data-study=notebook]')]}
++            help_box=self.page.locator('#study-keyboard').bounding_box();self.assertLessEqual(help_box['y']+help_box['height'],h)
++            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w)
++            report.append({'width':w,'height':h,'exitBottom':r['exit']['y']+r['exit']['height'],'notesBottom':r['notes']['y']+r['notes']['height'],'helpBottom':help_box['y']+help_box['height']})
++            if w in [1440,390]:self.page.screenshot(path=str(smoke.SCREENSHOTS/f'visual-study-{w}.png'))
++        print('S2_FOLD',json.dumps(report));(smoke.SCREENSHOTS/'visual-fold.json').write_text(json.dumps(report))
++
++    def test_cs_02_hotspot_centres_match_all_anchors_on_both_sides_of_breakpoint(self):
++        self.study();worst=0;report=[]
++        for width in [1440,1024,768,761,760,759,390,360,320]:
++            self.page.set_viewport_size({'width':width,'height':900})
++            stage=self.page.locator('.study-room-stage').bounding_box()
++            self.assertAlmostEqual(stage['width']/stage['height'],1536/604.8,delta=.003)
++            for key,(x,y) in ANCHORS.items():
++                badge=self.page.locator(f'[data-spot={key}] b').bounding_box()
++                dx=badge['x']+badge['width']/2-stage['x']-x*stage['width']
++                dy=badge['y']+badge['height']/2-stage['y']-y*stage['height']
++                worst=max(worst,abs(dx),abs(dy));self.assertLess(max(abs(dx),abs(dy)),.5,(width,key,dx,dy))
++                hit=self.page.locator(f'[data-spot={key}]').bounding_box();self.assertGreaterEqual(hit['width'],44);self.assertGreaterEqual(hit['height'],44)
++            report.append({'width':width,'artHeight':stage['height']})
++        print('S1_S4_ANCHORS',json.dumps({'maxErrorPx':worst,'viewports':report}))+
++    def test_cs_03_document_title_and_collect_button_visible_before_body_scroll(self):
++        self.study();report=[]
++        for w,h in SIZES:
++            self.page.set_viewport_size({'width':w,'height':h});self.inspect('desk')
++            expect(self.page.locator('#study-document-title')).to_be_focused()
++            self.assertEqual(self.page.locator('.study-document-body').evaluate('e=>e.scrollTop'),0)
++            expect(self.page.locator('.study-paper h3')).to_be_in_viewport(ratio=1)
++            button=self.full_control('[data-study=collect]',w,h);self.full_control('#study-document>header [data-study=close]',w,h)
++            report.append({'width':w,'height':h,'collectBottom':button['y']+button['height']})
++            if w in [390,360]:self.page.screenshot(path=str(smoke.SCREENSHOTS/f'visual-document-{w}.png'))
++            self.page.locator('.study-document-body').evaluate('e=>e.scrollTop=e.scrollHeight')
++            later=self.full_control('[data-study=collect]',w,h);self.assertEqual(button,later)
++            self.page.keyboard.press('Escape');expect(self.page.locator('[data-spot=desk]')).to_be_focused()
++        print('S3_DOCUMENT',json.dumps(report));(smoke.SCREENSHOTS/'visual-document.json').write_text(json.dumps(report))
++
++    def test_cs_04_modal_tab_scroll_and_collect_are_real_and_never_double_write(self):
++        self.study();self.page.set_viewport_size({'width':360,'height':640});self.inspect('desk');before=self.snapshot()
++        for _ in range(15):
++            self.page.keyboard.press('Tab');self.assertTrue(self.page.evaluate("!!document.activeElement.closest('#study-document')"))
++        self.page.locator('.study-document-body').focus();self.page.keyboard.press('End')
++        expect(self.page.locator('[data-study=collect]')).to_be_in_viewport(ratio=1)
++        self.page.locator('[data-study=collect]').click();self.finish()
++        self.assertEqual(self.snapshot()['revision'],before['revision']+1)
++        self.inspect('desk');self.assertEqual(self.page.locator('[data-study=collect]').count(),0)
++
++    def test_cs_05_actual_narrative_cast_for_mary_corridor_and_document(self):
++        self.start();self.finish();self.page.locator('[data-action=advance]').click()
++        # Day1 advance first plays the doctor's committed farewell in the
++        # parlor; do not replace that historical cast with the new night state.
++        expect(self.page.locator('[data-rig-actor=doctor]')).to_be_visible()
++        self.page.locator('[data-cinema=next]').click()
++        expect(self.page.locator('[data-rig-actor=mary]')).to_be_visible()
++        self.assertEqual(self.snapshot()['phase'],'night');self.finish()
++        self.page.locator('[data-cinema-drawer=places]').click();self.page.locator('[data-action=move][data-id=corridor]').click()
++        expect(self.page.locator('[data-rig-actor=servant]')).to_be_visible()
++        self.assertEqual(self.snapshot()['location'],'corridor');self.finish()
++        self.step_action('[data-action=advance]');self.page.locator('[data-action=investigate][data-id=medical-notes]').click()
++        expect(self.page.locator('[data-pov=read]')).to_be_visible()
++        for actor in ['doctor','rochester']:expect(self.page.locator(f'[data-rig-actor={actor}]')).to_be_visible()
++
++    def test_cs_06_rendered_joints_have_no_long_static_tail_or_initial_dead_zone(self):
++        self.mount_rig_fixture();self.page.evaluate('window.__visual.mount()')
++        report=self.page.evaluate('''()=>{const intervals=[[0,680],[5000,30000]],result=[];for(const [start,end] of intervals){let previous='',same=0,count=0;for(let t=start;t<=end;t+=1000/60){window.__visual.paint(4800,t);const s=window.__visual.signature();same+=Number(s===previous);previous=s;count++;}result.push({start,end,count,identicalConsecutive:same});}return result;}''')
++        for r in report:self.assertEqual(r['identicalConsecutive'],0)
++        print('C1_RENDERED',json.dumps(report))
++
++    def test_cs_07_real_manual_hold_keeps_idle_and_stops_for_pause(self):
++        self.page.emulate_media(reduced_motion='no-preference');self.start();self.page.locator('[data-cinema=next]').click()
++        self.page.wait_for_timeout(6500)
++        sh=self.page.locator('.cinema-shot').get_attribute('data-shot');s=self.snapshot()
++        a=self.page.locator('[data-rig-actor=doctor] [data-bone=body]').get_attribute('transform')
++        self.page.wait_for_timeout(700)
++        b=self.page.locator('[data-rig-actor=doctor] [data-bone=body]').get_attribute('transform');self.assertNotEqual(a,b)
++        self.assertEqual(sh,self.page.locator('.cinema-shot').get_attribute('data-shot'));self.assertEqual(s,self.snapshot())
++        self.page.locator('[data-cinema=pause]').click();a=self.page.locator('[data-rig-scene]').inner_html();self.page.wait_for_timeout(350);self.assertEqual(a,self.page.locator('[data-rig-scene]').inner_html())
++
++    def test_cs_08_yaw_moves_skull_and_features_stay_inside_face_width(self):
++        self.mount_rig_fixture();results=[]
++        for actor,clip_kind,lens in [('doctor','npc','doubt'),('mary','npc','madness'),('servant','npc','madness'),('rochester','npc','madness')]:
++            self.page.evaluate('s=>window.__visual.mount(s)',{'speaker':actor,'kind':clip_kind,'onStage':[actor],'lenses':{actor:lens}})
++            r=self.page.evaluate('window.__visual.scan()');self.assertLessEqual(r['maxSpill'],.7,(actor,r));self.assertGreater(r['skullMoves'],0);results.append({'actor':actor,**r})
++        print('C3_RENDERED',json.dumps(results));self.page.evaluate('window.__visual.paint(1900,1900)')
++        self.page.screenshot(path=str(smoke.SCREENSHOTS/'visual-yaw.png'))
++
++    def test_cs_09_all_caption_layers_are_outside_heads_even_with_large_mobile_type(self):
++        self.mount_rig_fixture();worst=0
++        for w in [320,360,390,480,600,601,760,1440]:
++            self.page.set_viewport_size({'width':w,'height':1000})
++            for font in [16,32]:
++                self.page.evaluate('v=>document.documentElement.style.fontSize=v+"px"',font)
++                for kind in ['npc','counter','lens','discovery','narrative']:
++                    self.page.evaluate('s=>window.__visual.mount(s)',{'kind':kind,'speaker':'doctor' if kind=='lens' else 'rochester','from':'madness','to':'doubt','lenses':{'doctor':'doubt'}})
++                    for t in [0,1200,2400,4800]:
++                        self.page.evaluate('t=>window.__visual.paint(t)',t)
++                        heads=rects(self.page,'[data-bone=head]');text=rects(self.page,'.cinema-caption,.cinema-reaction,.cinema-counter-cue')
++                        areas=[overlap(a,b) for a in heads for b in text];worst=max(worst,*areas);self.assertEqual(max(areas),0,(w,font,kind,t))
++                    self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w)
++        self.page.evaluate('document.documentElement.style.fontSize=""');print('C5_CAPTION_MAX_OVERLAP',worst)
++
++def load_tests(loader,tests,pattern):
++    return unittest.TestSuite(VisualReview(n) for n in loader.getTestCaseNames(VisualReview) if n.startswith('test_cs_'))
++if __name__=='__main__':unittest.main(verbosity=2)
+diff --git a/tests/stage-review.test.mjs b/tests/stage-review.test.mjs
+index 8c5e67a..7e6303d 100644
+--- a/tests/stage-review.test.mjs
++++ b/tests/stage-review.test.mjs
+@@ -46,7 +46,7 @@ test('P4: Rochester varies by committed citation/counter, not a fictitious mutab
+ });
+ test('P5: the visible hesitant track has a doorway look and a return gaze',()=>{
+   const a=samplePose('hesitate',1900,{entering:false}),b=samplePose('hesitate',3300,{entering:false});
+-  assert.ok(a.headYaw>=50); assert.ok(b.headYaw<0);assert.ok(a.turn>=20);
++  assert.ok(a.headYaw>=26 && a.headYaw<=32); assert.ok(b.headYaw<0);assert.ok(a.turn>=20);
+   assert.equal(samplePose('hesitate',PERFORMANCE_MS,{entering:false}).headYaw,0);
+ });
+ test('P6: recoil reduces the world-space distance between the two hands',()=>{
+diff --git a/tests/visual-liveness.test.mjs b/tests/visual-liveness.test.mjs
+new file mode 100644
+index 0000000..68a60cc
+--- /dev/null
++++ b/tests/visual-liveness.test.mjs
+@@ -0,0 +1,142 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { ACTORS, CLIPS, PERFORMANCE_MS, samplePose, samplePov, blinkAt, castFor, performanceFor } from '../public/character-motion.mjs';
++import { CinemaDirector } from '../public/cinema.mjs';
++import { buildShots } from '../public/cinema-model.mjs';
++import { createGame, applyAction, publicState, availableNpc, released, addMessage } from '../server/engine.mjs';
++import { OBJECTS } from '../server/content.mjs';
++import { placeOpen } from '../shared/catalog.mjs';
++import { validateSavedState } from '../server/save-schema.mjs';
++import { PreviewNarrator } from '../server/narrator.mjs';
++const narrator = new PreviewNarrator();
++const ambientSignature = p => JSON.stringify([p.y,p.body,p.head,p.hair,p.hem]);
++function directorFixture() {
++  let now=0, id=0; const tasks=new Map(), records=new Map();
++  const win={document:{hidden:false},requestAnimationFrame:f=>{tasks.set(++id,f);return id;},cancelAnimationFrame:i=>tasks.delete(i),
++    tick(){now+=1000/60;const jobs=[...tasks.values()];tasks.clear();jobs.forEach(f=>f(now));},get count(){return tasks.size;}};
++  const storage={getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
++  const s={id:'liveness',revision:0,messages:[{id:'long',location:'parlor',kind:'narrative',day:1,phase:'day',text:'旁白'.repeat(75)},{id:'next',location:'parlor',kind:'narrative',day:1,phase:'day',text:'下一镜。'}]};
++  const d=new CinemaDirector({window:win,storage});d.draw=()=>{};d.sync(s,{fresh:true});d.attach({});
++  // Headless unit harness: no fake DOM, but exercise the actual scheduler and
++  // actual pose sampler; rendered joints are tested separately in Playwright.
++  d.paintPerformance=()=>{d.lastPose=samplePose('listen',PERFORMANCE_MS,{ambientMs:d.ambientMs,entering:false});};
++  return {d,win,storage,s};
++}
++test('C1: ambient joints vary throughout the first 680ms and a 30-second hold, excluding blinks',()=>{
++  for(const actor of Object.keys(ACTORS)) {
++    const samples=Array.from({length:1801},(_,i)=>ambientSignature(samplePose('listen',4800,{actor,entering:false,ambientMs:i*1000/60})));
++    assert.equal(new Set(samples).size,samples.length,actor);
++    assert.equal(new Set(samples.slice(0,41)).size,41);
++    for(const clip of CLIPS)assert.deepEqual(samplePose(clip,4800,{actor,ambientMs:9000}),samplePose(clip,30000,{actor,ambientMs:9000}));
++  }
++  assert.notDeepEqual(samplePov(4800,'rest',false,22000),samplePov(4800,'rest',false,29000));
++});
++test('C1: one real director RAF survives 30s manual hold without changing shot, save or finite gesture',()=>{
++  const {d,win,s}=directorFixture(),before=JSON.stringify(s);d.playback.reveal();
++  const seen=new Set();for(let i=0;i<1801;i++){win.tick();assert.equal(win.count,1);if(i>600)seen.add(ambientSignature(d.lastPose));}
++  assert.equal(seen.size,1200);assert.equal(d.playback.current.messageId,'long');assert.equal(d.performanceMs,d.performanceDuration);
++  assert.equal(JSON.stringify(s),before);const ambient=d.ambientMs;d.handle('next');assert.equal(d.ambientMs,ambient);d.detach();assert.equal(win.count,0);
++});
++test('C1: pause, hidden page, reduced motion, quotation, busy and drawer stop ambient with no catch-up',()=>{
++  for(const reason of ['pause','hidden','reduced','quote','busy','suspended']) {
++    const {d,win}=directorFixture();for(let i=0;i<400;i++)win.tick();
++    if(reason==='pause')d.handle('pause');else if(reason==='hidden'){win.document.hidden=true;d.visibilityChanged();}
++    else if(reason==='reduced')d.setSystemReduced(true);else if(reason==='quote')d.setQuoteFocus(true);
++    else d.attach({}, {[reason]:true});
++    const time=d.ambientMs;assert.equal(win.count,0,reason);for(let i=0;i<100;i++)win.tick();assert.equal(d.ambientMs,time);
++    if(reason==='pause')d.handle('pause');else if(reason==='hidden'){win.document.hidden=false;d.visibilityChanged();}
++    else if(reason==='reduced')d.setSystemReduced(false);else if(reason==='quote')d.setQuoteFocus(false);
++    else d.attach({});
++    win.tick();assert.equal(d.ambientMs,time);win.tick();assert.ok(d.ambientMs>time && d.ambientMs<time+20);
++    d.handle('skip');assert.equal(win.count,0);d.detach();
++  }
++});
++test('C1: ambient cursor restores only the matching story and reduced poses are time-independent',()=>{
++  const {d,win,storage,s}=directorFixture();for(let i=0;i<600;i++)win.tick();d.persist();d.detach();
++  const fresh=new CinemaDirector({window:win,storage});fresh.draw=()=>{};fresh.sync(s);assert.equal(fresh.ambientMs,Math.round(d.ambientMs));
++  fresh.sync({...s,id:'different'},{fresh:true});assert.equal(fresh.ambientMs,0);
++  for(const clip of CLIPS)for(const ambientMs of [0,600,29000,1e8])assert.deepEqual(samplePose(clip,0,{reduced:true,ambientMs}),samplePose(clip,4500,{reduced:true,ambientMs:0}));
++});
++test('C3: all authored yaw samples stay in the supported three-quarter range with a real return gaze',()=>{
++  let samples=0,peak=0;
++  for(const actor of Object.keys(ACTORS))for(const clip of CLIPS)for(let t=0;t<=30000;t+=25){
++    const p=samplePose(clip,t,{actor,entering:false});samples++;peak=Math.max(peak,Math.abs(p.headYaw));assert.ok(Math.abs(p.headYaw)<=32);
++  }
++  assert.equal(peak,32);assert.ok(samplePose('hesitate',3300).headYaw<0);console.log('C3_YAW',JSON.stringify({samples,peak}));
++});
++test('C4: seeded blinks are reproducible, irregular and not synchronized between actors',()=>{
++  const starts=seed=>{const out=[];let blinking=false;for(let t=0;t<180000;t+=5){const b=blinkAt(t,seed)<.5;if(b&&!blinking)out.push(t);blinking=b;}return out;};
++  const all=Object.values(ACTORS).map(a=>starts(a.seed));
++  for(let i=0;i<all.length;i++){
++    assert.deepEqual(all[i],starts(Object.values(ACTORS)[i].seed));assert.ok(all[i].length>=58&&all[i].length<=61);
++    const gaps=all[i].slice(1).map((v,j)=>v-all[i][j]);assert.ok(new Set(gaps).size>30);assert.ok(Math.min(...gaps)>900);
++  }
++  assert.equal(new Set(all.map(v=>JSON.stringify(v))).size,4);
++  for(const bad of [NaN,Infinity,-Infinity,-1])assert.ok(Number.isFinite(blinkAt(bad)));
++});
++async function route() {
++  let s=createGame();const act=async action=>{s=await applyAction(s,action,narrator);validateSavedState(s);};
++  for(let day=1;day<=3;day++){
++    if(day===2)await act({type:'investigate',objectId:'medical-notes'});
++    await act({type:'advance'});
++    for(const location of ['attic','study','corridor','garden']) {
++      if(!placeOpen(location,s.day,s.phase))continue;
++      if(s.location!==location)await act({type:'move',location});
++      for(const [objectId,o] of Object.entries(OBJECTS))if(o.place===location&&released(s,o))await act({type:'investigate',objectId});
++      for(const target of ['mary','servant','doctor'])if(availableNpc(s,target))await act({type:'speak',target,text:'请听我说完。',evidenceIds:[]});
++    }
++    await act({type:'advance'});
++  }
++  return s;
++}
++test('C2: actual four-day engine route has recorded cast or first-person hands on every shot',async()=>{
++  const s=await route(),before=JSON.stringify(s),shots=buildShots(publicState(s));
++  const stats={shots:shots.length,empty:0,performances:{},rooms:{}};
++  for(const sh of shots){const p=performanceFor(sh),cast=castFor(sh);stats.empty+=Number(!cast.length&&!p.pov);const key=p.clip||'pov-'+p.pov;stats.performances[key]=(stats.performances[key]||0)+1;stats.rooms[sh.location]=(stats.rooms[sh.location]||0)+1;}
++  assert.equal(stats.empty,0);assert.ok(shots.some(sh=>sh.day===1&&sh.phase==='night'&&sh.location==='attic'&&sh.kind==='narrative'&&castFor(sh).some(a=>a.id==='mary')));
++  assert.ok(shots.filter(sh=>sh.location==='corridor').every(sh=>castFor(sh).some(a=>a.id==='servant')));
++  assert.ok(shots.filter(sh=>sh.objectId==='medical-notes').every(sh=>['doctor','rochester'].every(id=>castFor(sh).some(a=>a.id===id))));
++  assert.ok(shots.some(sh=>sh.objectId==='mother-journal'));
++  assert.ok(shots.filter(sh=>sh.objectId==='mother-journal').every(sh=>performanceFor(sh).pov==='read'&&castFor(sh).some(a=>a.id==='mary')));
++  assert.equal(JSON.stringify(s),before);console.log('C2_ROUTE',JSON.stringify(stats));
++});
++test('C2: proof keeps the parlor cast, escape uses actual helper identities, fire uses only POV',async()=>{
++  const end=await route();
++  for(const type of ['proof','escape','fire']){
++    const fixture=structuredClone(end);
++    if(type==='proof')fixture.npcs.doctor.lens='lucid';
++    if(type==='escape'){fixture.npcs.mary.lens='lucid';fixture.npcs.mary.help='escape';}
++    const s=await applyAction(fixture,{type:'adjudicate'},narrator);validateSavedState(s);assert.equal(s.ending.id,type);
++    for(const sh of buildShots(publicState(s)).filter(sh=>sh.ending)){
++      const ids=castFor(sh).map(a=>a.id);
++      if(type==='proof')assert.ok(ids.includes('doctor')&&ids.includes('rochester'));
++      if(type==='escape')assert.deepEqual(ids,['mary']);if(type==='fire')assert.deepEqual(ids,[]);
++      assert.ok(performanceFor(sh).pov);
++    }
++  }
++});
++test('C2: cast snapshots do not retroactively change with isolation and are not conversation permissions',async()=>{
++  let s=await applyAction(createGame(),{type:'advance'},narrator);
++  const old=JSON.stringify(s.messages);s.npcs.mary.isolatedUntilDay=3;addMessage(s,'narrative','门边安静下来。');
++  assert.deepEqual(s.messages.at(-1).onStage,[]);assert.equal(JSON.stringify(s.messages.slice(0,-1)),old);
++  const start=createGame();assert.ok(start.messages.some(m=>m.onStage.includes('servant')));assert.equal(availableNpc(start,'servant'),false);
++  await assert.rejects(()=>applyAction(start,{type:'speak',target:'servant',text:'你好',evidenceIds:[]},narrator));
++});
++test('C2: legacy messages keep confirmed speakers but never infer actors from arbitrary prose/final state',()=>{
++  const s=createGame();s.messages=[{...s.messages[0],location:'attic',text:'医生和Rochester出现在这里。',onStage:[]}];
++  let sh=buildShots(publicState(s))[0];assert.deepEqual(castFor(sh),[]);assert.equal(performanceFor(sh).pov,'rest');
++  delete s.messages[0].onStage;s.messages.push({...s.messages[0],id:'mary-speaks',kind:'npc',speaker:'mary',text:'我在。'},{...s.messages[0],id:'later',text:'我低下头。'});
++  assert.deepEqual(castFor(buildShots(publicState(s))[0]),[]);assert.deepEqual(castFor(buildShots(publicState(s)).at(-1)).map(a=>a.id),['mary']);
++  s.ending={id:'escape',helpers:['servant']};assert.deepEqual(castFor(buildShots(s).at(-1)).map(a=>a.id),['servant']);
++});
++test('C2: optional cast field preserves old schema, rejects duplicates/unknown identities and malformed helpers',()=>{
++  const old=createGame();old.messages.forEach(m=>delete m.onStage);assert.doesNotThrow(()=>validateSavedState(old));
++  for(const invalid of [['doctor','doctor'],['bertha'],['intruder'],'doctor',[null]]){const bad=structuredClone(old);bad.messages[0].onStage=invalid;assert.throws(()=>validateSavedState(bad));}
++  assert.doesNotThrow(()=>castFor({ending:'escape',helpers:'intruder'}));
++});
++test('S5: production study selectors match the #app-mounted dialog, with no obsolete scope',()=>{
++  const css=readFileSync(new URL('../public/study.css',import.meta.url),'utf8');
++  assert.doesNotMatch(css,/\.study-dialog|\.stage\s+dialog\.study-document/);
++  assert.match(css,/\.study-document\[open\]/);assert.match(css,/\.study-document-body\s*\{/);
++});
