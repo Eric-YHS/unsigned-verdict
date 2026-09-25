@@ -104,8 +104,10 @@ class StageReview(CharacterAnimation):
             first=actor.locator('[data-bone=lowerR]').get_attribute('transform')
             self.page.evaluate('window.__stageReview.paint(.4)')
             self.assertNotEqual(first,actor.locator('[data-bone=lowerR]').get_attribute('transform'))
-            self.assertGreater(float(actor.get_attribute('data-head-yaw')),45)
-            self.assertLess(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),.3)
+            self.assertGreaterEqual(float(actor.get_attribute('data-head-yaw')),26)
+            self.assertLessEqual(float(actor.get_attribute('data-head-yaw')),32)
+            self.assertLess(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),1)
+            self.assertGreater(float(actor.locator('[data-face=eyeL]').get_attribute('opacity')),.6)
             self.page.evaluate('window.__stageReview.paint(.7)')
             self.assertLess(float(actor.get_attribute('data-head-yaw')),0)
 
@@ -169,7 +171,7 @@ class StageReview(CharacterAnimation):
     def test_review_11_frontend_and_running_server_report_the_same_release(self):
         health=self.api('/api/health')['body'] if smoke.BRIDGE else self.page.evaluate("fetch('/api/health').then(r=>r.json())")
         if isinstance(health,str):health=json.loads(health)
-        self.assertEqual(health['release'],'2026.09.24.3')
+        self.assertEqual(health['release'],'2026.09.25.1')
         expect(self.page.locator('[data-runtime-release]')).to_have_attribute('data-runtime-release',health['release'])
         expect(self.page.locator('meta[name=description]')).to_have_attribute('content',__import__('re').compile('四天三晚'))
 

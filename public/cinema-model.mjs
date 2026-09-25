@@ -28,22 +28,37 @@ export function buildShots(state) {
   if (!state) return [];
   const lenses = { doctor: 'madness', mary: 'madness', servant: 'madness' };
   const shots = [];
+  let priorScene = null, priorCast = [];
   state.messages.forEach((message, messageIndex) => {
     if (message.kind === 'lens' && Object.hasOwn(lenses, message.speaker)) lenses[message.speaker] = message.to;
     // Legacy v1 messages have no location. A neutral memory stage is preferable
     // to claiming an invented historic location; all new messages include it.
     const location = cinemaLocations.has(message.location) ? message.location : 'memory';
+    const sceneKey = `${message.day}:${message.phase}:${location}`;
+    // Legacy records have no cast snapshot. Retain confirmed speakers/targets
+    // within the scene rather than borrowing the final state's availability.
+    const legacyCast = priorScene === sceneKey ? [...priorCast] : location === 'parlor' ? ['rochester', 'doctor'] : [];
+    for (const id of [message.speaker, message.kind === 'player' ? message.target : null]) {
+      if (cinemaActors.has(id) && id !== 'bertha' && !legacyCast.includes(id)) legacyCast.push(id);
+    }
+    const ending = state.ending && messageIndex === state.messages.length - 1 ? state.ending.id : null;
+    const onStage = ending === 'fire' ? [] : ending === 'escape' && !Array.isArray(message.onStage)
+      ? (Array.isArray(state.ending.helpers) ? state.ending.helpers.filter(id => ['mary', 'servant'].includes(id)) : [])
+      : Array.isArray(message.onStage)
+      ? [...new Set(message.onStage.filter(id => cinemaActors.has(id) && id !== 'bertha'))] : legacyCast;
+    priorScene = sceneKey; priorCast = onStage;
     const parts = splitShots(message.text);
     parts.forEach((text, part) => shots.push({
       id: `${message.id}:${part}`, messageId: message.id, messageIndex, part,
       finalDay: state.finalDay || (state.timeline ? 4 : 5), day: message.day, phase: message.phase, location, text,
       speaker: cinemaActors.has(message.speaker) ? message.speaker : 'bertha',
+      onStage: [...onStage], target: message.target,
       kind: message.kind, stageDirection: message.stageDirection || '',
       lenses: { ...lenses }, from: message.from, to: message.to,
       quotes: part === 0 ? (message.quotes || []).map(q => ({ ...q })) : [],
       objectId: message.objectId || null, evidenceId: message.evidenceId || null,
-      ending: state.ending && messageIndex === state.messages.length - 1 ? state.ending.id : null,
-      sceneKey: `${message.day}:${message.phase}:${location}`,
+      ending,
+      sceneKey,
     }));
   });
   return shots;

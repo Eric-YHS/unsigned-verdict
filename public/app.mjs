@@ -268,6 +268,7 @@ function render({ scroll = false, focusSpeech = false, focusFlow = false } = {})
     if (!busy) {
       focusElement(documentDialog.querySelector('#study-document-title'), true);
       documentDialog.scrollTop = 0;
+      documentDialog.querySelector('.study-document-body').scrollTop = 0;
     }
   }
   if (!busy && !documentDialog) {
