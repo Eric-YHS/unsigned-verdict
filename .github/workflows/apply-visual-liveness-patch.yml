@@ -28,11 +28,16 @@ jobs:
         run: |
           git fetch origin main
           test "$(git rev-parse origin/main)" = "cb38c2c54c68bd870502d642931f74b960aadb10"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('.review-submit/fix.patch')
+          data=p.read_bytes()
+          if not data.endswith(b'\n'):
+              p.write_bytes(data+b'\n')
+          PY
           test "$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)" = "5d22a810ef36825ae422466843372d84f730b75db293c1bb72afff077e77533c"
           git apply --check .review-submit/fix.patch
           git apply --index .review-submit/fix.patch
-          # The connector will apply the reviewed CI workflow separately because
-          # GitHub Actions tokens are intentionally not used to rewrite workflows.
           git restore --staged .github/workflows/ci.yml
           git restore .github/workflows/ci.yml
           git rm -r .review-submit
