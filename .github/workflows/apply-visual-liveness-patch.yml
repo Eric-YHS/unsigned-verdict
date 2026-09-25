@@ -72,7 +72,7 @@ jobs:
               assert got==want,(path,got,want)
           print('VERIFIED_FILES',len(expected))
           PY
-          git rm -r .review-submit
+          git rm -rf .review-submit
           git rm .github/workflows/apply-visual-liveness-patch.yml
           git diff --check --cached
       - name: Node and build regression
