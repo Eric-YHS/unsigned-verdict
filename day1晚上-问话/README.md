@@ -17,10 +17,11 @@
 | `问话.css` | 样式（几何沿用 consultation：16:9 屏 / 上方 70% 舞台 / 下方 30% 对话栏） |
 | `问话.js` | 交互引擎（回合制对话、Scope Gate、立场判定、笔记/抽屉、URL 参数） |
 | `问话-script.js` | 剧情 / 数据（话题白名单、仆人台词、证据本、出口） |
-| `tools/build-standalone.mjs` | 构建自足单文件 `问话.html` |
-| `tools/verify.mjs` | 端到端验证（file:// 直开、跑完整交互链、截图到 `mock/`） |
-| `tools/handoff-test.mjs` | 验证「书房 → 本幕」跳转与参数传递 |
 | `问话.html` | **构建产物（勿手改）** |
+
+> 构建 / 测试工具已收口到**项目级** `../tools/`（2026-09-25 清理：本幕自己的 `tools/`
+> 与 `mock/` 设计稿目录已撤销）：`../tools/build-standalone.mjs`、`../tools/cdp.mjs`、
+> `../tools/state-test-day1.mjs`（本幕状态机自测，无浏览器）。
 
 > ⚠️ 交付铁律：产物必须**自足单文件**——预览面板/双击打开时页面根目录=文件所在文件夹，
 > `../assets/*`、`../styles.css`、`../shared/uv-state.js` 都会 404 → "有样式、没美术"。
@@ -29,9 +30,8 @@
 ## 构建 / 验证
 ```bash
 cd "day1晚上-问话"
-node tools/build-standalone.mjs      # 生成 问话.html（约 5.7 MB，美术全内联）
-node tools/verify.mjs                # 跑到 mock/ 截图 + 断言
-node tools/handoff-test.mjs          # 验 书房→问话 跳转带参
+node ../tools/build-standalone.mjs 问话.src.html 问话.html   # 生成自足单文件（美术全内联）
+node ../tools/state-test-day1.mjs                            # 状态机自测（无需浏览器）
 ```
 
 ## 美术
@@ -47,5 +47,5 @@ node tools/handoff-test.mjs          # 验 书房→问话 跳转带参
 - 各幕只走 `UVState.decode/encode`，不自己拼查询串。
 
 ## 待办
-- Day 2 客厅主场景尚未建（`day2 consultation/` 目前只有 mock），本幕出口先指向其 `consult.html`。
+- ~~Day 2 客厅主场景尚未建~~ → 已建（`day2 consultation/consult.html`），本幕出口正常指向它。
 - 逐角色系统 prompt 未写；本幕台词为脚本兜底，LLM 接口已在 `问话.js` 的 `resolveTurn` 处留好。

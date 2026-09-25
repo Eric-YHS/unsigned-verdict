@@ -5,14 +5,20 @@
  * 这里用 Node + 极简 DOM 桩把 问话.js 真跑一遍：旁白 → 继续 → 三次命中论点 → 仆人松口，
  * 逐步断言抽屉状态 / 小标题 / 大面板小签 / 可信度是否同步翻转。
  *
- * 跑法：node tools/state-test.mjs
+ * 跑法：node tools/state-test-day1.mjs
+ *
+ * 2026-09-25 收口：本脚本原先放在 day1晚上-问话/tools/ 下，随幕级 tools/ 一并撤销，
+ * 现在统一收在项目级 tools/。DIR 显式指向幕目录，故文件内所有 read() 相对路径不变。
  */
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/* 脚本已收口到项目级 tools/，但所有断言路径仍是「幕目录相对」，
+   所以 DIR 显式指回幕目录，而不是脚本所在目录的上一级。 */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DIR = path.join(ROOT, "day1晚上-问话");
 const read = (f) => fs.readFileSync(path.join(DIR, f), "utf8");
 
 // ── 极简 DOM 桩：只覆盖 问话.js 用到的 API ──────────────────
@@ -106,7 +112,10 @@ for (const [sel, cls] of Object.entries(INIT)) byId(sel).className = cls;
 const flush = () => { let guard = 0; while (timers.length && guard++ < 50) timers.shift().fn(); };
 
 // 用真实的跨幕状态契约（不是假桩）：顺带把 URL 编解码这一环也测了
+// uv-book.js 必须一并加载：抽屉与全屏详情都由它渲染，缺了它 renderNotes() 会直接 return，
+// 于是"可信度/页脚"整段空转——自测会假绿成"面板渲染了但没内容"（2026-09-25 补）。
 vm.runInContext(read("../shared/uv-state.js"), ctx, { filename: "uv-state.js" });
+vm.runInContext(read("../shared/uv-book.js"), ctx, { filename: "uv-book.js" });
 vm.runInContext(read("问话-script.js"), ctx, { filename: "问话-script.js" });
 vm.runInContext(read("问话.js"), ctx, { filename: "问话.js" });
 
@@ -207,7 +216,9 @@ ok("两件立绘 filter 恒定且一致",
   String((css.match(/brightness\(1\.08\) saturate\(1\.03\)/g) || []).length));
 
 console.log("\n【⑦ 与 Day 3 证据本口径一致：状态文字逐字相同】");
-const day3 = read("../day3 consultation/mock/day3-mock.html");
+/* 原读 day3 mock（设计稿），2026-09-25 起改读**生产幕** consult.html：
+   mock 已随设计稿定案清理，而口径本就该对齐真正交付的那一幕。 */
+const day3 = read("../day3 consultation/consult.html");
 ok("day3 里有「物证 ✓ · 缺仆人证词」", day3.includes("物证 ✓ · 缺仆人证词"));
 ok("day3 里有「物证 ✓ · 证词 ✓」", day3.includes("物证 ✓ · 证词 ✓"));
 const jsSrc = read("问话.js");
@@ -224,12 +235,24 @@ console.log("\n【⑧ 逐条坐实：她说「写在信里了」只翻「父亲�
 const sc = read("问话-script.js");
 ok("「父亲的信」挂了 byTopics: dowry + letter",
   /id: "letter"[\s\S]{0,400}?byTopics: \["dowry", "letter"\]/.test(sc));
+// 婚约与「父亲的信」是相邻的两个 lead；只切 marriage 那一段来判，
+// 别再用「id: "marriage" 后 300 字符」——文书数据收编进 uv-book.js 后，
+// letter 的 byTopics 会落进这 300 字符里，误判成"婚约也能逐条坐实"（2026-09-25 修）。
+// 注意：文件上半部的 topics 里也有一个 id: "letter"（话题键），
+// 所以必须从 marriage 之后开始找 lead 的 letter，否则会取到前面的话题（2026-09-25 修）。
+const mi = sc.indexOf('id: "marriage"');
+const li = sc.indexOf('id: "letter"', mi + 1);
 ok("婚约（marriage）没有 byTopics → 只能靠 concede 坐实",
-  !/id: "marriage"[\s\S]{0,300}?byTopics/.test(sc));
+  mi >= 0 && li > mi && !sc.slice(mi, li).includes("byTopics"),
+  mi >= 0 && li > mi ? sc.slice(mi, li).slice(0, 80) : "marker not found");
 ok("引擎里 leadState 会查 byTopics ∩ argued",
   /lead\.byTopics && lead\.byTopics\.some/.test(read("问话.js")));
-ok("已坐实件数用 settledCount()（逐条坐实也会涨）",
-  read("问话.js").includes('footCreditEl.textContent = "可信 · " + settledCount() + " 件"'));
+// 已坐实件数不再由本幕自己算：详情页交给 shared/uv-book.js，
+// 本幕把"逐条坐实"的结果作为 credited 集合传进去（口径与 Day2 夜走廊一致）。
+ok("详情面板走共享层 UVBook.renderNotes",
+  read("问话.js").includes("window.UVBook.renderNotes"));
+ok("逐条坐实的凭据以 credited 集合交给共享层（可信计数会涨）",
+  /credited:\s*\(function/.test(read("问话.js")));
 
 console.log("\n" + (failn === 0 ? "全部通过" : "有失败") + "：" + pass + " passed, " + failn + " failed\n");
 process.exit(failn === 0 ? 0 : 1);

@@ -65,11 +65,12 @@ day 1书房/
   study.css                 本幕样式（改样式改这里）
   study.js                  交互引擎
   study-script.js           内容脚本（热点 / 物证 / 笔记三类目录 / 可信度文案）
-  mock/                     设计稿与状态截图
-  tools/
-    build-standalone.mjs    构建 study.src.html → study.html
-    cdp.mjs                 零依赖出图管线
 ```
+
+> 构建 / 出图工具已收口到**项目级** `../tools/`（2026-09-25 清理：各幕自己的 `tools/` 与
+> `mock/` 设计稿目录已撤销，不再保留副本）：
+> `../tools/build-standalone.mjs`、`../tools/cdp.mjs`、`../tools/state-test-day1.mjs`、
+> `../tools/state-test-day2.mjs`。
 
 **为什么要打包成单文件**：预览面板 / 双击打开时，页面根目录就是 `study.html` 所在文件夹，
 于是 `../assets/...` 和 `../styles.css` 都会被解析到根目录之外而 **404**——
@@ -79,7 +80,7 @@ day 1书房/
 ```bash
 N=/Users/luoxiwen/.workbuddy/binaries/node/versions/22.22.2-3/bin/node
 cd "day 1书房"
-"$N" tools/build-standalone.mjs     # 改完 css/js/src 后重新生成 study.html
+"$N" ../tools/build-standalone.mjs study.src.html study.html   # 改完 css/js/src 后重新生成
 ```
 
 > ⚠️ 不要手改 `study.html`：它是生成物。改样式 → `study.css`；改逻辑 → `study.js`；
@@ -90,22 +91,22 @@ cd "day 1书房"
 ```
 assets/day1-study-scene-source.jpg     书房底图 1536×923 ★当前引用
 assets/day1-study-bertha-source.png    伯莎立绘 303×547（带 alpha）★当前引用
-assets/day1-study-scene-clean.png      规范化场景层 1536×605（早期方案，未引用）
-assets/day1-study-bertha.png           烘焙版人物层（早期方案，未引用）
 ```
+
+> 2026-09-25 清理：`day1-study-scene-clean.png`、`day1-study-bertha.png` 两个早期方案
+> 素材（共约 1.6MB，从未被任何 css / src.html 引用）已移出仓库。
 
 ## 六、出图管线（本机无 PIL / numpy / cv2 / ImageMagick）
 
-`tools/cdp.mjs`：Node 22 内置 WebSocket 直连无头 Chrome DevTools Protocol。
+`../tools/cdp.mjs`：Node 22 内置 WebSocket 直连无头 Chrome DevTools Protocol。
 图像处理全部交给浏览器 canvas：页面里 `drawImage` / 调色 / 合成，再用 `Runtime.evaluate` 取回 dataURL 写盘。
 
 ```bash
 N=/Users/luoxiwen/.workbuddy/binaries/node/versions/22.22.2-3/bin/node
-cd "day 1书房/tools"
-"$N" cdp.mjs shot <url> <out.png> [--w 1536] [--h 864] [--wait 2500]
-"$N" cdp.mjs png  <url> <out.png> --expr "返回 dataURL 的表达式"
-"$N" cdp.mjs eval <url> --expr "表达式"
-"$N" shoot-states.mjs          # 一次性截出本幕 6 个关键状态
+cd "day 1书房"
+"$N" ../tools/cdp.mjs shot <url> <out.png> [--w 1536] [--h 864] [--wait 2500]
+"$N" ../tools/cdp.mjs png  <url> <out.png> --expr "返回 dataURL 的表达式"
+"$N" ../tools/cdp.mjs eval <url> --expr "表达式"
 ```
 
 调试时先起静态服务器：`python3 -m http.server 8123 --bind 127.0.0.1`（项目根目录）。
@@ -126,7 +127,7 @@ cd "day 1书房/tools"
 
 - **舞台几何**：16:9 + 底部 30% 面板 + `object-fit: cover`，与人物档案页、会诊页同规则
 - **取景**：场景层按舞台可见横带居中裁切，取景被锁死，不随视口漂移
-- **调色**：场景 `brightness(.86) saturate(.92) contrast(1.04)`；伯莎 `brightness(.62) contrast(1.1) saturate(.86) sepia(.18)` + `scaleX(-1)` 镜像——与 `mock/study-mock-v1.png` 同源同串
+- **调色**：场景 `brightness(.86) saturate(.92) contrast(1.04)`；伯莎 `brightness(.62) contrast(1.1) saturate(.86) sepia(.18)` + `scaleX(-1)` 镜像（原设计稿 `mock/study-mock-v1.png` 已于 2026-09-25 随设计稿目录清理）
 - **人物**：`styles.css` 的 `.character-emphasis` 默认 `opacity:0` + `inset:0`，本幕显式复位（`inset:auto` / `opacity:1` / 按宽度定比例）
 - **UI token**：`#121211` 面板 / `#e6cba4` 说话人 / `#cf9a63` 强调 / `#8f2e19` 锈红 / DM Mono + Noto Serif SC，全部沿用根 `styles.css`
 
