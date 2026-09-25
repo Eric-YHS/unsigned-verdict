@@ -37,8 +37,9 @@ jobs:
           PY
           echo "PATCH_SHA256=$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)"
           echo "PATCH_BYTES=$(wc -c < .review-submit/fix.patch)"
-          git apply --check .review-submit/fix.patch
-          git apply --index .review-submit/fix.patch
+          git apply --recount --check .review-submit/fix.patch
+          git apply --recount --index .review-submit/fix.patch
+          test "$(git write-tree)" = "9b99f3ed9e03885a5716be4c49d8e02cac49364c"
           git restore --staged .github/workflows/ci.yml
           git restore .github/workflows/ci.yml
           git rm -r .review-submit
