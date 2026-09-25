@@ -1,0 +1,52 @@
+name: Apply verified visual-liveness patch
+on:
+  push:
+    branches: ['fix/visual-liveness-study-20260925']
+permissions:
+  contents: write
+concurrency:
+  group: apply-visual-liveness-study
+  cancel-in-progress: true
+jobs:
+  apply:
+    if: "!contains(github.event.head_commit.message, '[applied]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: fix/visual-liveness-study-20260925
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify immutable base and apply exact reviewed patch
+        run: |
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "cb38c2c54c68bd870502d642931f74b960aadb10"
+          test "$(sha256sum .review-submit/fix.patch | cut -d' ' -f1)" = "5d22a810ef36825ae422466843372d84f730b75db293c1bb72afff077e77533c"
+          git apply --check .review-submit/fix.patch
+          git apply --index .review-submit/fix.patch
+          # The connector will apply the reviewed CI workflow separately because
+          # GitHub Actions tokens are intentionally not used to rewrite workflows.
+          git restore --staged .github/workflows/ci.yml
+          git restore .github/workflows/ci.yml
+          git rm -r .review-submit
+          git diff --check --cached
+      - name: Node and build regression
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+          python -m compileall -q tests/e2e
+      - name: Commit reviewed application
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix: continuous character motion and study viewport controls [applied]"
+          git push origin HEAD:fix/visual-liveness-study-20260925
