@@ -63,7 +63,7 @@ jobs:
             'tests/e2e/character_animation.py':'ca3a79bc7cfd43a621bb2b65cbffcc8192370abe240b5e21b4cef5f61b9f8f02',
             'tests/e2e/day1_study.py':'8444e93621ec9e71a61c8a850c25ff8277d6c957c0d810a49f4212ea51d62e9b',
             'tests/e2e/stage_review.py':'095b51b1a7046c833192394b76c8cc22b8a152e3740f44eb35f37a522db0636a',
-            'tests/e2e/visual_review.py':'41f7c4fa1d3609ec91dbc56b0f51a0684c2db983d53aaf29284b42415313f12d',
+            'tests/e2e/visual_review.py':'ae1353763899fae21879022818766029577836ace3cc2eaf80fe553ffa441fb3',
             'tests/stage-review.test.mjs':'b8fd9d503fa2fb446afc91510a64a51665d8db543f3eb24b6b552f82cff02a8a',
             'tests/visual-liveness.test.mjs':'082d7ac5ed378a3660094859c21c26367b4a7a8bbdd292435c9a313f9d7ac3ee',
           }
