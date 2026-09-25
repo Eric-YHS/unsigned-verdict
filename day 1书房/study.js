@@ -47,8 +47,18 @@
   const opening = window.STUDY_OPENING || {};
   const exitConf = window.STUDY_EXIT || {};
 
-  const found = new Set();      // 已收进笔记的物证 id
+  /* 跨幕状态：入站先合并。返回书房不该把已收的证据清空——
+     本幕以前从不读 URL，每次都从空 Set 起，这就是"状态全丢"的根因。 */
+  const UV = window.UVState;
+  const hashQuery = window.location.hash.match(/^#\?(.*)$/);
+  const qs = location.search || (hashQuery ? "?" + hashQuery[1] : "");
+  const st = UV ? UV.decode(qs) : { found: [], testimony: "none", from: "" };
+  let incoming = st.testimony || "none";
+
+  const found = new Set(st.found || []);   // 已收进证据本的物证 id（含前几幕带来的）
   const visited = new Set();    // 已看过的热点（含只给观察文本的）
+
+  function outgoingFound() { return Array.from(found); }
   let active = null;            // 当前热点
   let activeEvidence = null;    // 当前热点指向的物证 id
   let notesOpen = false;
@@ -93,16 +103,16 @@
     observeEl.textContent = spot.observe;
     monologueEl.textContent = spot.monologue ? "「" + spot.monologue + "」" : "";
 
-    // 观察热点（无 evidence）只读：它们只是伯莎看见、拿不走的东西，不弹「收下」按钮。
+    // 观察热点（无 evidence）只读：它们只是她看见、拿不走的东西，不弹「收下」按钮。
     // 物证走模态层收下，底部「收下」按钮已移除（HTML 中不再存在）。
     resetButton.hidden = false;
     if (activeEvidence) {
-      barNoteEl.textContent = found.has(activeEvidence) ? "这条已经在笔记里了。" : "";
+      barNoteEl.textContent = found.has(activeEvidence) ? "这条已经收进证据本了。" : "";
     } else {
       const el = hotspotEl(spot.id);
       if (el) el.classList.add("is-seen");
       barNoteEl.textContent = visited.has(spot.id)
-        ? "看过了。它没有进笔记——它替不了那些纸说话。"
+        ? "看过了。它没有进证据本——它替不了那些纸说话。"
         : "（观察 · 不计入证据）";
     }
     visited.add(spot.id);
@@ -126,14 +136,35 @@
   /* ── 返回书架 ───────────────────────────────────── */
   resetButton.addEventListener("click", resetBar);
 
-  /* 离开书房 → 直接进走廊问话（带状态参数，契约 v1） */
+  /* 返回会诊：带状态回去，并先探路（探不到就原地提示，不丢 404 白页） */
+  const backButton = document.querySelector("#back-button");
+  if (backButton) {
+    backButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      const out = { found: outgoingFound(), testimony: incoming, from: "study" };
+      const url = UV ? UV.toUrl("../consultation/consult.html", out) : "../consultation/consult.html";
+      if (UV && UV.go) UV.go(url, { message: "会诊页不在这份预览里，先留在这儿。" });
+      else window.location.href = url;
+    });
+  }
+
+  /* 离开书房 → 直接进走廊问话（走契约 v1，一律 toUrl + 探路） */
   exitButton.addEventListener("click", () => {
-    const foundIds = targets.filter((t) => found.has(t.id)).map((t) => t.id);
-    const qs =
-      "v=1&found=" + encodeURIComponent(foundIds.join(",")) +
-      "&testimony=none&from=study";
-    window.location.href = "../day1晚上-问话/问话.html?" + qs;
+    const out = { found: outgoingFound(), testimony: incoming, from: "study" };
+    const url = UV ? UV.toUrl("../day1晚上-问话/问话.html", out) : "../day1晚上-问话/问话.html";
+    if (UV && UV.go) UV.go(url, { message: "走廊问话那一幕还没搭好，先留在这儿。" });
+    else window.location.href = url;
   });
+
+  /* 物证名统一取 shared/uv-book.js 的四条主线（改名字只改那一处） */
+  function itemName(id) {
+    if (window.UVBook) {
+      const it = window.UVBook.items.find((i) => i.id === id);
+      if (it) return it.name;
+    }
+    const t = targets.find((x) => x.id === id);
+    return t ? t.name : id;
+  }
 
   /* ── 物证卡模态层 ───────────────────────────────── */
   function openDoc(spot) {
@@ -141,10 +172,12 @@
     if (!evId) return;
     const item = evidence.find((e) => e.leads.some((l) => l.id === evId));
     const lead = item && item.leads.find((l) => l.id === evId);
-    if (!lead || !lead.doc) return;
+    // 文书正文统一从 shared/uv-book.js 取（书房摊开的是中文原文版 full）
+    const doc = window.UVBook ? window.UVBook.doc(evId, "full") : (lead && lead.doc);
+    if (!doc) return;
     docModalStage.innerHTML = "";
-    docModalStage.appendChild(docMarkup(lead.doc));
-    docModalLabel.textContent = lead.name + " · 得自 " + spot.label;
+    docModalStage.appendChild(docMarkup(doc));
+    docModalLabel.textContent = ((lead && lead.name) || itemName(evId)) + " · 得自 " + spot.label;
     const done = found.has(evId);
     docModalCollect.hidden = done;
     docModalBack.textContent = done ? "合上" : "放回原处";
@@ -169,13 +202,13 @@
     visited.add(active);
     const el = hotspotEl(active);
     if (el) el.classList.add("is-done");
-    barNoteEl.textContent = "收进笔记了。";
+    barNoteEl.textContent = "收进证据了。";
     renderDrawer();
     renderNotes();
     flashDrawer();
     maybeExit();
     closeDoc();
-    showNote("收进笔记了。");
+    showNote("收进证据了。");
   });
   docModalBack.addEventListener("click", closeDoc);
   docModalClose.addEventListener("click", closeDoc);
@@ -187,8 +220,10 @@
     if (all) barNoteEl.textContent = exitConf.hint || "";
   }
 
-  /* ── 证据本抽屉 ─────────────────────────────────── */
+  /* ── 证据本抽屉（四条物证主线 · 与问话/阁楼/走廊/会诊同一套 shared/uv-book.js）── */
   function renderDrawer() {
+    if (window.UVBook) { window.UVBook.render(drawerList, found); return; }
+    // 兜底（共享模块缺失时）：只列本幕能拿到的物证
     drawerList.innerHTML = "";
     targets.forEach((t) => {
       const li = document.createElement("li");
@@ -202,7 +237,7 @@
       name.textContent = t.name;
       const state = document.createElement("span");
       state.className = "drawer-state";
-      state.textContent = done ? "已收进笔记 ✓ · 待证实" : "还没有找到";
+      state.textContent = done ? "已收进证据 ✓ · 待证实" : "还没有找到";
       li.append(slot, name, state);
       drawerList.appendChild(li);
     });
@@ -272,11 +307,12 @@
       sheet.appendChild(sign);
     }
 
-    // 婚约落款处的火漆印
+    /* 婚约落款处的火漆印：男方的印，是字母 R（全游戏同一枚，
+       与 Day3 夜花园信箱里那些信的落款一致）。 */
     if (doc.kind === "contract") {
       const seal = document.createElement("div");
       seal.className = "wax-seal";
-      seal.textContent = "罗";
+      seal.textContent = "R";
       sheet.appendChild(seal);
     }
 
@@ -318,79 +354,52 @@
     return box;
   }
 
-  let currentEvidence = evidence.length ? evidence[0].id : null;
+  /* 全屏详情：固定三个取证方向（结婚动机 / 母亲疯癫的真相 / Rochester与医生的关系），
+     未解锁的整行显示「待解锁」。索引与详情都由 shared/uv-book.js 渲染，
+     本幕只补两块自己的东西：可信度块与「她的疑问」。 */
+  let notesActive = null;
 
-  function renderIndex() {
-    notesIndexEl.innerHTML = "";
-    evidence.forEach((item) => {
-      const li = document.createElement("li");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "index-item" + (item.id === currentEvidence ? " is-active" : "");
-      btn.dataset.id = item.id;
-      const slot = document.createElement("span");
-      slot.className = "index-slot";
-      slot.textContent = item.slot;
-      const name = document.createElement("span");
-      name.className = "index-name";
-      name.textContent = item.title;
-      const count = document.createElement("span");
-      count.className = "index-count";
-      count.textContent = item.leads.length
-        ? item.leads.length + " 件凭据 · 待核实"
-        : "还没有任何凭据";
-      btn.append(slot, name, count);
-      btn.addEventListener("click", () => {
-        currentEvidence = item.id;
-        renderNotes();
-      });
-      li.appendChild(btn);
-      notesIndexEl.appendChild(li);
-    });
-  }
+  const CATEGORY_DOUBT = {
+    motive: "后面撕掉了。为什么非得是我——那半张上写着。",
+    maternal: "她是怎么死的，我从来只听过一个版本——他讲的那个。"
+  };
 
   function renderNotes() {
-    renderIndex();
-    notesDetailEl.innerHTML = "";
-    const item = evidence.find((e) => e.id === currentEvidence);
-    if (!item) return;
-
-    const head = document.createElement("div");
-    head.className = "detail-head";
-    const slot = document.createElement("span");
-    slot.className = "detail-slot";
-    slot.textContent = item.slot;
-    const title = document.createElement("h3");
-    title.className = "detail-title";
-    title.textContent = item.title;
-    head.append(slot, title);
-    notesDetailEl.appendChild(head);
-
-    if (!item.leads.length) {
-      const empty = document.createElement("p");
-      empty.className = "detail-empty";
-      empty.textContent = "还没有任何凭据。";
-      notesDetailEl.appendChild(empty);
-    } else {
-      item.leads.forEach((lead) => notesDetailEl.appendChild(leadMarkup(lead)));
-      notesDetailEl.appendChild(creditMarkup());
-    }
-
-    if (item.question) {
-      const doubt = document.createElement("div");
-      doubt.className = "doubt";
-      const label = document.createElement("p");
-      label.className = "doubt-label";
-      label.textContent = "她的疑问";
-      const text = document.createElement("p");
-      text.className = "doubt-text";
-      text.textContent = "「" + item.question + "」";
-      doubt.append(label, text);
-      notesDetailEl.appendChild(doubt);
-    }
-
-    footCountEl.textContent = "合计在册 · " + found.size + " 件凭据 / " + totalLeads() + " 件";
-    footCreditEl.textContent = "可信 · 0 件";
+    if (!window.UVBook) return;
+    window.UVBook.renderNotes(
+      { index: notesIndexEl, detail: notesDetailEl, footCount: footCountEl, footCredit: footCreditEl },
+      found,
+      {
+        variant: "full",
+        activeId: notesActive,
+        docMarkup: function (doc, item) {
+          return leadMarkup({
+            name: item ? item.name : "",
+            found: item ? item.source : "",
+            doc: doc
+          });
+        },
+        decorate: function (cat, detailEl) {
+          detailEl.appendChild(creditMarkup());
+          const q = CATEGORY_DOUBT[cat.id];
+          if (!q) return;
+          const doubt = document.createElement("div");
+          doubt.className = "doubt";
+          const label = document.createElement("p");
+          label.className = "doubt-label";
+          label.textContent = "她的疑问";
+          const text = document.createElement("p");
+          text.className = "doubt-text";
+          text.textContent = "「" + q + "」";
+          doubt.append(label, text);
+          detailEl.appendChild(doubt);
+        },
+        onSelect: function (catId) {
+          notesActive = catId;
+          renderNotes();
+        }
+      }
+    );
   }
 
   function openNotes() {

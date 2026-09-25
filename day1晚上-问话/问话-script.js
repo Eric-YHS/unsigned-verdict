@@ -6,7 +6,7 @@
  *  - 开场不是弹窗：旁白直接落在底部对话框里，点「继续」才开口——和早上的会诊同一套。
  *  - 仆人立场由"玩家输入是否有说服力"决定，像辩论：每句命中"钱相关"论点就累积说服力。
  *    说服力够 → 仆人站「愿意帮」（必说"为嫁妆"）；施压 → 仆人站「帮 Rochester」；
- *    说服力不够 → 「沉默」。**立场不在界面上显形**——伯莎只能从她的神色里猜（见 cue）。
+ *    说服力不够 → 「沉默」。**立场不在界面上显形**——玩家只能从她的神色里猜（见 cue）。
  *  - 白名单放宽：Rochester 的过去、Bertha 的家世，只要"和钱相关"且"不涉及证据 2/3"都能谈。
  *    证据 2（母亲之死）、证据 3（与医生的旧识）不在白名单 → 自然越界 → 回避。
  *  - 角色 prompt 暂未写，本幕用脚本兜底台词；LLM 接口留好（见 问话.js 的 resolveTurn()）。
@@ -29,7 +29,7 @@ window.Q_DATA = {
   },
 
   // 话题白名单（Scope Gate · L0）。全部"和钱相关"，且都不涉及证据 2/3。
-  // reply = 仆人听到该论点时的回应；cue = 她随之露出的神色（伯莎据此猜她的态度，界面不明说立场）
+  // reply = 仆人听到该论点时的回应；cue = 她随之露出的神色（玩家据此猜她的态度，界面不明说立场）
   topics: [
     {
       id: "dowry",
@@ -110,6 +110,7 @@ window.Q_DATA = {
   // 说服力达标 → 仆人站「愿意帮」（固定内核：为嫁妆）
   concede: {
     testimony: "full",
+    foundItem: "t-marriage",   // 方案A：这条证词作为凭据进 found，跨夜不丢
     speaker: "老仆人",
     line:
       "……您都逼到这份上了。是，他娶您，是为了您的嫁妆。不是爱。" +
@@ -135,24 +136,15 @@ window.Q_DATA = {
     title: "结婚动机 · Rochester 为钱娶我",
     leads: [
       {
+        // 文书正文取 shared/uv-book.js 的 DOCS.marriage.brief（摘录版，英文行文）
         id: "marriage",
         name: "婚约副本",
         found: "得自 · 书房写字台",
-        doc: {
-          kind: "marriage",
-          title: "婚约",
-          meta: "一八三九年八月 · 于牙买加西班牙镇",
-          body: [
-            { text: "立约人 Edward Fairfax Rochester 与 Antoinetta Mason，" },
-            { text: "结为夫妇；女方陪嫁之产业、现款及将来一切收益，" },
-            { text: "概归男方名下处置。", mark: "嫁妆" },
-          ],
-          sign: "—— 代笔",
-        },
       },
       {
+        // 文书正文取 shared/uv-book.js 的 DOCS.letter.brief
         id: "letter",
-        name: "Rochester 父亲的信（残）",
+        name: "他父亲的来信（残）",
         found: "得自 · 书房高书柜",
         // byTopics = 她在这几个话题里开口承认，这条凭据就单独拿到旁证/证词。
         //   dowry  → 「老老爷把您家产的数额，白纸黑字写在信里了。」（她举证的是这封信）
@@ -160,17 +152,6 @@ window.Q_DATA = {
         // 婚约（marriage）故意不挂 byTopics：她的 reply 都没提婚约条款，
         //   只有 concede 那句「他娶您，是为了您的嫁妆」才坐实它。
         byTopics: ["dowry", "letter"],
-        doc: {
-          kind: "letter",
-          torn: true,
-          title: "父亲的来信（下缘撕去）",
-          body: [
-            { text: "……吾儿：事已定下——你去牙买加，娶她。" },
-            { text: "那边的事都已说妥，你不必再问。" },
-            { text: "（下缘被人撕去，残句断在这里。）" },
-          ],
-          sign: "—— 父 字",
-        },
       },
     ],
     question: "她说的是真的吗？还是怕事，顺着我编的？",

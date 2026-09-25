@@ -6,6 +6,8 @@
   <title>未签的判决 · 第二天 · 上午 · 客厅会诊</title>
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="./consult.css" />
+  <link rel="stylesheet" href="../shared/evidence-drawer.css" />
+  <link rel="stylesheet" href="../shared/book-panel.css" />
 </head>
 <body>
   <main class="game-shell">
@@ -36,6 +38,17 @@
       </div>
 
       <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 证据本抽屉（与 Day 1 夜问话同一套 · shared/uv-book.js 渲染四条物证主线）-->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub">待搜取</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false">证据本</button>
+      </aside>
 
       <!-- 底部对话栏（与 Day 1 会诊同一套结构：署名 + 正文 + 操作区）-->
       <section class="dialogue-bar" id="dialogue-bar" aria-live="polite">
@@ -72,11 +85,58 @@
           <div class="notes-detail" id="notes-detail"></div>
         </div>
       </section>
+
+      <!-- 全屏证据本详情：三个固定取证方向（结婚动机 / 母亲疯癫的真相 / Rochester与医生的关系），
+           未解锁的显示「待解锁」。与文书卡那块面板分开，互不抢内容。 -->
+      <section class="notes-panel" id="book-panel" hidden aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第二天早上</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="book-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="book-index"></ul>
+          </nav>
+          <div class="notes-detail" id="book-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="book-foot-count">合计在册 · 0 件凭据</span>
+          <span id="book-foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
     </section>
   </main>
 
   <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
   <script src="./consult-script.js"></script>
   <script src="./consult.js"></script>
+  <script>
+    /* 会诊页证据本：渲染四条物证主线（与 Day 1 夜问话同一套）。
+       found 读自 URL（昨夜一路带过来的物证），抽屉默认折起成页签。 */
+    (function () {
+      var list = document.getElementById("drawer-list");
+      if (!list || !window.UVBook) return;
+      var found = [];
+      try {
+        var uv = window.UVState;
+        var m = location.hash.match(/^#\?(.*)$/);
+        var qs = location.search || (m ? "?" + m[1] : "");
+        var st = uv ? uv.decode(qs) : null;
+        found = (st && st.found) || [];
+      } catch (e) {}
+      window.UVBook.render(list, found);
+      var drawer = document.getElementById("drawer");
+      var tab = document.getElementById("drawer-tab");
+      if (drawer && tab) tab.addEventListener("click", function () {
+        var collapsed = drawer.classList.toggle("is-collapsed");
+        tab.setAttribute("aria-expanded", String(!collapsed));
+      });
+    })();
+  </script>
 </body>
 </html>

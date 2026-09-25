@@ -6,6 +6,8 @@
   <title>未签的判决 · 第一次会诊</title>
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="./consult.css" />
+  <link rel="stylesheet" href="../shared/evidence-drawer.css" />
+  <link rel="stylesheet" href="../shared/book-panel.css" />
 </head>
 <body>
   <main class="game-shell">
@@ -46,10 +48,104 @@
       </section>
 
       <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 证据本抽屉（与 Day 1 夜问话同一套 · shared/uv-book.js 渲染四条物证主线）-->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub">待搜取</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false">证据本</button>
+      </aside>
+
+      <!-- 全屏证据本详情：三个固定取证方向（结婚动机 / 母亲疯癫的真相 /
+           Rochester与医生的关系），未解锁的显示「待解锁」。 -->
+      <section class="notes-panel" id="book-panel" hidden aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第一天上午</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="book-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="book-index"></ul>
+          </nav>
+          <div class="notes-detail" id="book-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="book-foot-count">合计在册 · 0 件凭据</span>
+          <span id="book-foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
     </section>
   </main>
+  <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
   <script src="./llm.js"></script>
   <script src="./consult-script.js"></script>
   <script src="./consult.js"></script>
+  <script>
+    /* 第一次会诊页证据本：抽屉只列在册证据（shared/uv-book.js）。
+       第一天上午是开局，一件都还没有 —— 抽屉给一行「还没有任何证据」，
+       详情面板三个取证方向全部「待解锁」。 */
+    (function () {
+      var list = document.getElementById("drawer-list");
+      if (!list || !window.UVBook) return;
+      var found = [];
+      try {
+        var uv = window.UVState;
+        var m = location.hash.match(/^#\?(.*)$/);
+        var qs = location.search || (m ? "?" + m[1] : "");
+        var st = uv ? uv.decode(qs) : null;
+        found = (st && st.found) || [];
+      } catch (e) {}
+
+      window.UVBook.render(list, found);
+
+      var drawer = document.getElementById("drawer");
+      var tab = document.getElementById("drawer-tab");
+      if (drawer && tab) tab.addEventListener("click", function () {
+        var collapsed = drawer.classList.toggle("is-collapsed");
+        tab.setAttribute("aria-expanded", String(!collapsed));
+      });
+
+      /* 全屏详情：三个固定取证方向（点左栏可切换 —— 必须传 onSelect 才会重渲染） */
+      var panel = document.getElementById("book-panel");
+      var detailLink = document.getElementById("detail-link");
+      var closeBtn = document.getElementById("book-close");
+      var bookActive = null;
+
+      function renderBook() {
+        if (!window.UVBook) return;
+        window.UVBook.renderNotes(
+          {
+            index: document.getElementById("book-index"),
+            detail: document.getElementById("book-detail"),
+            footCount: document.getElementById("book-foot-count"),
+            footCredit: document.getElementById("book-foot-credit")
+          },
+          found,
+          {
+            variant: "brief",
+            activeId: bookActive,
+            onSelect: function (id) { bookActive = id; renderBook(); }
+          }
+        );
+      }
+      function openBook() { renderBook(); if (panel) panel.hidden = false; }
+      function closeBook() { if (panel) panel.hidden = true; if (detailLink) detailLink.focus(); }
+
+      if (panel && detailLink) detailLink.addEventListener("click", openBook);
+      if (panel && closeBtn) closeBtn.addEventListener("click", closeBook);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && panel && !panel.hidden) panel.hidden = true;
+      });
+    })();
+  </script>
 </body>
 </html>

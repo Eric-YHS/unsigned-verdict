@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 第三天 · 上午 · 客厅会诊</title>
+  <!-- 四份共享样式，本幕一条都不自己写（见 ./consult.css 的说明）。
+       顺序：基底 → 会诊页框架 → 抽屉 → 全屏证据本 → 本幕（空的）。
+       这里**不引** day1晚上-问话/问话.css：那份表里也定义了 .dialogue-actions，
+       与本页框架叠加会把「继续」按钮挤到画面正中（2026-09-25 实测踩过）。 -->
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../consultation/consult.css" />
+  <link rel="stylesheet" href="../shared/evidence-drawer.css" />
+  <link rel="stylesheet" href="../shared/book-panel.css" />
+  <link rel="stylesheet" href="./consult.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="consult-screen" id="screen">
+      <!-- data-speaker 由引擎每拍改写：consultation/consult.css 里
+           .consult-stage[data-speaker="x"] .emphasis-x 把对应人物图层 opacity 拉到 1
+           （Day 1 那个「说话人变亮」）。旁白 / 收束 → none。 -->
+      <div class="consult-stage" id="stage" data-speaker="none">
+        <img class="scene-art" src="../assets/dossier-scene-clean.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-bertha" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-servant" src="../assets/servant-aligned.png" alt="" aria-hidden="true" />
+      </div>
+
+      <header class="consult-heading">
+        <p class="eyebrow">第三天 · 上午 · 客厅</p>
+        <p class="consult-situation">第三次会诊。四天的鉴定，只剩两天。</p>
+      </header>
+
+      <a class="back-button" id="back-button" href="../day2晚上/corridor.html">← 返回走廊</a>
+
+      <!-- 证据本抽屉：结构 / 类名 / 位置与 Day 1 夜逐像素相同，内容由 shared/uv-book.js 从 URL 的 found 渲染 -->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub">今天要说的 · 客厅</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false" aria-controls="drawer-list">证据本</button>
+      </aside>
+
+      <!-- 底部对话栏（与 Day 1 / Day 2 会诊同一套结构：署名 + 正文 + 操作区 + 旁注）-->
+      <section class="dialogue-bar" aria-live="polite">
+        <div class="dialogue-head">
+          <span class="speaker" id="speaker"></span>
+        </div>
+        <p class="dialogue-text" id="dialogue-text"></p>
+        <div class="dialogue-actions">
+          <div class="player-turn" id="player-turn" hidden>
+            <p class="player-prompt" id="player-prompt"></p>
+            <form class="player-input-row" id="say-form">
+              <input id="say-input" type="text" maxlength="120" placeholder="以 Bertha 的身份回应医生……" autocomplete="off" />
+              <button class="speak-button" id="say-send" type="submit">说出</button>
+              <button class="silence-button" id="silence-button" type="button">保持沉默</button>
+              <button class="ending-button" id="wrap-button" type="button">结束今晨的会诊</button>
+            </form>
+          </div>
+          <button class="continue-button" id="continue-button" type="button" hidden>继续 <span aria-hidden="true">→</span></button>
+          <button class="ending-button" id="end-button" type="button" hidden>入夜 · 前往花园与信箱 <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="bar-note" id="bar-note"></p>
+      </section>
+
+      <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 全屏证据本详情：三个固定取证方向（结婚动机 / 母亲疯癫的真相 /
+           Rochester与医生的关系），未解锁的显示「待解锁」。与其余各幕同一本账。 -->
+      <section class="notes-panel" id="book-panel" hidden aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第三天上午</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="book-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="book-index"></ul>
+          </nav>
+          <div class="notes-detail" id="book-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="book-foot-count">合计在册 · 0 件凭据</span>
+          <span id="book-foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
+    </section>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
+  <!-- 大模型通道（预留，默认关闭）。缺这个文件也能跑：引擎会走脚本兜底。 -->
+  <script src="./llm.js"></script>
+  <script src="./day3-script.js"></script>
+  <script src="./consult.js"></script>
+</body>
+</html>

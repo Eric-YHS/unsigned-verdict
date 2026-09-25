@@ -9,7 +9,7 @@
  * 明暗恒定（踩过的坑，别加回去）：不要给 .character-emphasis 写"非说话方压暗"的规则。
  *   立绘是 1536×740 的整屏对齐画布（inset:0 铺满舞台），对它做 opacity / filter 过渡，
  *   会在"旁白 → 点继续 → 仆人开口"的瞬间被读成一记整幕明暗跳变。
- *   说话人只由底部对话框的署名（伯莎 / 老仆人）提示，画面明暗全程不变。
+ *   说话人只由底部对话框的署名（我 / 老仆人）提示，画面明暗全程不变。
  *
  * 图层顺序（踩过的坑，别改回去）：
  *   0 背景 → 2 颗粒 → 3 暗角 → 4 人物。
@@ -236,6 +236,11 @@ html, body {
 .rail-sub { margin: 0 0 9px; color: #7d7264; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .08em; }
 #drawer-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 #drawer-list li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; gap: 2px 7px; }
+/* 一件证据都还没有：整行横排一句话（不覆盖 display 会被 22px 编号列挤成一字一行的竖条） */
+#drawer-list li.drawer-empty {
+  display: block; grid-column: auto; padding: 2px 0 0;
+  color: #6f665c; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .06em; line-height: 1.6;
+}
 .drawer-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); }
 .drawer-name { color: #8a8177; font-size: clamp(9px, .8cqw, 12px); line-height: 1.5; }
 .drawer-state { grid-column: 2; color: #6f665c; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }

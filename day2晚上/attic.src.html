@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 第二天 · 夜 · 阁楼</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./attic.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="attic-screen" id="attic-screen">
+      <div class="attic-stage" id="attic-stage">
+        <img class="scene-art" src="../assets/day2-attic-scene-source.jpg" alt="" aria-hidden="true" />
+        <!-- 调查热点由 attic.js 注入（阁楼无立绘层：第一人称独处调查） -->
+      </div>
+
+      <header class="attic-heading">
+        <p class="eyebrow">第二天 · 夜 · 阁楼</p>
+        <p class="attic-situation">他们说的那个「将来」就挂在这道门闩上。趁没人，先看清楚它。</p>
+      </header>
+
+      <div class="attic-topright">
+        <a class="back-button" id="back-button" href="../day2 consultation/consult.html">← 返回会诊</a>
+      </div>
+
+      <aside class="evidence-drawer" id="drawer">
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="true" aria-controls="drawer-list">证据本</button>
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub">今夜要找的 · 阁楼</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+      </aside>
+
+      <p class="scene-note" id="scene-note" role="status"></p>
+
+      <section class="investigate-bar" aria-live="polite">
+        <div class="bar-head">
+          <span class="target" id="target"></span>
+          <span class="gain" id="gain"></span>
+        </div>
+        <p class="observe" id="observe"></p>
+        <p class="monologue" id="monologue"></p>
+        <div class="bar-actions">
+          <p class="bar-note" id="bar-note"></p>
+          <button class="ghost-button" id="reset-button" type="button">放回原处</button>
+          <button class="primary-button is-small" id="exit-button" type="button" hidden>离开阁楼 <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+
+      <section class="doc-modal" id="doc-modal" hidden aria-label="物证">
+        <div class="doc-modal-backdrop" id="doc-modal-backdrop"></div>
+        <div class="doc-modal-card" role="dialog" aria-modal="true">
+          <div class="doc-modal-head">
+            <span class="doc-modal-label" id="doc-modal-label"></span>
+            <button class="doc-modal-close" id="doc-modal-close" type="button" aria-label="合上">✕</button>
+          </div>
+          <div class="doc-modal-stage" id="doc-modal-stage"></div>
+          <div class="doc-modal-actions">
+            <button class="ghost-button" id="doc-modal-back" type="button">放回原处</button>
+            <button class="primary-button is-small" id="doc-modal-collect" type="button">收下这条线索 <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="notes-panel" id="notes-panel" hidden aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第二天夜</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="notes-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="notes-index"></ul>
+          </nav>
+          <div class="notes-detail" id="notes-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="foot-count">合计在册 · 0 件凭据</span>
+          <span id="foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
+    </section>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
+  <script src="./attic-script.js"></script>
+  <script src="./attic.js"></script>
+</body>
+</html>

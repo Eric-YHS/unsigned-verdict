@@ -43,6 +43,18 @@
   var notesTitle = document.querySelector("#notes-title");
   var notesDetailEl = document.querySelector("#notes-detail");
 
+  // 全屏证据本详情（三个固定取证方向；与"摊开的医生笔记"那块面板分开用）
+  var bookPanel = document.querySelector("#book-panel");
+  var bookClose = document.querySelector("#book-close");
+  var bookIndexEl = document.querySelector("#book-index");
+  var bookDetailEl = document.querySelector("#book-detail");
+  var bookFootCount = document.querySelector("#book-foot-count");
+  var bookFootCredit = document.querySelector("#book-foot-credit");
+  var detailLink = document.querySelector("#detail-link");
+  var drawerEl = document.querySelector("#drawer");
+  var drawerTab = document.querySelector("#drawer-tab");
+  var drawerList = document.querySelector("#drawer-list");
+
   // ── 跨幕状态：昨夜的成果 ──
   // 正常从 URL 参数读；总装版里本页被塞在 iframe 中，URL 是 Blob URL（没有查询串），
   // 此时外壳会把同一串参数放在 fragment（#?v=1&found=...）上，所以退一步读 location.hash。
@@ -98,7 +110,7 @@
   function speakerKey(speaker) {
     if (speaker === "医生") return "doctor";
     if (speaker === "Rochester") return "rochester";
-    if (speaker === "伯莎" || speaker === "内心" || speaker === "我") return "bertha";
+    if (speaker === "我" || speaker === "内心") return "bertha";
     if (speaker === "仆人") return "servant";
     return "none";
   }
@@ -233,7 +245,7 @@
     sayInput.value = "";
     busy = true;
     lockInput();
-    setLine("伯莎", text);
+    setLine("我", text);
     window.setTimeout(function () {
       resolveTurn(text);
       if (phase === "talk") backToTalk();   // 没有 Rochester 插话时，直接把话头还给玩家
@@ -246,7 +258,7 @@
     busy = true;
     lockInput();
     silentCount++;
-    setLine("伯莎", "（我没有开口。）", true);
+    setLine("我", "（我没有开口。）", true);
     window.setTimeout(function () {
       setLine("医生", silentCount === 1
         ? "不愿意说话也没关系。我们有的是时间。"
@@ -339,10 +351,11 @@
       sign.textContent = doc.sign;
       sheet.appendChild(sign);
     }
+    /* 婚约落款处的火漆印：男方的印，是字母 R（与书房/Day3 夜信件同一枚） */
     if (doc.kind === "marriage") {
       var seal = document.createElement("div");
       seal.className = "wax-seal";
-      seal.textContent = "罗";
+      seal.textContent = "R";
       sheet.appendChild(seal);
     }
     tear.appendChild(sheet);
@@ -350,12 +363,64 @@
     return wrap;
   }
 
+  // ── 证据本：抽屉 + 全屏详情（与其余各幕同一本账，走 shared/uv-book.js）──
+  function renderDrawer() {
+    if (!window.UVBook || !drawerList) return;
+    window.UVBook.render(drawerList, found);
+  }
+  function flashDrawer() {
+    if (!drawerEl) return;
+    drawerEl.classList.remove("is-collapsed");
+    if (drawerTab) drawerTab.setAttribute("aria-expanded", "true");
+    drawerEl.classList.remove("is-flashing");
+    void drawerEl.offsetWidth;
+    drawerEl.classList.add("is-flashing");
+    window.setTimeout(function () { drawerEl.classList.remove("is-flashing"); }, 2100);
+  }
+
+  var bookActive = null;
+  function bookCard(doc, item) {
+    var box = document.createElement("div");
+    box.className = "lead";
+    var name = document.createElement("p");
+    name.className = "lead-name";
+    name.textContent = item ? item.name : "";
+    box.appendChild(name);
+    var src = item ? item.source : "";
+    if (src) {
+      var f = document.createElement("p");
+      f.className = "lead-found";
+      f.textContent = "得自 · " + src;
+      box.appendChild(f);
+    }
+    if (doc) box.appendChild(docMarkup(doc));
+    return box;
+  }
+  function renderBook() {
+    if (!window.UVBook) return;
+    window.UVBook.renderNotes(
+      { index: bookIndexEl, detail: bookDetailEl, footCount: bookFootCount, footCredit: bookFootCredit },
+      found,
+      {
+        variant: "brief",
+        activeId: bookActive,
+        docMarkup: bookCard,
+        onSelect: function (id) { bookActive = id; renderBook(); }
+      }
+    );
+  }
+  function openBook() { renderBook(); if (bookPanel) bookPanel.hidden = false; }
+  function closeBook() { if (bookPanel) bookPanel.hidden = true; }
+  if (detailLink) detailLink.addEventListener("click", openBook);
+  if (bookClose) bookClose.addEventListener("click", closeBook);
+
   // 点桌面上的手提包：只摊开医生写的那张纸，外加「收下」
   function renderNoteNotes() {
     notesEyebrow.textContent = "客厅 · 他的手提包";
     notesTitle.textContent = "摊开的笔记";
     notesDetailEl.innerHTML = "";
-    var doc = D.note ? D.note.doc : null;
+    // 医生那张纸的正文也收在 shared/uv-book.js（DOCS.note.full），不再在本幕存副本
+    var doc = window.UVBook ? window.UVBook.doc("note", "full") : (D.note ? D.note.doc : null);
     if (doc) notesDetailEl.appendChild(docMarkup(doc));
 
     if (!noteTaken) {
@@ -378,6 +443,8 @@
   function takeNote() {
     noteTaken = true;
     found.add("note");
+    renderDrawer();      // 抽屉要跟着翻——收下了就是收下了，不能还写着"还没有找到"
+    flashDrawer();
     closeNotes();
     setLine("内心", D.note ? D.note.thought : "", true);
     barNote.textContent = "";
@@ -405,7 +472,7 @@
     }
   });
 
-  // ── 返回上一幕：先探一下在不在，免得跳进 404 白页（同「离开走廊」的处理）──
+  // ── 返回上一幕：带状态回去（found/testimony 原样带走），再探路防 404 ──
   var backBtn = document.querySelector("#back-button");
   backBtn.addEventListener("click", function (e) {
     if (window.parent !== window) {                // 总装版：交给外壳切回上一幕
@@ -413,20 +480,18 @@
       window.parent.postMessage({ type: "uv-goto", scene: "questioning", query: "" }, "*");
       return;
     }
-    if (!/^https?:/.test(location.protocol)) return;      // file:// 探测不了，按默认跳转走
     e.preventDefault();
-    var to = backBtn.href;
-    fetch(to, { method: "HEAD" }).then(function (r) {
-      if (r.ok) window.location.href = to;
-      else showNote("上一幕在项目文件夹里：day1晚上-问话/问话.html");
-    }).catch(function () {
-      showNote("上一幕在项目文件夹里：day1晚上-问话/问话.html");
-    });
+    var out = { found: Array.from(found), testimony: testimony, from: "day2-consultation" };
+    var to = backBtn.getAttribute("href") || "../day1晚上-问话/问话.html";
+    var url = UV ? UV.toUrl(to, out) : to;
+    if (UV && UV.go) UV.go(url, { message: "上一幕在项目文件夹里：day1晚上-问话/问话.html" });
+    else window.location.href = url;
   });
 
   // ── 键盘 ──
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && notesOpen) closeNotes();
+    if (ev.key === "Escape" && bookPanel && !bookPanel.hidden) closeBook();
   });
 
   // ── 给自动化测试留的只读窗口 ──
@@ -445,6 +510,7 @@
   };
 
   // ── 启动 ──
+  renderDrawer();   // 抽屉交给引擎驱动：收下东西就刷新，不再只渲染一次
   playerPrompt.textContent = hasObject()
     ? "他问得像一道题——答「我很好」是承认有病，答「我没疯」是症状。"
     : "你两手空空地坐在这里。说什么都只是疯话。";

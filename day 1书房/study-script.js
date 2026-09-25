@@ -68,61 +68,31 @@ window.STUDY_TARGETS = [
   { id: "letter", slot: "02", name: "他父亲的来信（残）" }
 ];
 
-/* 笔记面板：三类证据骨架常在，凭据到手才写进去 */
+/* 笔记面板：三个取证方向由 shared/uv-book.js 固定（结婚动机 / 母亲疯癫的真相 /
+   Rochester与医生的关系）。这里只留本幕能拿到的凭据名与出处——
+   文书正文一律取 UVBook.doc(id, "full")，不再各存一份副本。 */
 window.STUDY_EVIDENCE = [
   {
     id: "motive",
     slot: "01",
     title: "结婚动机",
     leads: [
-      {
-        id: "marriage",
-        name: "婚约副本",
-        found: "写字台 · 抽屉最上层",
-        doc: {
-          kind: "contract",
-          title: "婚姻财产契约 · 副本",
-          meta: "一八三九年八月 · 于牙买加西班牙镇",
-          body: [
-            { text: "立约人：安托瓦内特·科斯韦·梅森（下称「女方」）与爱德华·费尔法克斯·罗切斯特（下称「男方」）。" },
-            { text: "一、兹因上述婚姻行将缔结，女方名下之", mark: "嫁妆", after: "，计叁万英镑，应于成礼之日即行悉数交付与男方，由其本人收执、支配、处置，不加任何条件，亦不受任何限制。" },
-            { text: "二、上述款项一经交付，即为男方之绝对财产；女方于婚姻存续期间不得主张、不得过问、不得另行处分。" },
-            { text: "三、女方名下位于牙买加之产业及其收益，自成礼之日起，一并归男方管理。" }
-          ],
-          sign: "一八三九年八月 · 于牙买加西班牙镇"
-        }
-      },
-      {
-        id: "letter",
-        name: "他父亲的来信（残）",
-        found: "高书柜 · 顶层一叠未拆的信",
-        doc: {
-          kind: "letter",
-          title: "—— 家书 · 残页",
-          meta: "寄往牙买加 · 未署日期",
-          body: [
-            { text: "吾儿：" },
-            { text: "事已定下——你去牙买加，娶她。" },
-            { text: "那边的事都已说妥，你不必再问。" },
-            { text: "你只管去。" }
-          ],
-          torn: true
-        }
-      }
+      { id: "marriage", name: "婚约副本", found: "写字台 · 抽屉最上层" },
+      { id: "letter", name: "他父亲的来信（残）", found: "高书柜 · 顶层一叠未拆的信" }
     ],
     question: "后面撕掉了。为什么非得是我——那半张上写着。"
   },
   {
-    id: "mother",
+    id: "maternal",
     slot: "02",
-    title: "母亲之死",
+    title: "母亲疯癫的真相",
     leads: [],
     question: "她是怎么死的，我从来只听过一个版本——他讲的那个。"
   },
   {
-    id: "doctor",
+    id: "relation",
     slot: "03",
-    title: "他与医生的旧识",
+    title: "Rochester与医生的关系",
     leads: [],
     question: "他请来的这位医生，究竟是他的朋友，还是他的证人？"
   }

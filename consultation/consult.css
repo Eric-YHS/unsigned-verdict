@@ -33,6 +33,9 @@
 .speaker { color: #e6cba4; font-size: clamp(12px, 1.15cqw, 16px); font-weight: 500; letter-spacing: .06em; }
 .dialogue-text { margin: 0; flex: 1; color: #e6e2da; font-size: clamp(13px, 1.12cqw, 17px); line-height: 1.78; }
 .dialogue-text.is-narration { color: rgba(232,224,208,.72); font-style: italic; }
+/* 对话框脚下的旁注（Day 2 / Day 3 的会诊在用：医生把话拨回去、仆人说漏了嘴之类的一行提示）。
+   Day 1 那一页没有这个元素，加上这条对它零影响；Day 2 自己那份里已有同款，将来一并收编。 */
+.bar-note { margin: 0; align-self: stretch; text-align: left; min-height: 1.4em; color: rgba(232, 224, 208, .58); font-size: clamp(10px, .85cqw, 12px); letter-spacing: .04em; }
 
 .dialogue-actions { display: flex; align-items: center; justify-content: flex-end; min-height: 34px; }
 .continue-button, .speak-button, .silence-button, .ending-button { border: 1px solid rgba(112,78,52,.48); border-radius: 0; background: rgba(241,228,201,.88); color: #29251f; font-size: clamp(11px, .95cqw, 14px); padding: 8px 16px; cursor: pointer; transition: background 160ms ease, transform 160ms ease; }
@@ -47,9 +50,14 @@
 .dialogue-actions > .continue-button[hidden], .dialogue-actions > .ending-button[hidden] { display: none; }
 .player-prompt { margin: 0; color: #d3b183; font-size: clamp(11px, .95cqw, 14px); line-height: 1.7; }
 .player-input-row { display: flex; gap: 9px; }
-#player-input { flex: 1; min-width: 0; padding: 8px 11px; background: rgba(255,255,255,.06); border: 1px solid rgba(240,232,218,.22); border-radius: 0; color: #f2ece2; font: inherit; font-size: clamp(11px, .95cqw, 14px); }
-#player-input::placeholder { color: rgba(242,236,226,.42); }
-#player-input:focus { outline: 1px solid #cfa66f; outline-offset: 0; }
+/* ⚠️ 输入框的两个 id 必须都写着，别删任何一个：
+   Day 1 白天这一页用 #player-input；Day 2 / Day 3 白天以及各夜戏（问话 / 走廊 / 阁楼 / 书房）的引擎都用 #say-input。
+   Day 3 白天引的就是本表 —— 若这里只留 #player-input，Day 3 的输入框会一条规则都命中不到：
+   没有 flex:1 就退回浏览器固有宽度（实测 153px），整排 [输入框][说出][保持沉默][结束今晨的会诊]
+   会挤在对话栏左侧不铺满，且输入框会露出原生白底（2026-09-25 修）。 */
+#player-input, #say-input { flex: 1; min-width: 0; padding: 8px 11px; background: rgba(255,255,255,.06); border: 1px solid rgba(240,232,218,.22); border-radius: 0; color: #f2ece2; font: inherit; font-size: clamp(11px, .95cqw, 14px); }
+#player-input::placeholder, #say-input::placeholder { color: rgba(242,236,226,.42); }
+#player-input:focus, #say-input:focus { outline: 1px solid #cfa66f; outline-offset: 0; }
 
 .scene-note { position: absolute; z-index: 6; right: 4.4%; bottom: calc(var(--bar-height) + 14px); margin: 0; padding: 8px 11px; max-width: 280px; color: #faeee0; background: rgba(104,38,22,.94); font-size: clamp(10px, .8cqw, 12px); opacity: 0; transform: translateY(4px); transition: opacity 180ms ease, transform 180ms ease; pointer-events: none; }
 .scene-note.is-visible { opacity: 1; transform: translateY(0); }
@@ -63,7 +71,7 @@
   .dialogue-bar { padding: 9px 20px 11px; gap: 6px; }
   .dialogue-text { font-size: 11px; line-height: 1.6; }
   .player-input-row { gap: 6px; }
-  #player-input { padding: 6px 8px; font-size: 10px; }
+  #player-input, #say-input { padding: 6px 8px; font-size: 10px; }
   .continue-button, .speak-button, .silence-button, .ending-button { padding: 6px 11px; font-size: 10px; }
   .scene-note { right: 18px; bottom: calc(var(--bar-height) + 10px); font-size: 10px; }
 }

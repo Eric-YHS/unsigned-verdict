@@ -22,12 +22,25 @@
 
   var VERSION = 1;
 
-  /* 已知取值白名单 —— 新增证据/状态时只在这里加，三幕自动同步 */
+  /* 已知取值白名单 —— 新增证据/状态时只在这里加，三幕自动同步
+     方案A（2026-09-25 定）：每条证词也作为 found 清单项随链携带——
+       t-marriage = 证据1 的仆人证词（Day1 夜走廊）拿到
+       t-mother   = 证据2 的仆人证词（Day2 夜走廊）拿到
+       t-doctor   = 证据3 的「证词」（Day3 夜密谈，医生亲口承认自己受他供养）
+     testimony 单值键保留兼容（仍写 full/lost），但跨夜覆盖后，
+     Day3 白天改以 found 里的 t-* 判断每条证据是否齐备。 */
   var KNOWN = {
-    found: ["marriage", "letter", "note"],
+    /* relation = 第③条证据「Rochester 与医生的关系」的物证（Day3 夜花园信箱收）；
+       t-doctor = 第③条的证词（Day3 夜密谈，医生亲口承认）。两者都在 Day3 夜写入。 */
+    found: ["marriage", "letter", "note", "diary", "t-marriage", "t-mother", "relation", "t-doctor"],
     testimony: ["none", "partial", "full", "lost"],
     seen: ["cabinet", "bookshelf", "window", "shelves", "desk", "highcase", "shelf"],
-    from: ["consultation", "study", "questioning", "day2-consultation", "day2-attic"]
+    from: [
+      "consultation", "study", "questioning",
+      "day2-consultation", "day2-attic", "day2-corridor",
+      /* Day3：白天会诊 / 夜（花园信箱调查 → 与医生密谈，两幕） */
+      "day3-consultation", "day3-garden", "day3-doctor"
+    ]
   };
 
   var SCENES = {
@@ -35,7 +48,11 @@
     STUDY: "study",
     QUESTIONING: "questioning",
     DAY2: "day2-consultation",
-    DAY2_ATTIC: "day2-attic"
+    DAY2_ATTIC: "day2-attic",
+    DAY2_CORRIDOR: "day2-corridor",
+    DAY3: "day3-consultation",
+    DAY3_GARDEN: "day3-garden",
+    DAY3_DOCTOR: "day3-doctor"
   };
 
   /* 保守默认：空物证、无证词 */
@@ -141,6 +158,53 @@
     anchor.setAttribute("href", toUrl(pagePath, state));
   }
 
+  /* 原地提示（探不到目标页时用）：优先用本幕的 #scene-note，没有就退回控制台。 */
+  function notify(message) {
+    var el = (typeof document !== "undefined") && document.getElementById
+      ? document.getElementById("scene-note") : null;
+    if (el) {
+      el.textContent = message;
+      el.classList.add("is-visible");
+      return;
+    }
+    if (typeof console !== "undefined" && console.warn) console.warn(message);
+  }
+
+  /**
+   * 跳：带探路，探不到就原地提示，绝不把玩家丢到 404 白页。
+   * 各幕的返回 / 出口按钮一律走这里，不要再自己拼 location.href。
+   *
+   * @param {string} url  由 toUrl() 拼好的目标地址
+   * @param {{message?:string, note?:HTMLElement}} [opts]
+   */
+  function go(url, opts) {
+    opts = opts || {};
+    var target = String(url);
+    var message = opts.message || "下一幕还没搭好，先留在这里。";
+
+    /* file:// 下 fetch 会被浏览器拦（不是网络问题），此时目标就是本地真实文件，直接跳。 */
+    var isFile = typeof location !== "undefined" && location.protocol === "file:";
+    if (isFile || typeof fetch !== "function") {
+      window.location.href = target;
+      return;
+    }
+
+    fetch(target, { method: "HEAD" })
+      .then(function (res) {
+        if (res && res.ok) window.location.href = target;
+        else notify(message);
+      })
+      .catch(function () {
+        /* 服务器不支持 HEAD（预览面板常见）→ 再试 GET */
+        fetch(target, { method: "GET" })
+          .then(function (res) {
+            if (res && res.ok) window.location.href = target;
+            else notify(message);
+          })
+          .catch(function () { window.location.href = target; });
+      });
+  }
+
   var api = {
     VERSION: VERSION,
     SCENES: SCENES,
@@ -149,7 +213,8 @@
     decode: decode,
     encode: encode,
     toUrl: toUrl,
-    bindLink: bindLink
+    bindLink: bindLink,
+    go: go
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

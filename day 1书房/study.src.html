@@ -22,7 +22,7 @@
       </header>
 
       <div class="study-topright">
-        <a class="back-button" href="../consultation/consult.html">← 返回会诊</a>
+        <a class="back-button" id="back-button" href="../consultation/consult.html">← 返回会诊</a>
       </div>
 
       <aside class="evidence-drawer" id="drawer">
@@ -66,13 +66,13 @@
         </div>
       </section>
 
-      <section class="notes-panel" id="notes-panel" hidden aria-label="伯莎的笔记">
+      <section class="notes-panel" id="notes-panel" hidden aria-label="我的证据">
         <header class="notes-head">
           <div>
-            <p class="eyebrow">伯莎的笔记 · 第一天夜</p>
+            <p class="eyebrow">我的证据 · 第一天夜</p>
             <h2>你手里有什么</h2>
           </div>
-          <button class="notes-close" id="notes-close" type="button">合上笔记 · Tab</button>
+          <button class="notes-close" id="notes-close" type="button">合上证据 · Tab</button>
         </header>
         <div class="notes-body">
           <nav class="notes-index">
@@ -89,6 +89,8 @@
     </section>
   </main>
 
+  <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
   <script src="./study-script.js"></script>
   <script src="./study.js"></script>
 </body>

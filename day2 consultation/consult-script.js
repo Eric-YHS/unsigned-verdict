@@ -148,84 +148,19 @@ window.D2_DATA = {
   note: {
     id: "note",
     hotspot: "医生的手提包 · 摊开的笔记",
-    doc: {
-      kind: "note",
-      title: "观察笔记（摘要）",
-      meta: "医生笔迹 · 到访第二日",
-      body: [
-        { text: "病例 · B. R." },
-        { text: "主诉：间歇性混乱（家属代述）" },
-        { text: "既往史：母系", mark: "遗传性疯癫", after: " —— 来源：E. R. 先生口述", bang: true },
-        { text: "备注：患者自述清晰，与家属描述不符。待观察。" },
-      ],
-    },
+    // 正文收在 shared/uv-book.js（DOCS.note.full），本幕不存副本
     /* 收下之后，这句话走底部对话框（Bertha 的独白），不写在医生的纸上 */
     thought: "他写的是「家属代述」。关于我的每一件事，都是 Rochester 说的。",
   },
 
-  /* ── 证据本：两条取证方向 ── */
-  evidence: [
-    {
-      id: "motive",
-      slot: "证据 1",
-      title: "结婚动机 · Rochester 为钱娶我",
-      leads: [
-        {
-          id: "marriage",
-          name: "婚约副本",
-          found: "得自 · 书房写字台",
-          doc: {
-            kind: "marriage",
-            title: "婚约",
-            meta: "一八三九年八月 · 于牙买加西班牙镇",
-            body: [
-              { text: "立约人 Edward Fairfax Rochester 与 Antoinetta Mason，" },
-              { text: "结为夫妇；女方陪嫁之产业、现款及将来一切收益，" },
-              { text: "概归男方名下处置。", mark: "嫁妆" },
-            ],
-            sign: "—— 代笔",
-          },
-        },
-        {
-          id: "letter",
-          name: "Rochester 父亲的信（残）",
-          found: "得自 · 书房高书柜",
-          doc: {
-            kind: "letter",
-            torn: true,
-            title: "父亲的来信（下缘撕去）",
-            body: [
-              { text: "……吾儿：事已定下——你去牙买加，娶她。" },
-              { text: "那边的事都已说妥，你不必再问。" },
-              { text: "（下缘被人撕去，残句断在这里。）" },
-            ],
-            sign: "—— 父 字",
-          },
-        },
-      ],
-      question: "他说的是真的吗？还是怕事，顺着我编的？",
-    },
-    {
-      id: "heredity",
-      slot: "证据 2",
-      title: "家族遗传论 · 是不是编的",
-      leads: [
-        {
-          id: "note",
-          name: "医生的笔记摘要",
-          found: "得自 · 客厅，他的手提包",
-          doc: null, // 与上面 note.doc 共用，收下时才补上
-        },
-      ],
-      question: "整份病史，只有他一个人在讲。",
-    },
-  ],
+  /* 证据本不再由本幕定义：三个取证方向（结婚动机 / 母亲疯癫的真相 /
+     Rochester与医生的关系）与文书正文统一在 shared/uv-book.js，全幕同一本账。 */
 
   /* ── 收场 ── */
   ending: {
     line: "今天就到这里。明天上午，同样的时间。",
     thought: "光凭我自己的话，他们一个字都不会信。今晚，去阁楼。",
     button: "入夜 · 前往阁楼",
-    to: "../day2阁楼/attic.html", // 尚未制作：点击先给提示
+    to: "../day2晚上/attic.html", // 第二天夜：阁楼 → 走廊（day2晚上/）
   },
 };

@@ -1,0 +1,87 @@
+/* shared/evidence-drawer.css —— 证据本抽屉 · 全幕共享（2026-09-25 从 问话.css 抽出）
+ *
+ * 给「原本没有抽屉的幕」（两幕会诊等）复用；书房 / 问话 / 阁楼 / 走廊各自样式表里
+ * 已有同款规则，行为不变。这里自带颜色变量（定义在 .evidence-drawer 作用域上），
+ * 不依赖宿主页面的 :root，链接顺序无要求（建议放在宿主 consult.css 之前）。
+ *
+ * 三种条目状态（渲染由 shared/uv-book.js 负责）：
+ *   默认        —— 灰，还没有找到
+ *   li.is-found —— 琥珀，已收进证据（物证在手）
+ *   li.is-pending —— 琥珀，物证 ✓ · 缺仆人证词（问话幕）
+ *   li.is-settled —— 金 + 绿，物证 ✓ · 证词 ✓（问话幕翻牌）
+ */
+
+.evidence-drawer {
+  --ed-accent: #cf9a63;
+  --ed-good: #9ccf8b;
+  --ed-label: #bb8564;
+  position: absolute; z-index: 6; top: 12.5%; right: 2.2%;
+  display: flex; align-items: flex-start;
+}
+.evidence-drawer .drawer-tab {
+  order: 2; writing-mode: vertical-rl; padding: 10px 6px;
+  border: 1px solid rgba(224, 209, 187, .14); border-left: 0; background: rgba(15, 14, 13, .72);
+  color: #ded7cb; cursor: pointer; font: inherit;
+  font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em;
+  transition: background 160ms ease;
+}
+.evidence-drawer .drawer-tab:hover { background: rgba(240, 232, 218, .12); }
+.evidence-drawer .drawer-body {
+  order: 1; width: clamp(180px, 13cqw, 212px); padding: 13px 14px 11px;
+  background: rgba(15, 14, 13, .72); border: 1px solid rgba(224, 209, 187, .14);
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(.22, .68, .35, 1);
+}
+.evidence-drawer.is-collapsed .drawer-body { opacity: 0; transform: translateX(14px); pointer-events: none; }
+.evidence-drawer .rail-title { margin: 0 0 3px; color: var(--ed-label); font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+.evidence-drawer .rail-sub { margin: 0 0 9px; color: #7d7264; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .08em; }
+.evidence-drawer #drawer-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.evidence-drawer #drawer-list li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; gap: 2px 7px; }
+.evidence-drawer .drawer-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); }
+.evidence-drawer .drawer-name { color: #8a8177; font-size: clamp(9px, .8cqw, 12px); line-height: 1.5; }
+.evidence-drawer .drawer-state { grid-column: 2; color: #6f665c; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
+/* 一件证据都还没拿到：抽屉常驻，只给一行提示，不剧透后面有什么 */
+.evidence-drawer #drawer-list li.drawer-empty {
+  /* display 必须覆盖成 block：li 默认是「22px 编号列 + 内容列」的网格，
+     不覆盖的话这行裸文本会被塞进 22px 那一列，排成一字一行的竖条（2026-09-25 修）。 */
+  display: block; grid-column: auto; padding: 2px 0 0;
+  color: #6f665c; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .06em; line-height: 1.6;
+}
+/* 已收进证据（物证在手）*/
+.evidence-drawer #drawer-list li.is-found .drawer-name { color: #ded7cb; }
+.evidence-drawer #drawer-list li.is-found .drawer-slot,
+.evidence-drawer #drawer-list li.is-found .drawer-state { color: var(--ed-accent); }
+/* 物证在手、缺仆人证词：琥珀 */
+.evidence-drawer #drawer-list li.is-pending .drawer-name { color: #ded7cb; }
+.evidence-drawer #drawer-list li.is-pending .drawer-slot,
+.evidence-drawer #drawer-list li.is-pending .drawer-state { color: var(--ed-accent); }
+/* 物证 + 证词齐备：金 + 绿勾 */
+.evidence-drawer #drawer-list li.is-settled .drawer-name { color: #f0dcbf; }
+.evidence-drawer #drawer-list li.is-settled .drawer-slot { color: var(--ed-accent); }
+.evidence-drawer #drawer-list li.is-settled .drawer-state { color: var(--ed-good); }
+/* 折起时页签自己闪一下——"有东西进来了"要有动静 */
+.evidence-drawer.is-flashing .drawer-tab { animation: ed-tab-pulse 2s ease; }
+@keyframes ed-tab-pulse {
+  0% { background: rgba(15, 14, 13, .72); color: #ded7cb; }
+  12% { background: rgba(207, 154, 99, .3); color: #f4e6d2; }
+  76% { background: rgba(207, 154, 99, .18); color: #ead9c0; }
+  100% { background: rgba(15, 14, 13, .72); color: #ded7cb; }
+}
+
+/* 抽屉里的「详情 ›」入口（问话/书房/阁楼在用；会诊幕可不挂这个按钮）*/
+.drawer-detail-link {
+  margin-top: 9px; align-self: flex-start; padding: 0;
+  background: none; border: 0; cursor: pointer; font: inherit; font-style: italic;
+  color: var(--ed-accent, #cf9a63); font-size: clamp(10px, .84cqw, 13px); letter-spacing: .05em;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(207, 154, 99, .5);
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.drawer-detail-link:hover { color: #f0dcbf; text-decoration-color: rgba(240, 220, 191, .85); }
+
+@media (max-width: 760px), (max-height: 650px) {
+  .evidence-drawer { top: 52px; right: 14px; }
+  .evidence-drawer .drawer-body { width: 150px; padding: 8px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .evidence-drawer .drawer-body, .evidence-drawer.is-flashing .drawer-tab { animation: none; transition: none; }
+}

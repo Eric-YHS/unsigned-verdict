@@ -9,6 +9,8 @@
   <title>未签的判决 · 第二天 · 上午 · 客厅会诊</title>
   
   
+  
+  
 <style>
 /* ==== ../styles.css ==== */
 
@@ -383,6 +385,215 @@ html, body {
   .character-emphasis, .scene-note,
   .continue-button, .speak-button, .silence-button, .ending-button { animation: none; transition: none; }
 }
+
+/* ==== ../shared/evidence-drawer.css ==== */
+/* shared/evidence-drawer.css —— 证据本抽屉 · 全幕共享（2026-09-25 从 问话.css 抽出）
+ *
+ * 给「原本没有抽屉的幕」（两幕会诊等）复用；书房 / 问话 / 阁楼 / 走廊各自样式表里
+ * 已有同款规则，行为不变。这里自带颜色变量（定义在 .evidence-drawer 作用域上），
+ * 不依赖宿主页面的 :root，链接顺序无要求（建议放在宿主 consult.css 之前）。
+ *
+ * 三种条目状态（渲染由 shared/uv-book.js 负责）：
+ *   默认        —— 灰，还没有找到
+ *   li.is-found —— 琥珀，已收进证据（物证在手）
+ *   li.is-pending —— 琥珀，物证 ✓ · 缺仆人证词（问话幕）
+ *   li.is-settled —— 金 + 绿，物证 ✓ · 证词 ✓（问话幕翻牌）
+ */
+
+.evidence-drawer {
+  --ed-accent: #cf9a63;
+  --ed-good: #9ccf8b;
+  --ed-label: #bb8564;
+  position: absolute; z-index: 6; top: 12.5%; right: 2.2%;
+  display: flex; align-items: flex-start;
+}
+.evidence-drawer .drawer-tab {
+  order: 2; writing-mode: vertical-rl; padding: 10px 6px;
+  border: 1px solid rgba(224, 209, 187, .14); border-left: 0; background: rgba(15, 14, 13, .72);
+  color: #ded7cb; cursor: pointer; font: inherit;
+  font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em;
+  transition: background 160ms ease;
+}
+.evidence-drawer .drawer-tab:hover { background: rgba(240, 232, 218, .12); }
+.evidence-drawer .drawer-body {
+  order: 1; width: clamp(180px, 13cqw, 212px); padding: 13px 14px 11px;
+  background: rgba(15, 14, 13, .72); border: 1px solid rgba(224, 209, 187, .14);
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(.22, .68, .35, 1);
+}
+.evidence-drawer.is-collapsed .drawer-body { opacity: 0; transform: translateX(14px); pointer-events: none; }
+.evidence-drawer .rail-title { margin: 0 0 3px; color: var(--ed-label); font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+.evidence-drawer .rail-sub { margin: 0 0 9px; color: #7d7264; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .08em; }
+.evidence-drawer #drawer-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.evidence-drawer #drawer-list li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; gap: 2px 7px; }
+.evidence-drawer .drawer-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); }
+.evidence-drawer .drawer-name { color: #8a8177; font-size: clamp(9px, .8cqw, 12px); line-height: 1.5; }
+.evidence-drawer .drawer-state { grid-column: 2; color: #6f665c; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
+/* 一件证据都还没拿到：抽屉常驻，只给一行提示，不剧透后面有什么 */
+.evidence-drawer #drawer-list li.drawer-empty {
+  /* display 必须覆盖成 block：li 默认是「22px 编号列 + 内容列」的网格，
+     不覆盖的话这行裸文本会被塞进 22px 那一列，排成一字一行的竖条（2026-09-25 修）。 */
+  display: block; grid-column: auto; padding: 2px 0 0;
+  color: #6f665c; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .06em; line-height: 1.6;
+}
+/* 已收进证据（物证在手）*/
+.evidence-drawer #drawer-list li.is-found .drawer-name { color: #ded7cb; }
+.evidence-drawer #drawer-list li.is-found .drawer-slot,
+.evidence-drawer #drawer-list li.is-found .drawer-state { color: var(--ed-accent); }
+/* 物证在手、缺仆人证词：琥珀 */
+.evidence-drawer #drawer-list li.is-pending .drawer-name { color: #ded7cb; }
+.evidence-drawer #drawer-list li.is-pending .drawer-slot,
+.evidence-drawer #drawer-list li.is-pending .drawer-state { color: var(--ed-accent); }
+/* 物证 + 证词齐备：金 + 绿勾 */
+.evidence-drawer #drawer-list li.is-settled .drawer-name { color: #f0dcbf; }
+.evidence-drawer #drawer-list li.is-settled .drawer-slot { color: var(--ed-accent); }
+.evidence-drawer #drawer-list li.is-settled .drawer-state { color: var(--ed-good); }
+/* 折起时页签自己闪一下——"有东西进来了"要有动静 */
+.evidence-drawer.is-flashing .drawer-tab { animation: ed-tab-pulse 2s ease; }
+@keyframes ed-tab-pulse {
+  0% { background: rgba(15, 14, 13, .72); color: #ded7cb; }
+  12% { background: rgba(207, 154, 99, .3); color: #f4e6d2; }
+  76% { background: rgba(207, 154, 99, .18); color: #ead9c0; }
+  100% { background: rgba(15, 14, 13, .72); color: #ded7cb; }
+}
+
+/* 抽屉里的「详情 ›」入口（问话/书房/阁楼在用；会诊幕可不挂这个按钮）*/
+.drawer-detail-link {
+  margin-top: 9px; align-self: flex-start; padding: 0;
+  background: none; border: 0; cursor: pointer; font: inherit; font-style: italic;
+  color: var(--ed-accent, #cf9a63); font-size: clamp(10px, .84cqw, 13px); letter-spacing: .05em;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(207, 154, 99, .5);
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.drawer-detail-link:hover { color: #f0dcbf; text-decoration-color: rgba(240, 220, 191, .85); }
+
+@media (max-width: 760px), (max-height: 650px) {
+  .evidence-drawer { top: 52px; right: 14px; }
+  .evidence-drawer .drawer-body { width: 150px; padding: 8px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .evidence-drawer .drawer-body, .evidence-drawer.is-flashing .drawer-tab { animation: none; transition: none; }
+}
+
+/* ==== ../shared/book-panel.css ==== */
+/* ── 证据本 · 全屏详情面板（三分类取证方向）────────────────
+   从 day1晚上-问话/问话.css 的面板块提为共享层。
+   全部选择器作用域在 [id="book-panel"] 下：Day1/Day2 会诊页的三分类面板都叫
+   #book-panel，而 Day2 另有一个文书卡面板 #notes-panel 共用 .notes-panel 类 ——
+   加作用域是为了不污染它。其他幕（问话/走廊/书房/阁楼）暂用自己的副本，S2 统一。
+   依赖变量 --accent/--label/--gold/--good（页内未定义时用兜底值）。 */
+
+[id="book-panel"] {
+  position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #16150f 0%, #121110 100%);
+  border: 1px solid rgba(224, 209, 187, .1);
+  container-type: inline-size;
+}
+[id="book-panel"][hidden] { display: none !important; }
+[id="book-panel"] .notes-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(16px, 2.6cqw, 34px) clamp(22px, 4.4cqw, 62px) clamp(12px, 1.6cqw, 20px); border-bottom: 1px solid rgba(224, 209, 187, .12); }
+[id="book-panel"] .notes-head .eyebrow { margin: 0 0 6px; color: #9c8d78; font-size: clamp(8px, .72cqw, 11px); }
+[id="book-panel"] .notes-head h2 { margin: 0; color: #f2e9dc; font-size: clamp(17px, 1.9cqw, 27px); font-weight: 500; letter-spacing: .06em; }
+[id="book-panel"] .notes-close { padding: 7px 13px; border: 1px solid rgba(224, 209, 187, .26); background: transparent; color: rgba(248, 241, 230, .8); cursor: pointer; font: inherit; font-size: clamp(9px, .8cqw, 12px); flex-shrink: 0; }
+[id="book-panel"] .notes-close:hover { background: rgba(240, 232, 218, .1); }
+
+[id="book-panel"] .notes-body { flex: 1; display: grid; grid-template-columns: 30% 1fr; min-height: 0; }
+[id="book-panel"] .notes-index { padding: clamp(14px, 2cqw, 26px) 0 clamp(14px, 2cqw, 26px) clamp(22px, 4.4cqw, 62px); border-right: 1px solid rgba(224, 209, 187, .1); overflow-y: auto; }
+[id="book-panel"] .index-title { margin: 0 0 12px; color: #9c8d78; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+[id="book-panel"] .notes-index ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+[id="book-panel"] .index-item { display: grid; grid-template-columns: 26px 1fr; align-items: baseline; gap: 2px 8px; width: 100%; padding: 10px 12px 10px 8px; border: 0; border-left: 2px solid transparent; background: transparent; color: #ded7cb; cursor: pointer; font: inherit; text-align: left; transition: background 160ms ease, border-color 160ms ease; }
+[id="book-panel"] .index-item:hover { background: rgba(240, 232, 218, .06); }
+[id="book-panel"] .index-item.is-active { background: rgba(240, 232, 218, .08); border-left-color: var(--accent, #cf9a63); }
+[id="book-panel"] .index-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); }
+[id="book-panel"] .index-item.is-active .index-slot { color: var(--accent, #cf9a63); }
+[id="book-panel"] .index-name { font-size: clamp(11px, 1cqw, 14px); line-height: 1.5; }
+[id="book-panel"] .index-count { grid-column: 2; color: #7d7264; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
+[id="book-panel"] .index-item.is-active .index-count { color: #a89880; }
+
+[id="book-panel"] .notes-detail { padding: clamp(14px, 2cqw, 26px) clamp(22px, 4.4cqw, 62px); overflow-y: auto; }
+[id="book-panel"] .detail-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+[id="book-panel"] .detail-slot { color: var(--label, #bb8564); font-family: "DM Mono", monospace; font-size: clamp(9px, .75cqw, 11px); letter-spacing: .12em; }
+[id="book-panel"] .detail-title { margin: 0; color: #f2e9dc; font-size: clamp(14px, 1.4cqw, 20px); font-weight: 500; letter-spacing: .05em; }
+[id="book-panel"] .detail-empty { margin: clamp(18px, 3vh, 40px) 0; color: #8e8375; font-size: clamp(11px, .95cqw, 14px); letter-spacing: .04em; }
+
+[id="book-panel"] .lead { margin-top: clamp(14px, 2.2cqw, 26px); }
+[id="book-panel"] .lead-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin: 0 0 3px; color: var(--gold, #e6cba4); font-size: clamp(12px, 1.05cqw, 15px); letter-spacing: .04em; }
+[id="book-panel"] .lead-found { margin: 0 0 10px; color: #8e8375; font-size: clamp(9px, .78cqw, 11px); letter-spacing: .04em; }
+/* 凭据状态小签：缺证词（琥珀）→ 证词齐备（绿）。她说出真相那一刻同步翻转 */
+[id="book-panel"] .lead.pending .lead-name::after,
+[id="book-panel"] .lead.settled .lead-name::after {
+  font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px);
+  letter-spacing: .1em; padding: 1px 6px;
+}
+[id="book-panel"] .lead.pending .lead-name::after { content: "物证 ✓ · 缺仆人证词"; color: var(--accent, #cf9a63); border: 1px solid rgba(207, 154, 99, .42); }
+[id="book-panel"] .lead.settled .lead-name::after { content: "物证 ✓ · 证词 ✓"; color: var(--good, #9ccf8b); border: 1px solid rgba(156, 207, 139, .45); }
+
+/* ── 文书卡：摊开的纸（含撕口、纤维高光、双圈红笔）── */
+[id="book-panel"] .doc {
+  --tear: polygon(0% 0%, 100% 0%, 100% 95.2%, 100.00% 96.27%, 98.53% 95.85%, 97.06% 96.56%, 95.59% 96.83%, 94.12% 96.37%, 92.65% 94.11%, 91.18% 96.39%, 89.71% 96.36%, 88.24% 96.75%, 86.76% 95.62%, 85.29% 95.86%, 83.82% 97.30%, 82.35% 94.72%, 80.88% 94.43%, 79.41% 94.43%, 77.94% 94.77%, 76.47% 94.26%, 75.00% 94.73%, 73.53% 95.00%, 72.06% 94.71%, 70.59% 95.73%, 69.12% 95.73%, 67.65% 93.38%, 66.18% 95.94%, 64.71% 95.81%, 63.24% 95.21%, 61.76% 95.94%, 60.29% 95.02%, 58.82% 95.25%, 57.35% 94.75%, 55.88% 94.35%, 54.41% 94.22%, 52.94% 93.91%, 51.47% 94.61%, 50.00% 95.96%, 48.53% 94.06%, 47.06% 94.65%, 45.59% 94.88%, 44.12% 94.96%, 42.65% 92.75%, 41.18% 95.08%, 39.71% 96.17%, 38.24% 95.59%, 36.76% 95.67%, 35.29% 96.47%, 33.82% 96.80%, 32.35% 95.95%, 30.88% 96.35%, 29.41% 96.00%, 27.94% 96.19%, 26.47% 96.20%, 25.00% 95.70%, 23.53% 95.30%, 22.06% 95.31%, 20.59% 94.76%, 19.12% 94.98%, 17.65% 92.70%, 16.18% 97.32%, 14.71% 95.17%, 13.24% 96.19%, 11.76% 95.58%, 10.29% 96.54%, 8.82% 96.74%, 7.35% 96.46%, 5.88% 96.00%, 4.41% 96.19%, 2.94% 96.08%, 1.47% 95.56%, 0.00% 96.01%, 0% 95.2%);
+  max-width: min(760px, 100%);
+}
+/* 父层给撕口打光：drop-shadow 会沿着 clip-path 的锯齿边走，撕痕就有了纤维高光 */
+[id="book-panel"] .doc-tear { filter: drop-shadow(0 1.5px 0 rgba(255, 248, 232, .26)) drop-shadow(0 12px 20px rgba(0, 0, 0, .55)); }
+[id="book-panel"] .doc-sheet {
+  position: relative; padding: clamp(20px, 2.8cqw, 34px) clamp(22px, 3.2cqw, 40px) clamp(28px, 3.6cqw, 48px);
+  background:
+    radial-gradient(130% 100% at 18% 6%, rgba(255, 253, 244, .55), rgba(255, 253, 244, 0) 55%),
+    repeating-linear-gradient(91deg, rgba(120, 96, 62, .045) 0 2px, rgba(120, 96, 62, 0) 2px 5px),
+    repeating-linear-gradient(2deg, rgba(90, 70, 44, .035) 0 3px, rgba(90, 70, 44, 0) 3px 7px),
+    linear-gradient(168deg, #ddcfb4 0%, #d0c2a5 48%, #c1b291 100%);
+  box-shadow: inset 0 0 46px rgba(120, 96, 62, .3), inset 0 0 0 1px rgba(255, 250, 238, .35);
+}
+[id="book-panel"] .doc-sheet::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(140% 120% at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(96, 74, 46, .22) 100%);
+  mix-blend-mode: multiply;
+}
+[id="book-panel"] .doc.is-torn .doc-sheet { clip-path: var(--tear); }
+[id="book-panel"] .doc:not(.is-torn) .doc-sheet { padding-bottom: clamp(60px, 7.4cqw, 92px); }
+[id="book-panel"] .doc.is-torn .doc-sheet::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px;
+  background: linear-gradient(to top, rgba(122, 98, 62, .42), rgba(122, 98, 62, 0));
+}
+[id="book-panel"] .doc-title { margin: 0 0 2px; color: #3a3227; font-size: clamp(11px, .92cqw, 13px); font-weight: 600; letter-spacing: .1em; }
+[id="book-panel"] .doc-meta { margin: 0 0 clamp(12px, 1.6cqw, 18px); color: #6d614c; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .1em; }
+[id="book-panel"] .doc-body { color: #332c22; font-size: clamp(11px, .92cqw, 14px); line-height: 2.05; }
+[id="book-panel"] .doc-body p { margin: 0 0 7px; }
+[id="book-panel"] .doc-body p.is-salute { margin-bottom: 12px; }
+[id="book-panel"] .doc-sign { margin: clamp(16px, 2.2cqw, 26px) 0 0; text-align: right; color: #554a38; font-size: clamp(10px, .82cqw, 12px); letter-spacing: .06em; }
+
+/* 被红笔圈住的字 —— 两道手绘感的椭圆 */
+[id="book-panel"] .mark-circled { position: relative; font-style: normal; color: #2f2519; }
+[id="book-panel"] .mark-circled::before, [id="book-panel"] .mark-circled::after { content: ""; position: absolute; border-radius: 52% 46% 55% 44% / 60% 58% 42% 40%; pointer-events: none; }
+[id="book-panel"] .mark-circled::before { left: -11px; right: -11px; top: -7px; bottom: -9px; border: 2px solid rgba(150, 42, 24, .92); transform: rotate(-3deg); }
+[id="book-panel"] .mark-circled::after { left: -6px; right: -8px; top: -2px; bottom: -5px; border: 1.4px solid rgba(150, 42, 24, .6); transform: rotate(2.5deg); }
+
+/* 婚约落款处的火漆印 */
+[id="book-panel"] .wax-seal {
+  position: absolute; right: clamp(14px, 2.4cqw, 30px); bottom: clamp(10px, 1.8cqw, 22px);
+  width: clamp(40px, 5cqw, 64px); height: clamp(40px, 5cqw, 64px);
+  display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(120% 120% at 35% 30%, #b5391f 0%, #8f2e19 55%, #6f2113 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4), inset 0 0 12px rgba(0, 0, 0, .35), inset 2px 2px 6px rgba(255, 180, 150, .3);
+  color: #f3d9c8; font-size: clamp(18px, 2.4cqw, 30px); font-weight: 700;
+  transform: rotate(-8deg);
+}
+[id="book-panel"] .wax-seal::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.5px solid rgba(255, 220, 200, .35); }
+
+/* 可信度 */
+[id="book-panel"] .credit { margin-top: clamp(14px, 2cqw, 24px); padding: clamp(11px, 1.5cqw, 17px) clamp(13px, 1.8cqw, 20px); border: 1px solid rgba(143, 46, 25, .34); background: rgba(143, 46, 25, .09); max-width: min(760px, 100%); }
+[id="book-panel"] .credit.is-ok { border-color: rgba(120, 168, 100, .38); background: rgba(120, 168, 100, .08); }
+[id="book-panel"] .credit-label { margin: 0 0 6px; color: #cf6a4a; font-family: "DM Mono", monospace; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .14em; text-transform: uppercase; }
+[id="book-panel"] .credit.is-ok .credit-label { color: #a8d096; }
+[id="book-panel"] .credit-state { margin: 0 0 7px; color: #f0c9b8; font-size: clamp(12px, 1.05cqw, 15px); letter-spacing: .05em; }
+[id="book-panel"] .credit.is-ok .credit-state { color: #dcecd4; }
+[id="book-panel"] .credit-note { margin: 0; color: rgba(238, 226, 216, .74); font-size: clamp(10px, .85cqw, 13px); line-height: 1.8; }
+
+/* 她的疑问 */
+[id="book-panel"] .doubt { margin-top: clamp(16px, 2.4cqw, 30px); padding-top: clamp(11px, 1.5cqw, 17px); border-top: 1px solid rgba(224, 209, 187, .12); max-width: min(760px, 100%); }
+[id="book-panel"] .doubt-label { margin: 0 0 6px; color: #9c8d78; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+[id="book-panel"] .doubt-text { margin: 0; color: rgba(232, 224, 208, .8); font-size: clamp(11px, .95cqw, 14px); font-style: italic; line-height: 1.85; }
+
+[id="book-panel"] .notes-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: clamp(10px, 1.4cqw, 16px) clamp(22px, 4.4cqw, 62px); border-top: 1px solid rgba(224, 209, 187, .12); color: #8e8375; font-family: "DM Mono", monospace; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .1em; }
 </style></head>
 <body>
   <main class="game-shell">
@@ -413,6 +624,17 @@ html, body {
       </div>
 
       <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 证据本抽屉（与 Day 1 夜问话同一套 · shared/uv-book.js 渲染四条物证主线）-->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub">待搜取</p>
+          <ul id="drawer-list"><li class="drawer-empty">还没有任何证据</li></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false">证据本</button>
+      </aside>
 
       <!-- 底部对话栏（与 Day 1 会诊同一套结构：署名 + 正文 + 操作区）-->
       <section class="dialogue-bar" id="dialogue-bar" aria-live="polite">
@@ -449,6 +671,29 @@ html, body {
           <div class="notes-detail" id="notes-detail"></div>
         </div>
       </section>
+
+      <!-- 全屏证据本详情：三个固定取证方向（结婚动机 / 母亲疯癫的真相 / Rochester与医生的关系），
+           未解锁的显示「待解锁」。与文书卡那块面板分开，互不抢内容。 -->
+      <section class="notes-panel" id="book-panel" hidden="" aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第二天早上</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="book-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="book-index"></ul>
+          </nav>
+          <div class="notes-detail" id="book-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="book-foot-count">合计在册 · 0 件凭据</span>
+          <span id="book-foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
     </section>
   </main>
 
@@ -477,12 +722,25 @@ html, body {
 
   var VERSION = 1;
 
-  /* 已知取值白名单 —— 新增证据/状态时只在这里加，三幕自动同步 */
+  /* 已知取值白名单 —— 新增证据/状态时只在这里加，三幕自动同步
+     方案A（2026-09-25 定）：每条证词也作为 found 清单项随链携带——
+       t-marriage = 证据1 的仆人证词（Day1 夜走廊）拿到
+       t-mother   = 证据2 的仆人证词（Day2 夜走廊）拿到
+       t-doctor   = 证据3 的「证词」（Day3 夜密谈，医生亲口承认自己受他供养）
+     testimony 单值键保留兼容（仍写 full/lost），但跨夜覆盖后，
+     Day3 白天改以 found 里的 t-* 判断每条证据是否齐备。 */
   var KNOWN = {
-    found: ["marriage", "letter", "note"],
+    /* relation = 第③条证据「Rochester 与医生的关系」的物证（Day3 夜花园信箱收）；
+       t-doctor = 第③条的证词（Day3 夜密谈，医生亲口承认）。两者都在 Day3 夜写入。 */
+    found: ["marriage", "letter", "note", "diary", "t-marriage", "t-mother", "relation", "t-doctor"],
     testimony: ["none", "partial", "full", "lost"],
     seen: ["cabinet", "bookshelf", "window", "shelves", "desk", "highcase", "shelf"],
-    from: ["consultation", "study", "questioning", "day2-consultation", "day2-attic"]
+    from: [
+      "consultation", "study", "questioning",
+      "day2-consultation", "day2-attic", "day2-corridor",
+      /* Day3：白天会诊 / 夜（花园信箱调查 → 与医生密谈，两幕） */
+      "day3-consultation", "day3-garden", "day3-doctor"
+    ]
   };
 
   var SCENES = {
@@ -490,7 +748,11 @@ html, body {
     STUDY: "study",
     QUESTIONING: "questioning",
     DAY2: "day2-consultation",
-    DAY2_ATTIC: "day2-attic"
+    DAY2_ATTIC: "day2-attic",
+    DAY2_CORRIDOR: "day2-corridor",
+    DAY3: "day3-consultation",
+    DAY3_GARDEN: "day3-garden",
+    DAY3_DOCTOR: "day3-doctor"
   };
 
   /* 保守默认：空物证、无证词 */
@@ -596,6 +858,53 @@ html, body {
     anchor.setAttribute("href", toUrl(pagePath, state));
   }
 
+  /* 原地提示（探不到目标页时用）：优先用本幕的 #scene-note，没有就退回控制台。 */
+  function notify(message) {
+    var el = (typeof document !== "undefined") && document.getElementById
+      ? document.getElementById("scene-note") : null;
+    if (el) {
+      el.textContent = message;
+      el.classList.add("is-visible");
+      return;
+    }
+    if (typeof console !== "undefined" && console.warn) console.warn(message);
+  }
+
+  /**
+   * 跳：带探路，探不到就原地提示，绝不把玩家丢到 404 白页。
+   * 各幕的返回 / 出口按钮一律走这里，不要再自己拼 location.href。
+   *
+   * @param {string} url  由 toUrl() 拼好的目标地址
+   * @param {{message?:string, note?:HTMLElement}} [opts]
+   */
+  function go(url, opts) {
+    opts = opts || {};
+    var target = String(url);
+    var message = opts.message || "下一幕还没搭好，先留在这里。";
+
+    /* file:// 下 fetch 会被浏览器拦（不是网络问题），此时目标就是本地真实文件，直接跳。 */
+    var isFile = typeof location !== "undefined" && location.protocol === "file:";
+    if (isFile || typeof fetch !== "function") {
+      window.location.href = target;
+      return;
+    }
+
+    fetch(target, { method: "HEAD" })
+      .then(function (res) {
+        if (res && res.ok) window.location.href = target;
+        else notify(message);
+      })
+      .catch(function () {
+        /* 服务器不支持 HEAD（预览面板常见）→ 再试 GET */
+        fetch(target, { method: "GET" })
+          .then(function (res) {
+            if (res && res.ok) window.location.href = target;
+            else notify(message);
+          })
+          .catch(function () { window.location.href = target; });
+      });
+  }
+
   var api = {
     VERSION: VERSION,
     SCENES: SCENES,
@@ -604,12 +913,481 @@ html, body {
     decode: decode,
     encode: encode,
     toUrl: toUrl,
-    bindLink: bindLink
+    bindLink: bindLink,
+    go: go
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.UVState = api;
 })(typeof window !== "undefined" ? window : this);
+
+</script>
+  <script>
+/* shared/uv-book.js —— 证据本「一本账」· 全游戏共用（2026-09-25 定稿）
+ *
+ * 三条铁律（用户拍板）：
+ *   ① 抽屉只显示在册证据 —— 还没拿到的证据一条都不出现；一件都没有时只给一行提示。
+ *   ② 详情面板固定三个取证方向，未解锁的整行显示「待解锁」且不展开任何证据内容。
+ *   ③ 分类解锁 = 该分类下任一物证进入 found（数据驱动，不写死第几天）。
+ *
+ * 文书姓名规则：同一份文书内保持同一种语言。
+ *   中文行文 → 女方「伯莎·梅森」/ 男方「爱德华·费尔法克斯·罗切斯特」
+ *   英文行文 → 女方「Bertha Mason」/ 男方「Edward Fairfax Rochester」
+ *   女主的旧译名已全局弃用，文书与界面里都不再出现。
+ *
+ * 用法（各幕引擎里）：
+ *   UVBook.render(drawerList, found);                  // 抽屉：状态按「物证 + 证词」自动判
+ *   UVBook.render(drawerList, found, stateFor);         // stateFor 覆盖翻牌（问话/走廊/密谈）
+ *   UVBook.drawerState(id, found);                      // 单条状态（默认判据，见下）
+ *   UVBook.renderNotes(els, found, { docMarkup: fn });  // 全屏详情：三分类 + 待解锁
+ *   UVBook.doc("marriage", "brief");                    // 取文书数据（full / brief）
+ */
+(function () {
+  "use strict";
+
+  /* ── 五条物证主线 ───────────────────────────────── */
+  var ITEMS = [
+    { id: "marriage", slot: "01", name: "婚约副本",          source: "Day1 夜 · 书房写字台" },
+    { id: "letter",   slot: "02", name: "他父亲的来信（残）", source: "Day1 夜 · 书房高书柜" },
+    { id: "note",     slot: "03", name: "医生的笔记",        source: "Day2 上午 · 客厅手提包" },
+    { id: "diary",    slot: "04", name: "母亲的日记",        source: "Day2 夜 · 阁楼纸堆" },
+    /* Day3 夜 · 花园信箱：两人的来往信件（第③条证据的物证）
+       —— 在此之前它不在任何一幕的 found 里，所以不会出现在抽屉里。 */
+    { id: "relation", slot: "05", name: "Rochester与医生的往来信件", source: "Day3 夜 · 花园信箱" }
+  ];
+
+  /* ── 三个固定取证方向 ───────────────────────────── */
+  /* 每条证据 = 物证 + 证词，缺一样就翻不了牌（Day4 判定同此口径）：
+       motive / maternal 的证词是**仆人的口供**（问话幕写进 found 的 t-marriage / t-mother）；
+       relation（第③条）没有仆人可问——它的证词就是**医生自己那句承认**
+         （Day3 夜密谈里由他说出口，doctor.js 写进 found 的 t-doctor）。
+     pendingText 不给就用默认的「物证 ✓ · 缺仆人证词」。 */
+  var CATEGORIES = [
+    { id: "motive",   slot: "01", title: "结婚动机",            tkey: "t-marriage", leads: ["marriage", "letter"] },
+    { id: "maternal", slot: "02", title: "母亲疯癫的真相",       tkey: "t-mother",   leads: ["note", "diary"] },
+    { id: "relation", slot: "03", title: "Rochester与医生的关系", tkey: "t-doctor",  leads: ["relation"],
+      pendingText: "物证 ✓ · 缺医生证词" }
+  ];
+
+  /* ── 文书数据（收编自各幕 script，消除四份副本）───── */
+  var DOCS = {
+    /* 婚约 · 中文原文版（书房拾取时摊开的原件） */
+    marriage: {
+      full: {
+        kind: "contract",
+        title: "婚姻财产契约 · 副本",
+        meta: "一八三九年八月 · 于牙买加西班牙镇",
+        body: [
+          { text: "立约人：伯莎·梅森（下称「女方」）与爱德华·费尔法克斯·罗切斯特（下称「男方」）。" },
+          { text: "一、兹因上述婚姻行将缔结，女方名下之", mark: "嫁妆", after: "，计叁万英镑，应于成礼之日即行悉数交付与男方，由其本人收执、支配、处置，不加任何条件，亦不受任何限制。" },
+          { text: "二、上述款项一经交付，即为男方之绝对财产；女方于婚姻存续期间不得主张、不得过问、不得另行处分。" },
+          { text: "三、女方名下位于牙买加之产业及其收益，自成礼之日起，一并归男方管理。" }
+        ],
+        sign: "一八三九年八月 · 于牙买加西班牙镇"
+      },
+      /* 婚约 · 英文摘录版（问话 / 会诊 / 阁楼的笔记面板） */
+      brief: {
+        kind: "marriage",
+        title: "婚约",
+        meta: "一八三九年八月 · 于牙买加西班牙镇",
+        body: [
+          { text: "立约人 Edward Fairfax Rochester 与 Bertha Mason，" },
+          { text: "结为夫妇；女方陪嫁之产业、现款及将来一切收益，" },
+          { text: "概归男方名下处置。", mark: "嫁妆" }
+        ],
+        sign: "—— 代笔"
+      }
+    },
+
+    /* 他父亲的来信 · 中文原文版（书房） */
+    letter: {
+      full: {
+        kind: "letter",
+        torn: true,
+        title: "—— 家书 · 残页",
+        meta: "寄往牙买加 · 未署日期",
+        body: [
+          { text: "吾儿：" },
+          { text: "事已定下——你去牙买加，娶她。" },
+          { text: "那边的事都已说妥，你不必再问。" },
+          { text: "你只管去。" }
+        ]
+      },
+      /* 他父亲的来信 · 摘录版（问话 / 会诊 / 阁楼） */
+      brief: {
+        kind: "letter",
+        torn: true,
+        title: "父亲的来信（下缘撕去）",
+        body: [
+          { text: "……吾儿：事已定下——你去牙买加，娶她。" },
+          { text: "那边的事都已说妥，你不必再问。" },
+          { text: "（下缘被人撕去，残句断在这里。）" }
+        ],
+        sign: "—— 父 字"
+      }
+    },
+
+    /* 医生的笔记（会诊页手提包） */
+    note: {
+      full: {
+        kind: "note",
+        title: "观察笔记（摘要）",
+        meta: "医生笔迹 · 到访第二日",
+        body: [
+          { text: "病例 · B. R." },
+          { text: "主诉：间歇性混乱（家属代述）" },
+          { text: "既往史：母系", mark: "遗传性疯癫", after: " —— 来源：E. R. 先生口述", bang: true },
+          { text: "备注：患者自述清晰，与家属描述不符。待观察。" }
+        ]
+      }
+    },
+
+    /* 母亲的日记 · 三页原稿（阁楼） */
+    diary: {
+      full: {
+        kind: "diary",
+        pages: [
+          {
+            mood: "calm",
+            title: "母亲的日记 · 第 1 页",
+            meta: "字迹工整 · 墨色尚新",
+            body: [
+              { text: "今夜风平，船行到半路了。甲板上能看见满天星。" },
+              { text: "他们请我去英国住些日子，换个水土。医生说，对我好处居多。" },
+              { text: "等安顿了就接伯莎过来。木兰花的种子我包好了，搁在箱底。" }
+            ],
+            sign: "—— 母亲 手记"
+          },
+          {
+            mood: "uneasy",
+            title: "母亲的日记 · 第 2 页",
+            meta: "字迹开始潦草 · 墨越用越省",
+            body: [
+              { text: "他们把我的窗钉上了。说是海边风大——可这里离海很远。" },
+              { text: "我要纸笔，他们只肯给一点点。墨用完了，也不送新的来。" },
+              { text: "伯莎的信，一封也没有到。是我的信出不去，还是她的信进不来？" }
+            ]
+          },
+          {
+            mood: "frantic",
+            title: "母亲的日记 · 最后一页",
+            meta: "字迹近乎狂乱 · 墨迹拖出纸外",
+            body: [
+              { text: "门从外面锁了！我知道你们在门外！我听见你们吃饭的声音！" },
+              { text: "我没有疯。我只是吵了些，哭了些——", mark: "放我出去", after: "！把一个好好的女人关成这样，到底谁疯了！" },
+              { text: "（再往后的字，斜得几乎认不出。有几页整个是黑的。）" }
+            ]
+          }
+        ]
+      },
+      /* 母亲的日记 · 摘录版（走廊问话） */
+      brief: {
+        kind: "letter",
+        torn: true,
+        title: "母亲的日记（最后的几页）",
+        meta: "字迹从工整到狂乱 · 墨迹拖出纸外",
+        body: [
+          { text: "（头一页还是温言软语：船、星星、箱底的木兰花种。）" },
+          { text: "（中段开始问：为什么钉窗，为什么收纸笔，为什么信一封也收不到。）" },
+          { text: "门从外面锁了！我没有疯——", mark: "放我出去", after: "！到底谁疯了！" },
+          { text: "（再往后的字，斜得几乎认不出。有几页整个是黑的。）" }
+        ]
+      }
+    },
+
+    /* Rochester 与医生的来往信件 · 两封信各一张纸（Day3 夜 · 花园信箱）
+     *
+     * 为什么要写成「两封真正的信」而不是一张纸上的两段（2026-09-25 用户判「会有误解」）：
+     *   旧版把两封信排在同一张纸上、用【其一】【其二】分段、共用一枚印，
+     *   读起来像一份文书/一份索引，看不出是谁写给谁的，也看不出这是一来一往。
+     *   现在每封各占一张纸，各自带「地点＋日期」的抬头、称呼、正文、落款与印章，
+     *   落款的称呼就是证据本身：一封「你的旧友」，一封「你的朋友」。
+     *
+     * 语气（2026-09-25 用户定）：两人是**年少时的同学**，如今来往不过是日常寒暄——
+     *   问天气、寄一瓶从前在宿舍偷喝的药酒。信面上没有一句可疑的话，
+     *   可疑的只有夹在寒暄里的那几句「顺带一提」：
+     *     他替他留着东厢那间房、他按月寄钱、这笔钱医生不肯记进册子、
+     *     医生先声明「见着人之前不下结论」。
+     *   所以红笔圈的是**寒暄底下的那点东西**——这正是第③条证据的分量所在：
+     *   信本身不能定罪，能定罪的是「为什么有人要留着它」。
+     *
+     * ⚠️ 时间线（2026-09-25 用户指正）：这两封信写在**他还没见着人**的时候——
+     *   医生当时没见过 Bertha，信里不能出现她的病情、不能有「她这几个月安静了些」这类话
+     *   （旧版写过，已删）。他能写的只有：收信、寒暄、应下这趟，以及那点分寸。
+     *   同理，第一封的落款「R」、第二封的手签，都是见面之前的东西。
+     *
+     * 版式：kind:"letter" → 首段用 .is-salute（称呼行）；
+     *   mood → .doc-sheet.is-calm（一字一划，罗切斯特的手书）
+     *         / .is-uneasy（斜、压得紧，医生的回报）
+     *   seal → 落款处的火漆印（只有罗切斯特那封有；医生那封是手签）。 */
+    relation: {
+      full: {
+        pages: [
+          {
+            kind: "letter",
+            mood: "calm",
+            meta: "Thornfield，一八三九年十月",
+            body: [
+              { text: "老同学：" },
+              { text: "上月在伦敦听人提起你，才知道你还守着那间诊室。算算，我们", mark: "一别十年", after: "。随信寄一瓶你从前爱喝的药酒——宿舍里偷喝的那个方子，我托人照着配的。" },
+              { text: "我这边没什么可说的：乡下住着，宅子大，人少，夜里静得能听见炉子里的煤响。你要肯来散几天，就住东厢——", mark: "你从前住过的那一间", after: "，一切照旧。" },
+              { text: "顺带一句，舍下有个病人，想请人按月来看看。酬劳照行医的规矩办，", mark: "按月寄去", after: "——这个你别跟我推。" }
+            ],
+            sign: "—— 你的旧友  E. F. R.",
+            seal: "R"
+          },
+          {
+            kind: "letter",
+            mood: "uneasy",
+            meta: "伦敦，十月廿一日",
+            body: [
+              { text: "Edward：" },
+              { text: "信和酒都收到了。酒我留着没舍得开——那味道一开，就得想起宿舍里被舍监追着跑的那晚。伦敦这几天雨下个不停，病人也少。" },
+              { text: "你说的那趟，我去，住处照你安排。只是你按月寄的那个数，", mark: "我不记进册子", after: "——老同学之间的分寸，我懂。" },
+              { text: "至于舍下那位病人，", mark: "见着人之前，我不下结论", after: "，也不写什么。这是行医的老规矩。" }
+            ],
+            sign: "—— 你的朋友"
+          }
+        ]
+      },
+      /* 摘录版（会诊 / 笔记面板）：只留被圈住的那几行 */
+      brief: {
+        kind: "letter",
+        title: "两人的来信 · 摘录",
+        meta: "一封是他的手书，一封是医生的回报",
+        body: [
+          { text: "「你要肯来散几天，就住东厢——", mark: "你从前住过的那一间", after: "，一切照旧。」" },
+          { text: "「酬劳照行医的规矩办，", mark: "按月寄去", after: "——这个你别跟我推。」" },
+          { text: "「只是你按月寄的那个数，", mark: "我不记进册子", after: "。」" },
+          { text: "「至于舍下那位病人，", mark: "见着人之前，我不下结论", after: "。」" }
+        ],
+        sign: "—— 两封信，同一捆麻绳"
+      }
+    }
+  };
+
+  var BY_ID = {};
+  ITEMS.forEach(function (it) { BY_ID[it.id] = it; });
+
+  function toSet(foundIds) {
+    return foundIds instanceof Set ? foundIds : new Set(foundIds || []);
+  }
+
+  /* 分类是否解锁：名下任一物证已到手 */
+  function unlocked(cat, found) {
+    return cat.leads.some(function (id) { return found.has(id); });
+  }
+
+  /* ── 在册证据，按收集顺序（foundIds 的插入顺序 = 玩家先点到谁谁在前）──
+     跳过证词键等非物证 id；去重。放回原处不删记录，所以编号稳定。 */
+  function orderedOnHand(foundIds) {
+    var out = [];
+    if (foundIds && typeof foundIds.forEach === "function") {
+      var seen = {};
+      foundIds.forEach(function (id) {
+        var it = BY_ID[id];
+        if (it && !seen[id]) { seen[id] = true; out.push(it); }
+      });
+    }
+    return out;
+  }
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+  /* ── 抽屉里每条证据的状态：全幕同一套判据 ────────────
+     为什么需要这个默认实现：书房 / 阁楼 / 花园 / 两幕会诊这些幕没有自己的翻牌逻辑，
+     以前一律回落到「已收进证据 ✓」——玩家看不出这条还**缺什么**（2026-09-25 用户指正）。
+     现在默认就按「物证 + 证词」两件事算：
+       物证到手、该取证方向的证词键也已在 found（仆人在问话幕认了 / 医生在密谈里认了）
+         → 物证 ✓ · 证词 ✓（is-settled）
+       只拿到物证 → 物证 ✓ · 缺仆人证词（第③条是「缺医生证词」，见 pendingText）
+     没有 tkey 的分类 → 只报在册（is-found）。
+     问话 / 走廊 / 密谈这些幕有自己的翻牌细节（逐条坐实 byTopics、说到哪一步），
+     仍传 stateFor 覆盖本函数。 */
+  function drawerState(id, foundIds) {
+    var found = toSet(foundIds);
+    if (!found.has(id)) return { cls: "", text: "还没有找到" };
+    var cat = CATEGORIES.filter(function (c) { return c.leads.indexOf(id) >= 0; })[0];
+    if (!cat || !cat.tkey) return { cls: "is-found", text: "已收进证据 ✓" };
+    if (found.has(cat.tkey)) return { cls: "is-settled", text: "物证 ✓ · 证词 ✓" };
+    return { cls: "is-pending", text: cat.pendingText || "物证 ✓ · 缺仆人证词" };
+  }
+
+  /* ── 抽屉：只渲染在册证据 ───────────────────────── */
+  function render(listEl, foundIds, stateFor) {
+    if (!listEl) return;
+    var found = toSet(foundIds);
+    listEl.innerHTML = "";
+
+    var onHand = orderedOnHand(foundIds);
+
+    if (!onHand.length) {
+      var empty = document.createElement("li");
+      empty.className = "drawer-empty";
+      empty.textContent = "还没有任何证据";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    onHand.forEach(function (item, i) {
+      var s = stateFor ? stateFor(item.id, item) : null;
+      if (!s) s = drawerState(item.id, foundIds);
+      var li = document.createElement("li");
+      if (s.cls) li.className = s.cls;
+      var slot = document.createElement("span");
+      slot.className = "drawer-slot";
+      slot.textContent = pad2(i + 1);
+      var name = document.createElement("span");
+      name.className = "drawer-name";
+      name.textContent = item.name;
+      var state = document.createElement("span");
+      state.className = "drawer-state";
+      state.textContent = s.text;
+      li.append(slot, name, state);
+      listEl.appendChild(li);
+    });
+  }
+
+  /* ── 全屏详情面板：三分类 + 待解锁 ───────────────── */
+  /* els = { index, detail, footCount, footCredit }
+     opts = { docMarkup(doc, item) -> Node,  // 各幕自己的文书卡渲染（沿用现有样式，不走样）
+              variant: "full"|"brief",       // 取哪一版文书
+              activeId,                      // 当前选中的分类
+              onSelect(catId) }              // 点索引行的回调
+     返回：{ activeId, unlocked: {catId: bool} } */
+  function renderNotes(els, foundIds, opts) {
+    opts = opts || {};
+    var found = toSet(foundIds);
+    var variant = opts.variant || "full";
+    var docMarkup = opts.docMarkup || function () { return null; };
+
+    var state = {};
+    CATEGORIES.forEach(function (c) { state[c.id] = unlocked(c, found); });
+
+    /* 默认选中第一个已解锁的分类；全都锁着就选第一个 */
+    var active = opts.activeId;
+    if (!active || !CATEGORIES.some(function (c) { return c.id === active; })) {
+      var firstOpen = CATEGORIES.filter(function (c) { return state[c.id]; })[0];
+      active = (firstOpen || CATEGORIES[0]).id;
+    }
+
+    /* 左栏：取证方向索引 */
+    if (els && els.index) {
+      els.index.innerHTML = "";
+      CATEGORIES.forEach(function (cat) {
+        var open = state[cat.id];
+        var n = cat.leads.filter(function (id) { return found.has(id); }).length;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "index-item" + (cat.id === active ? " is-active" : "") + (open ? "" : " is-locked");
+        var slot = document.createElement("span");
+        slot.className = "index-slot";
+        slot.textContent = cat.slot;
+        var name = document.createElement("span");
+        name.className = "index-name";
+        name.textContent = open ? cat.title : "待解锁";
+        var count = document.createElement("span");
+        count.className = "index-count";
+        count.textContent = open ? n + " 件凭据" : "";
+        btn.append(slot, name, count);
+        if (opts.onSelect) {
+          btn.addEventListener("click", function () { opts.onSelect(cat.id); });
+        }
+        els.index.appendChild(btn);
+      });
+    }
+
+    /* 右栏：详情 */
+    if (els && els.detail) {
+      els.detail.innerHTML = "";
+      var cat = CATEGORIES.filter(function (c) { return c.id === active; })[0];
+      if (!state[cat.id]) {
+        var locked = document.createElement("p");
+        locked.className = "detail-empty";
+        locked.textContent = "待解锁";
+        els.detail.appendChild(locked);
+      } else {
+        var head = document.createElement("div");
+        head.className = "detail-head";
+        var hSlot = document.createElement("span");
+        hSlot.className = "detail-slot";
+        hSlot.textContent = cat.slot;
+        var hTitle = document.createElement("h3");
+        hTitle.className = "detail-title";
+        hTitle.textContent = cat.title;
+        head.append(hSlot, hTitle);
+        els.detail.appendChild(head);
+
+        orderedOnHand(foundIds).forEach(function (item) {
+          if (cat.leads.indexOf(item.id) === -1) return;
+          var id = item.id;
+          var d = doc(id, variant);
+          if (d && docMarkup) {
+            var card = docMarkup(d, item);
+            if (card) els.detail.appendChild(card);
+          } else if (item) {
+            var p = document.createElement("p");
+            p.className = "lead-name";
+            p.textContent = item.name + " · " + item.source;
+            els.detail.appendChild(p);
+          }
+        });
+
+        /* 各幕自己的补白（可信度块 / 她的疑问等）挂在详情末尾，不进共享层 */
+        if (opts.decorate) opts.decorate(cat, els.detail, found);
+      }
+    }
+
+    /* 页脚：只报在册数，不给分母（避免剧透总数） */
+    var total = ITEMS.filter(function (it) { return found.has(it.id); }).length;
+    if (els && els.footCount) els.footCount.textContent = "合计在册 · " + total + " 件凭据";
+
+    /* 可信：① 该取证方向的证词键在 found（正式作证），
+       ② 或这条物证被逐条坐实（opts.credited，仆人在某个话题里单独认了它）。
+       不用会被跨夜覆盖的单值 testimony。 */
+    var credited = opts.credited instanceof Set
+      ? opts.credited
+      : new Set(opts.credited || []);
+    var cred = 0;
+    CATEGORIES.forEach(function (c) {
+      var hasKey = !!(c.tkey && found.has(c.tkey));
+      c.leads.forEach(function (id) {
+        if (!found.has(id)) return;
+        if (hasKey || credited.has(id)) cred++;
+      });
+    });
+    if (els && els.footCredit) els.footCredit.textContent = "可信 · " + cred + " 件";
+
+    return { activeId: active, unlocked: state };
+  }
+
+  /* 这件物证"可信"吗：看它所属取证方向的证词键在不在 found 里。
+     （结婚动机 → t-marriage；母亲疯癫的真相 → t-mother；第三条 → 尚未启用）
+     不用 testimony 单值键——它跨夜会被后一夜的证词覆盖。 */
+  function settled(id, foundIds) {
+    var found = toSet(foundIds);
+    var cat = CATEGORIES.filter(function (c) { return c.leads.indexOf(id) >= 0; })[0];
+    if (!cat || !cat.tkey) return false;
+    return found.has(cat.tkey);
+  }
+
+  /* 取文书数据：UVBook.doc("marriage", "brief") */
+  function doc(id, variant) {
+    var entry = DOCS[id];
+    if (!entry) return null;
+    return entry[variant] || entry.full || null;
+  }
+
+  window.UVBook = {
+    items: ITEMS,
+    categories: CATEGORIES,
+    docs: DOCS,
+    doc: doc,
+    settled: settled,
+    drawerState: drawerState,
+    render: render,
+    renderNotes: renderNotes
+  };
+})();
 
 </script>
   <script>
@@ -763,85 +1541,20 @@ window.D2_DATA = {
   note: {
     id: "note",
     hotspot: "医生的手提包 · 摊开的笔记",
-    doc: {
-      kind: "note",
-      title: "观察笔记（摘要）",
-      meta: "医生笔迹 · 到访第二日",
-      body: [
-        { text: "病例 · B. R." },
-        { text: "主诉：间歇性混乱（家属代述）" },
-        { text: "既往史：母系", mark: "遗传性疯癫", after: " —— 来源：E. R. 先生口述", bang: true },
-        { text: "备注：患者自述清晰，与家属描述不符。待观察。" },
-      ],
-    },
+    // 正文收在 shared/uv-book.js（DOCS.note.full），本幕不存副本
     /* 收下之后，这句话走底部对话框（Bertha 的独白），不写在医生的纸上 */
     thought: "他写的是「家属代述」。关于我的每一件事，都是 Rochester 说的。",
   },
 
-  /* ── 证据本：两条取证方向 ── */
-  evidence: [
-    {
-      id: "motive",
-      slot: "证据 1",
-      title: "结婚动机 · Rochester 为钱娶我",
-      leads: [
-        {
-          id: "marriage",
-          name: "婚约副本",
-          found: "得自 · 书房写字台",
-          doc: {
-            kind: "marriage",
-            title: "婚约",
-            meta: "一八三九年八月 · 于牙买加西班牙镇",
-            body: [
-              { text: "立约人 Edward Fairfax Rochester 与 Antoinetta Mason，" },
-              { text: "结为夫妇；女方陪嫁之产业、现款及将来一切收益，" },
-              { text: "概归男方名下处置。", mark: "嫁妆" },
-            ],
-            sign: "—— 代笔",
-          },
-        },
-        {
-          id: "letter",
-          name: "Rochester 父亲的信（残）",
-          found: "得自 · 书房高书柜",
-          doc: {
-            kind: "letter",
-            torn: true,
-            title: "父亲的来信（下缘撕去）",
-            body: [
-              { text: "……吾儿：事已定下——你去牙买加，娶她。" },
-              { text: "那边的事都已说妥，你不必再问。" },
-              { text: "（下缘被人撕去，残句断在这里。）" },
-            ],
-            sign: "—— 父 字",
-          },
-        },
-      ],
-      question: "他说的是真的吗？还是怕事，顺着我编的？",
-    },
-    {
-      id: "heredity",
-      slot: "证据 2",
-      title: "家族遗传论 · 是不是编的",
-      leads: [
-        {
-          id: "note",
-          name: "医生的笔记摘要",
-          found: "得自 · 客厅，他的手提包",
-          doc: null, // 与上面 note.doc 共用，收下时才补上
-        },
-      ],
-      question: "整份病史，只有他一个人在讲。",
-    },
-  ],
+  /* 证据本不再由本幕定义：三个取证方向（结婚动机 / 母亲疯癫的真相 /
+     Rochester与医生的关系）与文书正文统一在 shared/uv-book.js，全幕同一本账。 */
 
   /* ── 收场 ── */
   ending: {
     line: "今天就到这里。明天上午，同样的时间。",
     thought: "光凭我自己的话，他们一个字都不会信。今晚，去阁楼。",
     button: "入夜 · 前往阁楼",
-    to: "../day2阁楼/attic.html", // 尚未制作：点击先给提示
+    to: "../day2晚上/attic.html", // 第二天夜：阁楼 → 走廊（day2晚上/）
   },
 };
 
@@ -891,6 +1604,18 @@ window.D2_DATA = {
   var notesEyebrow = document.querySelector("#notes-eyebrow");
   var notesTitle = document.querySelector("#notes-title");
   var notesDetailEl = document.querySelector("#notes-detail");
+
+  // 全屏证据本详情（三个固定取证方向；与"摊开的医生笔记"那块面板分开用）
+  var bookPanel = document.querySelector("#book-panel");
+  var bookClose = document.querySelector("#book-close");
+  var bookIndexEl = document.querySelector("#book-index");
+  var bookDetailEl = document.querySelector("#book-detail");
+  var bookFootCount = document.querySelector("#book-foot-count");
+  var bookFootCredit = document.querySelector("#book-foot-credit");
+  var detailLink = document.querySelector("#detail-link");
+  var drawerEl = document.querySelector("#drawer");
+  var drawerTab = document.querySelector("#drawer-tab");
+  var drawerList = document.querySelector("#drawer-list");
 
   // ── 跨幕状态：昨夜的成果 ──
   // 正常从 URL 参数读；总装版里本页被塞在 iframe 中，URL 是 Blob URL（没有查询串），
@@ -947,7 +1672,7 @@ window.D2_DATA = {
   function speakerKey(speaker) {
     if (speaker === "医生") return "doctor";
     if (speaker === "Rochester") return "rochester";
-    if (speaker === "伯莎" || speaker === "内心" || speaker === "我") return "bertha";
+    if (speaker === "我" || speaker === "内心") return "bertha";
     if (speaker === "仆人") return "servant";
     return "none";
   }
@@ -1082,7 +1807,7 @@ window.D2_DATA = {
     sayInput.value = "";
     busy = true;
     lockInput();
-    setLine("伯莎", text);
+    setLine("我", text);
     window.setTimeout(function () {
       resolveTurn(text);
       if (phase === "talk") backToTalk();   // 没有 Rochester 插话时，直接把话头还给玩家
@@ -1095,7 +1820,7 @@ window.D2_DATA = {
     busy = true;
     lockInput();
     silentCount++;
-    setLine("伯莎", "（我没有开口。）", true);
+    setLine("我", "（我没有开口。）", true);
     window.setTimeout(function () {
       setLine("医生", silentCount === 1
         ? "不愿意说话也没关系。我们有的是时间。"
@@ -1188,10 +1913,11 @@ window.D2_DATA = {
       sign.textContent = doc.sign;
       sheet.appendChild(sign);
     }
+    /* 婚约落款处的火漆印：男方的印，是字母 R（与书房/Day3 夜信件同一枚） */
     if (doc.kind === "marriage") {
       var seal = document.createElement("div");
       seal.className = "wax-seal";
-      seal.textContent = "罗";
+      seal.textContent = "R";
       sheet.appendChild(seal);
     }
     tear.appendChild(sheet);
@@ -1199,12 +1925,64 @@ window.D2_DATA = {
     return wrap;
   }
 
+  // ── 证据本：抽屉 + 全屏详情（与其余各幕同一本账，走 shared/uv-book.js）──
+  function renderDrawer() {
+    if (!window.UVBook || !drawerList) return;
+    window.UVBook.render(drawerList, found);
+  }
+  function flashDrawer() {
+    if (!drawerEl) return;
+    drawerEl.classList.remove("is-collapsed");
+    if (drawerTab) drawerTab.setAttribute("aria-expanded", "true");
+    drawerEl.classList.remove("is-flashing");
+    void drawerEl.offsetWidth;
+    drawerEl.classList.add("is-flashing");
+    window.setTimeout(function () { drawerEl.classList.remove("is-flashing"); }, 2100);
+  }
+
+  var bookActive = null;
+  function bookCard(doc, item) {
+    var box = document.createElement("div");
+    box.className = "lead";
+    var name = document.createElement("p");
+    name.className = "lead-name";
+    name.textContent = item ? item.name : "";
+    box.appendChild(name);
+    var src = item ? item.source : "";
+    if (src) {
+      var f = document.createElement("p");
+      f.className = "lead-found";
+      f.textContent = "得自 · " + src;
+      box.appendChild(f);
+    }
+    if (doc) box.appendChild(docMarkup(doc));
+    return box;
+  }
+  function renderBook() {
+    if (!window.UVBook) return;
+    window.UVBook.renderNotes(
+      { index: bookIndexEl, detail: bookDetailEl, footCount: bookFootCount, footCredit: bookFootCredit },
+      found,
+      {
+        variant: "brief",
+        activeId: bookActive,
+        docMarkup: bookCard,
+        onSelect: function (id) { bookActive = id; renderBook(); }
+      }
+    );
+  }
+  function openBook() { renderBook(); if (bookPanel) bookPanel.hidden = false; }
+  function closeBook() { if (bookPanel) bookPanel.hidden = true; }
+  if (detailLink) detailLink.addEventListener("click", openBook);
+  if (bookClose) bookClose.addEventListener("click", closeBook);
+
   // 点桌面上的手提包：只摊开医生写的那张纸，外加「收下」
   function renderNoteNotes() {
     notesEyebrow.textContent = "客厅 · 他的手提包";
     notesTitle.textContent = "摊开的笔记";
     notesDetailEl.innerHTML = "";
-    var doc = D.note ? D.note.doc : null;
+    // 医生那张纸的正文也收在 shared/uv-book.js（DOCS.note.full），不再在本幕存副本
+    var doc = window.UVBook ? window.UVBook.doc("note", "full") : (D.note ? D.note.doc : null);
     if (doc) notesDetailEl.appendChild(docMarkup(doc));
 
     if (!noteTaken) {
@@ -1227,6 +2005,8 @@ window.D2_DATA = {
   function takeNote() {
     noteTaken = true;
     found.add("note");
+    renderDrawer();      // 抽屉要跟着翻——收下了就是收下了，不能还写着"还没有找到"
+    flashDrawer();
     closeNotes();
     setLine("内心", D.note ? D.note.thought : "", true);
     barNote.textContent = "";
@@ -1254,7 +2034,7 @@ window.D2_DATA = {
     }
   });
 
-  // ── 返回上一幕：先探一下在不在，免得跳进 404 白页（同「离开走廊」的处理）──
+  // ── 返回上一幕：带状态回去（found/testimony 原样带走），再探路防 404 ──
   var backBtn = document.querySelector("#back-button");
   backBtn.addEventListener("click", function (e) {
     if (window.parent !== window) {                // 总装版：交给外壳切回上一幕
@@ -1262,20 +2042,18 @@ window.D2_DATA = {
       window.parent.postMessage({ type: "uv-goto", scene: "questioning", query: "" }, "*");
       return;
     }
-    if (!/^https?:/.test(location.protocol)) return;      // file:// 探测不了，按默认跳转走
     e.preventDefault();
-    var to = backBtn.href;
-    fetch(to, { method: "HEAD" }).then(function (r) {
-      if (r.ok) window.location.href = to;
-      else showNote("上一幕在项目文件夹里：day1晚上-问话/问话.html");
-    }).catch(function () {
-      showNote("上一幕在项目文件夹里：day1晚上-问话/问话.html");
-    });
+    var out = { found: Array.from(found), testimony: testimony, from: "day2-consultation" };
+    var to = backBtn.getAttribute("href") || "../day1晚上-问话/问话.html";
+    var url = UV ? UV.toUrl(to, out) : to;
+    if (UV && UV.go) UV.go(url, { message: "上一幕在项目文件夹里：day1晚上-问话/问话.html" });
+    else window.location.href = url;
   });
 
   // ── 键盘 ──
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && notesOpen) closeNotes();
+    if (ev.key === "Escape" && bookPanel && !bookPanel.hidden) closeBook();
   });
 
   // ── 给自动化测试留的只读窗口 ──
@@ -1294,6 +2072,7 @@ window.D2_DATA = {
   };
 
   // ── 启动 ──
+  renderDrawer();   // 抽屉交给引擎驱动：收下东西就刷新，不再只渲染一次
   playerPrompt.textContent = hasObject()
     ? "他问得像一道题——答「我很好」是承认有病，答「我没疯」是症状。"
     : "你两手空空地坐在这里。说什么都只是疯话。";
@@ -1301,6 +2080,29 @@ window.D2_DATA = {
 })();
 
 </script>
+  <script>
+    /* 会诊页证据本：渲染四条物证主线（与 Day 1 夜问话同一套）。
+       found 读自 URL（昨夜一路带过来的物证），抽屉默认折起成页签。 */
+    (function () {
+      var list = document.getElementById("drawer-list");
+      if (!list || !window.UVBook) return;
+      var found = [];
+      try {
+        var uv = window.UVState;
+        var m = location.hash.match(/^#\?(.*)$/);
+        var qs = location.search || (m ? "?" + m[1] : "");
+        var st = uv ? uv.decode(qs) : null;
+        found = (st && st.found) || [];
+      } catch (e) {}
+      window.UVBook.render(list, found);
+      var drawer = document.getElementById("drawer");
+      var tab = document.getElementById("drawer-tab");
+      if (drawer && tab) tab.addEventListener("click", function () {
+        var collapsed = drawer.classList.toggle("is-collapsed");
+        tab.setAttribute("aria-expanded", String(!collapsed));
+      });
+    })();
+  </script>
 
 
 </body></html>

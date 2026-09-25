@@ -112,9 +112,21 @@
   inputEl.addEventListener("keydown", (event) => {
     if (event.key === "Enter") speak();
   });
-  // 会诊收束 → Day 1 夜 · 书房（调查幕）
+  // 会诊收束 → Day 1 夜 · 书房（调查幕）。把当前 URL 里的状态原样带过去，
+  // 否则从书房返回会诊后再前进，证据就清零了。
   endingButton.addEventListener("click", () => {
-    window.location.href = encodeURI("../day 1书房/study.html");
+    const uv = window.UVState;
+    let out = null;
+    try {
+      const m = window.location.hash.match(/^#\?(.*)$/);
+      const qs = window.location.search || (m ? "?" + m[1] : "");
+      out = uv ? uv.decode(qs) : null;
+    } catch (err) { out = null; }
+    if (!out) out = { found: [], testimony: "none", from: "consultation" };
+    out.from = "consultation";
+    const url = (uv && uv.toUrl) ? uv.toUrl("../day 1书房/study.html", out)
+                                 : encodeURI("../day 1书房/study.html");
+    window.location.href = url;
   });
 
   render();

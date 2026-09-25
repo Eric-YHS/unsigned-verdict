@@ -1,0 +1,452 @@
+/* Day 2 · 夜 · 阁楼 —— 样式
+ * 从书房幕（day 1书房/study.css）整份复制：版式/热点/抽屉/文书卡全同一套。
+ * 本幕只动三处：
+ *  ① 取景补偿：底图 1536×879，主物证「日记纸堆」在画面最底部，
+ *     object-position 压到 90% 让底部露出（顶上裁掉的是屋梁，无内容）。
+ *  ② 底图本来就暗，brightness 提到 .92，避免连热点都看不清。
+ *  ③ 日记三页文书卡的「字迹渐变」（温和→动摇→狂乱），本幕唯一新增交互。
+ */
+
+.attic-screen {
+  --bar-height: 30%;
+  --ink-panel: #121211;
+  --line: rgba(224, 209, 187, .12);
+  --label: #bb8564;
+  --accent: #cf9a63;
+  --speaker: #e6cba4;
+  --rust: #8f2e19;
+  position: relative;
+  width: min(100vw, calc(100svh * 16 / 9));
+  height: min(100svh, calc(100vw * 9 / 16));
+  margin: auto;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #171614;
+}
+
+/* ── 舞台 ───────────────────────────────────────────── */
+.attic-stage { position: absolute; inset: 0 0 var(--bar-height); overflow: hidden; }
+/* 与书房同一套调色滤镜；object-position 压到 90% 让底部纸堆（主物证）露出，
+   顶上裁掉的是屋梁，无内容损失 */
+.scene-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 90%; pointer-events: none; user-select: none; filter: brightness(.92) saturate(.9) contrast(1.05); }
+
+/* styles.css 里 .character-emphasis 默认 inset:0 + opacity:0，本幕复位成立绘 */
+.character-emphasis.emphasis-bertha {
+  position: absolute; inset: auto; z-index: 1; opacity: 1;
+  left: 31%; bottom: -1.5%; width: 15.5%; height: auto;
+  transform: translateX(-50%) scaleX(-1);
+  filter: brightness(.62) contrast(1.1) saturate(.86) sepia(.18)
+          drop-shadow(0 0 26px rgba(255, 168, 84, .16))
+          drop-shadow(3px 0 12px rgba(255, 190, 120, .12));
+  pointer-events: none; user-select: none;
+}
+
+.attic-screen::after {
+  content: ""; position: absolute; z-index: 3; inset: 0 0 var(--bar-height);
+  background:
+    radial-gradient(120% 88% at 62% 46%, rgba(0, 0, 0, 0) 34%, rgba(9, 8, 6, .52) 100%),
+    linear-gradient(0deg, rgba(10, 9, 7, .62) 0%, rgba(10, 9, 7, 0) 46%);
+  pointer-events: none;
+}
+
+.attic-heading { position: absolute; z-index: 6; top: 3.6%; left: 4.2%; pointer-events: none; text-shadow: 0 1px 8px #14120f; }
+.attic-heading .eyebrow { margin: 0 0 5px; color: #d3c3ad; font-size: clamp(9px, .78cqw, 12px); letter-spacing: .12em; }
+.attic-situation { margin: 0; color: #f2e9dc; font-size: clamp(12px, 1.05cqw, 16px); letter-spacing: .04em; }
+
+/* ── 热点 ───────────────────────────────────────────── */
+.hotspot {
+  position: absolute; z-index: 4; left: var(--x); top: var(--y);
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 9px;
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  color: #f0e2cd; font: inherit; font-size: clamp(9px, .82cqw, 12px); letter-spacing: .08em;
+  text-shadow: 0 1px 6px #000;
+}
+.hotspot i { position: relative; display: block; width: 13px; height: 13px; border: 1px solid rgba(240, 214, 172, .72); border-radius: 50%; background: rgba(20, 16, 12, .42); transition: box-shadow 180ms ease, border-color 180ms ease; }
+.hotspot i::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #e8bf85; opacity: .58; transition: opacity 180ms ease; }
+.hotspot b { font-weight: 400; opacity: .84; }
+.hotspot:hover i, .hotspot:focus-visible i { border-color: #ffdcae; box-shadow: 0 0 0 5px rgba(255, 205, 140, .14); }
+.hotspot:hover i::after, .hotspot:focus-visible i::after { opacity: 1; background: #ffd9a4; }
+.hotspot.is-active i { border-color: #ffdcae; box-shadow: 0 0 0 5px rgba(255, 205, 140, .14); }
+.hotspot.is-active i::after { opacity: 1; background: #ffd9a4; }
+.hotspot.is-active b { opacity: 1; color: #fdf1de; }
+.hotspot:focus-visible { outline: 1px solid #dec097; outline-offset: 3px; }
+.hotspot.is-done i { border-color: rgba(190, 160, 120, .4); background: rgba(20, 16, 12, .6); }
+.hotspot.is-done i::after { background: #8e7f6c; opacity: .5; }
+.hotspot.is-done b { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; }
+/* 观察热点「已查看」：比 collected 更轻——只暗化，不划线，表示看见但拿不走 */
+.hotspot.is-seen i { border-color: rgba(190, 160, 120, .5); background: rgba(20, 16, 12, .55); }
+.hotspot.is-seen i::after { background: #b09a78; opacity: .42; }
+.hotspot.is-seen b { opacity: .62; }
+
+/* ── 右上角操作区 ───────────────────────────────────── */
+.attic-topright { position: absolute; z-index: 7; top: 3.6%; right: 4.2%; display: flex; align-items: center; gap: 16px; }
+.back-button { position: static; }
+.notes-button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border: 1px solid rgba(224, 209, 187, .26); background: rgba(15, 14, 13, .68);
+  color: rgba(248, 241, 230, .86); cursor: pointer;
+  font-size: clamp(9px, .8cqw, 12px); letter-spacing: .06em;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.notes-button:hover { background: rgba(240, 232, 218, .12); border-color: rgba(224, 209, 187, .46); }
+.notes-button kbd { font-family: "DM Mono", monospace; font-size: .82em; color: #9c8d78; }
+.notes-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--rust); opacity: 0; }
+.notes-button.has-new .notes-dot { opacity: 1; animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* ── 证据本抽屉（只提示本幕要找什么，不显示原文） ───── */
+.evidence-drawer { position: absolute; z-index: 6; top: 12.5%; right: 2.2%; display: flex; align-items: flex-start; }
+.drawer-tab {
+  order: 2; writing-mode: vertical-rl; padding: 10px 6px;
+  border: 1px solid rgba(224, 209, 187, .14); border-left: 0; background: rgba(15, 14, 13, .72);
+  color: #ded7cb; cursor: pointer; font: inherit;
+  font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em;
+  transition: background 160ms ease;
+}
+.drawer-tab:hover { background: rgba(240, 232, 218, .12); }
+.drawer-body {
+  order: 1; width: clamp(180px, 13cqw, 212px); padding: 13px 14px 11px;
+  background: rgba(15, 14, 13, .72); border: 1px solid rgba(224, 209, 187, .14);
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(.22, .68, .35, 1);
+}
+.evidence-drawer.is-collapsed .drawer-body { opacity: 0; transform: translateX(14px); pointer-events: none; }
+.rail-title { margin: 0 0 3px; color: var(--label); font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+.rail-sub { margin: 0 0 9px; color: #7d7264; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .08em; }
+.drawer-body ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.drawer-body li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; gap: 2px 7px; }
+/* 一件证据都还没有：整行横排一句话（不覆盖 display 会被 22px 编号列挤成竖条，见 study.css 同款注释） */
+.drawer-body li.drawer-empty {
+  display: block; padding: 2px 0 0;
+  color: #6f665c; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .06em; line-height: 1.6;
+}
+.drawer-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); }
+.drawer-name { color: #ded7cb; font-size: clamp(9px, .8cqw, 12px); line-height: 1.5; }
+.drawer-state { grid-column: 2; color: #7d7264; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
+.drawer-body li.is-found .drawer-name { color: #f0dcbf; }
+.drawer-body li.is-found .drawer-state { color: var(--accent); }
+.drawer-body li.is-found .drawer-slot { color: var(--accent); }
+/* 物证在手、还缺那句证词（仆人的口供 / 医生的承认）——琥珀：
+   对应「物证 ✓ · 缺仆人证词」「物证 ✓ · 缺医生证词」（判据在 shared/uv-book.js）*/
+.drawer-body li.is-pending .drawer-name { color: #f0dcbf; }
+.drawer-body li.is-pending .drawer-slot,
+.drawer-body li.is-pending .drawer-state { color: var(--accent); }
+/* 物证 + 证词齐备——金 + 绿。本幕样式表只定义了 --accent，绿写死同全局色值 */
+.drawer-body li.is-settled .drawer-name { color: #f0dcbf; }
+.drawer-body li.is-settled .drawer-slot { color: var(--accent); }
+.drawer-body li.is-settled .drawer-state { color: #9ccf8b; }
+/* 入袋时抽屉自己推开一下，然后收回——收件这个动作要有重量 */
+.evidence-drawer.is-flashing .drawer-body { animation: drawer-nudge 2s ease; }
+@keyframes drawer-nudge {
+  0% { transform: translateX(0); } 12% { transform: translateX(-40px); }
+  76% { transform: translateX(-40px); } 100% { transform: translateX(0); }
+}
+
+/* ── 底部调查栏 ─────────────────────────────────────── */
+.investigate-bar {
+  position: absolute; z-index: 4; right: 0; bottom: 0; left: 0;
+  display: flex; flex-direction: column; gap: 9px;
+  height: var(--bar-height);
+  padding: clamp(11px, 2cqw, 22px) clamp(20px, 5cqw, 76px) clamp(12px, 2.2cqw, 24px);
+  background: var(--ink-panel); border-top: 1px solid var(--line);
+}
+.bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.target { color: var(--speaker); font-size: clamp(12px, 1.15cqw, 16px); font-weight: 500; letter-spacing: .06em; }
+.gain { color: var(--accent); font-size: clamp(9px, .78cqw, 11px); letter-spacing: .06em; }
+.observe { margin: 0; flex: 1; color: #e6e2da; font-size: clamp(13px, 1.1cqw, 17px); line-height: 1.78; }
+.monologue { margin: 0; color: rgba(232, 224, 208, .66); font-size: clamp(11px, .95cqw, 14px); font-style: italic; line-height: 1.7; }
+.bar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 32px; }
+.primary-button.is-small, .ghost-button { border-radius: 0; cursor: pointer; font-size: clamp(11px, .95cqw, 14px); padding: 8px 16px; transition: background 160ms ease, transform 160ms ease; }
+.primary-button.is-small { margin: 0; min-width: 0; border: 1px solid rgba(112, 78, 52, .48); background: rgba(241, 228, 201, .88); color: #29251f; }
+.primary-button.is-small:hover { background: #d2ad81; transform: translateY(-2px); }
+.ghost-button { border: 1px dashed rgba(240, 232, 218, .32); background: transparent; color: rgba(240, 232, 218, .76); }
+.ghost-button:hover { background: rgba(240, 232, 218, .1); }
+.bar-note { margin: 0; color: rgba(232, 224, 208, .58); font-size: clamp(10px, .85cqw, 12px); letter-spacing: .04em; }
+
+/* ── 全屏笔记面板 ───────────────────────────────────── */
+.notes-panel {
+  position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #16150f 0%, #121110 100%);
+  border: 1px solid rgba(224, 209, 187, .1);
+  container-type: inline-size;
+}
+.notes-panel[hidden] { display: none !important; }
+.notes-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(16px, 2.6cqw, 34px) clamp(22px, 4.4cqw, 62px) clamp(12px, 1.6cqw, 20px); border-bottom: 1px solid rgba(224, 209, 187, .12); }
+.notes-head .eyebrow { margin: 0 0 6px; color: #9c8d78; font-size: clamp(8px, .72cqw, 11px); }
+.notes-head h2 { margin: 0; color: #f2e9dc; font-size: clamp(17px, 1.9cqw, 27px); font-weight: 500; letter-spacing: .06em; }
+.notes-close { padding: 7px 13px; border: 1px solid rgba(224, 209, 187, .26); background: transparent; color: rgba(248, 241, 230, .8); cursor: pointer; font: inherit; font-size: clamp(9px, .8cqw, 12px); flex-shrink: 0; }
+.notes-close:hover { background: rgba(240, 232, 218, .1); }
+
+.notes-body { flex: 1; display: grid; grid-template-columns: 30% 1fr; min-height: 0; }
+.notes-index { padding: clamp(14px, 2cqw, 26px) 0 clamp(14px, 2cqw, 26px) clamp(22px, 4.4cqw, 62px); border-right: 1px solid rgba(224, 209, 187, .1); overflow-y: auto; }
+.index-title { margin: 0 0 12px; color: #9c8d78; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+.notes-index ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.index-item { display: grid; grid-template-columns: 26px 1fr; align-items: baseline; gap: 2px 8px; width: 100%; padding: 10px 12px 10px 8px; border: 0; border-left: 2px solid transparent; background: transparent; color: #ded7cb; cursor: pointer; font: inherit; text-align: left; transition: background 160ms ease, border-color 160ms ease; }
+.index-item:hover { background: rgba(240, 232, 218, .06); }
+.index-item.is-active { background: rgba(240, 232, 218, .08); border-left-color: var(--accent); }
+.index-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); }
+.index-item.is-active .index-slot { color: var(--accent); }
+.index-name { font-size: clamp(11px, 1cqw, 14px); line-height: 1.5; }
+.index-count { grid-column: 2; color: #7d7264; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
+.index-item.is-active .index-count { color: #a89880; }
+
+.notes-detail { padding: clamp(14px, 2cqw, 26px) clamp(22px, 4.4cqw, 62px); overflow-y: auto; }
+.detail-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.detail-slot { color: var(--label); font-family: "DM Mono", monospace; font-size: clamp(9px, .75cqw, 11px); letter-spacing: .12em; }
+.detail-title { margin: 0; color: #f2e9dc; font-size: clamp(14px, 1.4cqw, 20px); font-weight: 500; letter-spacing: .05em; }
+.detail-empty { margin: clamp(18px, 3cqh, 40px) 0; color: #8e8375; font-size: clamp(11px, .95cqw, 14px); letter-spacing: .04em; }
+
+.lead { margin-top: clamp(14px, 2.2cqw, 26px); }
+.lead-name { display: flex; align-items: baseline; gap: 10px; margin: 0 0 3px; color: var(--speaker); font-size: clamp(12px, 1.05cqw, 15px); letter-spacing: .04em; }
+.lead-found { margin: 0 0 10px; color: #8e8375; font-size: clamp(9px, .78cqw, 11px); letter-spacing: .04em; }
+
+/* 文书卡：摊开的纸 */
+.doc {
+  --tear: polygon(0% 0%, 100% 0%, 100% 95.2%, 100.00% 96.27%, 98.53% 95.85%, 97.06% 96.56%, 95.59% 96.83%, 94.12% 96.37%, 92.65% 94.11%, 91.18% 96.39%, 89.71% 96.36%, 88.24% 96.75%, 86.76% 95.62%, 85.29% 95.86%, 83.82% 97.30%, 82.35% 94.72%, 80.88% 94.43%, 79.41% 94.43%, 77.94% 94.77%, 76.47% 94.26%, 75.00% 94.73%, 73.53% 95.00%, 72.06% 94.71%, 70.59% 95.73%, 69.12% 95.73%, 67.65% 93.38%, 66.18% 95.94%, 64.71% 95.81%, 63.24% 95.21%, 61.76% 95.94%, 60.29% 95.02%, 58.82% 95.25%, 57.35% 94.75%, 55.88% 94.35%, 54.41% 94.22%, 52.94% 93.91%, 51.47% 94.61%, 50.00% 95.96%, 48.53% 94.06%, 47.06% 94.65%, 45.59% 94.88%, 44.12% 94.96%, 42.65% 92.75%, 41.18% 95.08%, 39.71% 96.17%, 38.24% 95.59%, 36.76% 95.67%, 35.29% 96.47%, 33.82% 96.80%, 32.35% 95.95%, 30.88% 96.35%, 29.41% 96.00%, 27.94% 96.19%, 26.47% 96.20%, 25.00% 95.70%, 23.53% 95.30%, 22.06% 95.31%, 20.59% 94.76%, 19.12% 94.98%, 17.65% 92.70%, 16.18% 97.32%, 14.71% 95.17%, 13.24% 96.19%, 11.76% 95.58%, 10.29% 96.54%, 8.82% 96.74%, 7.35% 96.46%, 5.88% 96.00%, 4.41% 96.19%, 2.94% 96.08%, 1.47% 95.56%, 0.00% 96.01%, 0% 95.2%);
+  max-width: min(760px, 100%);
+}
+/* 父层给撕口打光：drop-shadow 会沿着 clip-path 的锯齿边走，撕痕就有了纤维高光 */
+.doc-tear { filter: drop-shadow(0 1.5px 0 rgba(255, 248, 232, .26)) drop-shadow(0 12px 20px rgba(0, 0, 0, .55)); }
+.doc-sheet {
+  position: relative; padding: clamp(20px, 2.8cqw, 34px) clamp(22px, 3.2cqw, 40px) clamp(28px, 3.6cqw, 48px);
+  background:
+    radial-gradient(130% 100% at 18% 6%, rgba(255, 253, 244, .55), rgba(255, 253, 244, 0) 55%),
+    repeating-linear-gradient(91deg, rgba(120, 96, 62, .045) 0 2px, rgba(120, 96, 62, 0) 2px 5px),
+    repeating-linear-gradient(2deg, rgba(90, 70, 44, .035) 0 3px, rgba(90, 70, 44, 0) 3px 7px),
+    linear-gradient(168deg, #ddcfb4 0%, #d0c2a5 48%, #c1b291 100%);
+  box-shadow: inset 0 0 46px rgba(120, 96, 62, .3), inset 0 0 0 1px rgba(255, 250, 238, .35);
+}
+/* 做旧暗角：四边压深，像摊开已久的纸 */
+.doc-sheet::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(140% 120% at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(96, 74, 46, .22) 100%);
+  mix-blend-mode: multiply;
+}
+.doc.is-torn .doc-sheet { clip-path: var(--tear); }
+/* 婚约（非撕口件）：落款下方多留一段，让火漆印压在空白处而不遮字 */
+.doc:not(.is-torn) .doc-sheet { padding-bottom: clamp(60px, 7.4cqw, 92px); }
+/* 撕口附近的纸纤维压深 */
+.doc.is-torn .doc-sheet::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px;
+  background: linear-gradient(to top, rgba(122, 98, 62, .42), rgba(122, 98, 62, 0));
+}
+.doc-title { margin: 0 0 2px; color: #3a3227; font-size: clamp(11px, .92cqw, 13px); font-weight: 600; letter-spacing: .1em; }
+.doc-meta { margin: 0 0 clamp(12px, 1.6cqw, 18px); color: #6d614c; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .1em; }
+.doc-body { color: #332c22; font-size: clamp(11px, .92cqw, 14px); line-height: 2.05; }
+.doc-body p { margin: 0 0 7px; text-indent: 0; }
+.doc-body p.is-salute { margin-bottom: 12px; }
+.doc-sign { margin: clamp(16px, 2.2cqw, 26px) 0 0; text-align: right; color: #554a38; font-size: clamp(10px, .82cqw, 12px); letter-spacing: .06em; }
+
+/* 被红笔圈住的字 —— 两道手绘感的椭圆 */
+.mark-circled { position: relative; font-style: normal; color: #2f2519; }
+.mark-circled::before, .mark-circled::after {
+  content: ""; position: absolute; border-radius: 52% 46% 55% 44% / 60% 58% 42% 40%;
+  pointer-events: none;
+}
+.mark-circled::before { left: -11px; right: -11px; top: -7px; bottom: -9px; border: 2px solid rgba(150, 42, 24, .92); transform: rotate(-3deg); }
+.mark-circled::after { left: -6px; right: -8px; top: -2px; bottom: -5px; border: 1.4px solid rgba(150, 42, 24, .6); transform: rotate(2.5deg); }
+
+/* 婚约落款处的火漆印 */
+.wax-seal {
+  position: absolute; right: clamp(14px, 2.4cqw, 30px); bottom: clamp(10px, 1.8cqw, 22px);
+  width: clamp(40px, 5cqw, 64px); height: clamp(40px, 5cqw, 64px);
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(120% 120% at 35% 30%, #b5391f 0%, #8f2e19 55%, #6f2113 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4), inset 0 0 12px rgba(0, 0, 0, .35), inset 2px 2px 6px rgba(255, 180, 150, .3);
+  color: #f3d9c8; font-family: "Noto Serif SC", serif; font-size: clamp(18px, 2.4cqw, 30px); font-weight: 700;
+  transform: rotate(-8deg);
+}
+.wax-seal::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 220, 200, .35);
+}
+
+/* 可信度 */
+.credit { margin-top: clamp(14px, 2cqw, 24px); padding: clamp(11px, 1.5cqw, 17px) clamp(13px, 1.8cqw, 20px); border: 1px solid rgba(143, 46, 25, .34); background: rgba(143, 46, 25, .09); max-width: min(760px, 100%); }
+.credit-label { margin: 0 0 6px; color: #cf6a4a; font-family: "DM Mono", monospace; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .14em; text-transform: uppercase; }
+.credit-state { margin: 0 0 7px; color: #f0c9b8; font-size: clamp(12px, 1.05cqw, 15px); letter-spacing: .05em; }
+.credit-note { margin: 0; color: rgba(238, 226, 216, .74); font-size: clamp(10px, .85cqw, 13px); line-height: 1.8; }
+
+/* 她的疑问 */
+.doubt { margin-top: clamp(16px, 2.4cqw, 30px); padding-top: clamp(11px, 1.5cqw, 17px); border-top: 1px solid rgba(224, 209, 187, .12); max-width: min(760px, 100%); }
+.doubt-label { margin: 0 0 6px; color: #9c8d78; font-family: "DM Mono", monospace; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .14em; text-transform: uppercase; }
+.doubt-text { margin: 0; color: rgba(232, 224, 208, .8); font-size: clamp(11px, .95cqw, 14px); font-style: italic; line-height: 1.85; }
+
+.notes-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: clamp(10px, 1.4cqw, 16px) clamp(22px, 4.4cqw, 62px); border-top: 1px solid rgba(224, 209, 187, .12); color: #8e8375; font-family: "DM Mono", monospace; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .1em; }
+
+/* ── 提示条 ─────────────────────────────────────────── */
+.scene-note {
+  position: absolute; z-index: 12; right: 4.4%; bottom: calc(var(--bar-height) + 18px);
+  margin: 0; padding: 8px 12px; max-width: 300px;
+  color: #faeee0; background: rgba(104, 38, 22, .94); font-size: clamp(10px, .85cqw, 13px);
+  opacity: 0; transform: translateY(4px); transition: opacity 180ms ease, transform 180ms ease; pointer-events: none;
+}
+.scene-note.is-visible { opacity: 1; transform: translateY(0); }
+
+/* ── 物证卡模态层 ─────────────────────────────────── */
+.doc-modal {
+  position: absolute; z-index: 30; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: clamp(20px, 4cqw, 56px);
+}
+.doc-modal[hidden] { display: none !important; }
+.doc-modal-backdrop { position: absolute; inset: 0; background: rgba(8, 7, 6, .74); backdrop-filter: blur(2px); }
+.doc-modal-card { position: relative; z-index: 1; width: min(820px, 94%); max-height: 88%; display: flex; flex-direction: column; gap: clamp(10px, 1.6cqw, 18px); }
+.doc-modal.is-open .doc-modal-card { animation: doc-pop .34s cubic-bezier(.22, .68, .35, 1); }
+@keyframes doc-pop { 0% { opacity: 0; transform: translateY(14px) scale(.97); } 100% { opacity: 1; transform: none; } }
+.doc-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.doc-modal-label { color: var(--speaker); font-size: clamp(12px, 1.1cqw, 16px); letter-spacing: .06em; }
+.doc-modal-close { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid rgba(224, 209, 187, .26); background: transparent; color: rgba(248, 241, 230, .8); cursor: pointer; font: inherit; font-size: 14px; line-height: 1; }
+.doc-modal-close:hover { background: rgba(240, 232, 218, .1); }
+.doc-modal-stage { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 4px; }
+.doc-modal .doc { margin: 0 auto; transform: rotate(-.5deg); }
+.doc-modal .doc-sheet { box-shadow: inset 0 0 46px rgba(120, 96, 62, .3), 0 26px 60px rgba(0, 0, 0, .6), 0 2px 0 rgba(255, 250, 238, .25); }
+.doc-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 760px), (max-height: 650px) {
+  .attic-screen { --bar-height: 38%; }
+  .attic-heading { top: 10px; left: 20px; }
+  .attic-situation { font-size: 11px; }
+  .attic-topright { top: 10px; right: 18px; gap: 10px; }
+  .evidence-drawer { top: 52px; right: 14px; }
+  .drawer-body { width: 150px; padding: 8px 9px; }
+  .investigate-bar { padding: 9px 20px 11px; gap: 6px; }
+  .observe { font-size: 11px; line-height: 1.6; }
+  .monologue { font-size: 10px; }
+  .notes-body { grid-template-columns: 34% 1fr; }
+  .scene-note { right: 18px; bottom: calc(var(--bar-height) + 10px); font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-body, .evidence-drawer.is-flashing .drawer-body, .notes-button.has-new .notes-dot { animation: none; transition: none; }
+}
+
+/* 抽屉里的「详情 ›」入口：斜体 + 下划线，点开全屏笔记面板（与走廊同款） */
+.drawer-detail-link {
+  margin-top: 10px; align-self: flex-start; padding: 0;
+  background: none; border: 0; cursor: pointer; font: inherit; font-style: italic;
+  color: var(--accent); font-size: clamp(10px, .84cqw, 13px); letter-spacing: .05em;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(207, 154, 99, .5);
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.drawer-detail-link:hover { color: #f0dcbf; text-decoration-color: rgba(240, 220, 191, .85); }
+
+/* ── 日记三页文书卡：字迹渐变（本幕唯一新增交互） ────────────
+   同一张日记在 doc-modal / notes-panel 里摊成三页，
+   mood = calm → uneasy → frantic，字迹从工整到狂乱：
+   纸更旧、墨更黑、行更斜——「像真的疯了一样」的视觉证据，
+   但页内细节（钉死的窗、从外上锁的门）才是被关疯的线索。 */
+.doc-pages { display: flex; flex-direction: column; gap: clamp(12px, 1.8cqw, 22px); max-width: min(760px, 100%); }
+.doc-page { margin: 0; }
+.doc-page .doc { margin: 0 auto; max-width: 100%; }
+.doc-sheet.is-calm .doc-body { color: #38301f; letter-spacing: .01em; }
+.doc-sheet.is-uneasy { transform: rotate(.5deg); }
+.doc-sheet.is-uneasy .doc-body { font-style: italic; color: #2e2416; letter-spacing: .02em; }
+.doc-sheet.is-frantic { transform: rotate(-1.4deg); background:
+    radial-gradient(130% 100% at 18% 6%, rgba(255, 251, 236, .4), rgba(255, 251, 236, 0) 55%),
+    linear-gradient(168deg, #cdbb97 0%, #bcab83 52%, #a9976e 100%); }
+.doc-sheet.is-frantic .doc-body { font-style: italic; font-weight: 500; color: #211709; letter-spacing: .05em; text-shadow: 0 0 1px rgba(33, 23, 9, .6); }
+.doc-sheet.is-frantic .doc-title, .doc-sheet.is-frantic .doc-meta { color: #40311c; }
+/* 狂乱页的墨痕：右上角一道拖出去的墨线（::after 已被撕口占用，用标题层挂） */
+.doc-page .doc.is-frantic-page .doc-tear { filter: drop-shadow(0 1.5px 0 rgba(255, 248, 232, .2)) drop-shadow(0 12px 20px rgba(0, 0, 0, .6)); }
+
+/* 圈旁那个红色感叹号（医生的笔记 · 遗传性疯癫）——与 day2 会诊 consult.css 同款 */
+.mark-bang {
+  position: absolute; right: -20px; top: -18px;
+  color: #a8231a; font-family: "DM Mono", monospace;
+  font-size: 1.5em; font-weight: 700; font-style: normal;
+  transform: rotate(11deg);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   本幕覆盖层（**永远最后**，只放花园这一夜独有的东西）
+   garden.css = day2晚上/attic.css 的完整副本 + 下面这几条。
+   为什么要副本而不是直接 link：夜幕两幕（attic/corridor）的框架表
+   把抽屉、文书卡、笔记面板都装在一个文件里，跨目录 link 会让阁楼
+   以后的改动顺带改到花园。副本 + 本幕覆盖，与书房/阁楼的既有做法一致。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 夜花园底图：本身是夜景、月亮是主光源，比阁楼那张亮，
+   所以滤镜只压一点饱和做旧，不再额外压亮度；
+   object-position 取 65%：让前景的碎石路与右侧石柱上的信箱留在可见带里。 */
+.scene-art {
+  object-position: center 65%;
+  filter: brightness(.96) saturate(.88) contrast(1.04);
+}
+
+/* ── 多页文书（.doc-pages）的排版压缩 ────────────────────────────────
+   信箱里那两封信是**两封独立的信**，一上一下摊在同一张卡里。
+   默认的 .doc-sheet 行高 2.05 + 底部给火漆印留的 92px，两份叠起来会超过
+   一屏（实测 745px > 可见 558px），第二封要被卷到下面去。
+   这里只压 .doc-pages 这一组（单页文书卡完全不受影响）：
+   · 正文行高 2.05 → 1.88，段距 7 → 5，抬头/落款边距各收一点；
+   · **没有火漆印的那一页**不必为印章留白（.has-seal 由引擎按 doc.seal 打上），
+     印章页仍保留原留白，印不会压到字。
+   信封式的「收信人抬头 / 日期落款」全部保留，只动间距，不动文字。 */
+.doc-pages .doc-sheet { padding-top: clamp(18px, 2.2cqw, 26px); }
+.doc-pages .doc-body { line-height: 1.88; }
+.doc-pages .doc-body p { margin-bottom: 5px; }
+.doc-pages .doc-body p.is-salute { margin-bottom: 9px; }
+.doc-pages .doc-meta { margin-bottom: 10px; }
+.doc-pages .doc-sign { margin-top: 14px; }
+.doc-pages .doc:not(.has-seal):not(.is-torn) .doc-sheet { padding-bottom: clamp(22px, 2.6cqw, 34px); }
+
+/* 再收一档：还差约 40px 才一屏装完，从「页间距 / 卡内间距 / 印章占位」三处挤：
+   印章本身收小一圈（56px，仍看得清 R 字），它占的底部留白随之从 92 → 70。 */
+.doc-modal-card { gap: clamp(8px, 1.1cqw, 12px); }
+.doc-pages { gap: clamp(10px, 1.2cqw, 16px); }
+.doc-pages .wax-seal {
+  width: clamp(34px, 4.4cqw, 56px); height: clamp(34px, 4.4cqw, 56px);
+  right: clamp(12px, 1.8cqw, 22px); bottom: clamp(8px, 1.2cqw, 14px);
+  font-size: clamp(15px, 2cqw, 26px);
+}
+.doc-pages .doc.has-seal:not(.is-torn) .doc-sheet { padding-bottom: clamp(46px, 5.4cqw, 70px); }
+
+/* 再收一档：还差约 40px 才一屏装完，从「页间距 / 卡内间距 / 印章占位」三处挤：
+   印章本身收小一圈（56px，仍看得清 R 字），它占的底部留白随之从 92 → 70。 */
+.doc-modal-card { gap: clamp(8px, 1.1cqw, 12px); }
+.doc-pages { gap: clamp(10px, 1.2cqw, 16px); }
+.doc-pages .wax-seal {
+  width: clamp(34px, 4.4cqw, 56px); height: clamp(34px, 4.4cqw, 56px);
+  right: clamp(12px, 1.8cqw, 22px); bottom: clamp(8px, 1.2cqw, 14px);
+  font-size: clamp(15px, 2cqw, 26px);
+}
+.doc-pages .doc.has-seal:not(.is-torn) .doc-sheet { padding-bottom: clamp(46px, 5.4cqw, 70px); }
+
+/* 最后一档：页间距/卡内间距已收到底，再把每页的顶部留白收 6px（两页共省 12px），
+   让两封信稳稳落在可见区内、不出现半封信用滚动条找的情况。 */
+.doc-pages .doc-sheet { padding-top: clamp(14px, 1.8cqw, 20px); }
+
+/* 最后一档：页间距/卡内间距已收到底，再把每页的顶部留白收 6px（两页共省 12px），
+   让两封信稳稳落在可见区内、不出现半封信用滚动条找的情况。 */
+.doc-pages .doc-sheet { padding-top: clamp(14px, 1.8cqw, 20px); }
+/* 收尾 2px：落款上边距 14 → 10（两页共省 8px），留出安全余量。 */
+.doc-pages .doc-sign { margin-top: 10px; }
+/* 收尾 2px：落款上边距 14 → 10（两页共省 8px），留出安全余量。 */
+.doc-pages .doc-sign { margin-top: 10px; }
+
+/* 两封信写成「老同学的日常寒暄」之后正文比原来长，88% 的卡高不够两封一屏读完；
+   卡高上限放到 92%（只在本幕的两张表里改，阁楼/走廊不受影响）。 */
+.doc-modal-card { max-height: 92%; }
+
+/* 两封信写成「老同学的日常寒暄」之后正文比原来长，88% 的卡高不够两封一屏读完；
+   卡高上限放到 92%（只在本幕的两张表里改，阁楼/走廊不受影响）。 */
+.doc-modal-card { max-height: 92%; }
+
+/* 文书卡的上下留白收窄：两封「老同学寒暄」的信排起来比一张单页文书长得多，
+   56px 的上下留白白白吃掉 112px。只收上下（左右不变），把高度让给信本身。 */
+.doc-modal { padding: clamp(16px, 2.2cqw, 34px) clamp(20px, 4cqw, 56px); }
+
+/* 文书卡的上下留白收窄：两封「老同学寒暄」的信排起来比一张单页文书长得多，
+   56px 的上下留白白白吃掉 112px。只收上下（左右不变），把高度让给信本身。 */
+.doc-modal { padding: clamp(16px, 2.2cqw, 34px) clamp(20px, 4cqw, 56px); }
+/* 再压 2px 余量：行高 1.88 → 1.85，彻底消掉那 2px 的滚动条。 */
+.doc-pages .doc-body { line-height: 1.85; }
+/* 再压 2px 余量：行高 1.88 → 1.85，彻底消掉那 2px 的滚动条。 */
+.doc-pages .doc-body { line-height: 1.85; }
+/* 抬头下边距 10 → 8（两封共省 4px），把最后一处像素级余量留足。 */
+.doc-pages .doc-meta { margin-bottom: 8px; }
+/* 抬头下边距 10 → 8（两封共省 4px），把最后一处像素级余量留足。 */
+.doc-pages .doc-meta { margin-bottom: 8px; }

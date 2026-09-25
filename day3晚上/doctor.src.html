@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 第三天 · 夜 · 花园（密谈）</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./doctor.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="q-screen" id="q-screen">
+      <!-- data-speaker 由引擎每拍改写：doctor / rochester / bertha / none
+           （说话人只由对话栏署名 + 这一点提示，人物明暗恒定，不是"非说话方压暗"） -->
+      <div class="q-stage" id="q-stage" data-speaker="none">
+        <img class="scene-art" src="../assets/day3-garden-scene-source.png" alt="" aria-hidden="true" />
+        <!-- Bertha 在紫杉影子里等 Rochester 走：初登场是隐藏的（is-away） -->
+        <img class="character-emphasis emphasis-bertha is-away" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-aligned.png" alt="" aria-hidden="true" />
+        <div class="grain" aria-hidden="true"></div>
+        <div class="vignette" aria-hidden="true"></div>
+      </div>
+
+      <header class="q-heading">
+        <p class="eyebrow">第三天 · 夜 · 花园</p>
+        <p class="q-situation" id="q-situation">信在怀里发烫。灯下有两个人影，朝这边来了。</p>
+      </header>
+
+      <div class="q-topright">
+        <a class="back-button" id="back-button" href="./garden.html">← 返回花园</a>
+      </div>
+
+      <!-- 证据本：默认折起成竖排页签；展开是摘要，点「详情」开大面板 -->
+      <aside class="evidence-drawer is-collapsed" id="drawer">
+        <button class="drawer-tab" id="drawer-tab" type="button" aria-expanded="false" aria-controls="drawer-list">证据本</button>
+        <div class="drawer-body">
+          <p class="rail-title">证据本</p>
+          <p class="rail-sub" id="rail-sub">今夜要问的 · 他的中立</p>
+          <ul id="drawer-list"></ul>
+          <button class="drawer-detail-link" id="detail-link" type="button">详情 ›</button>
+        </div>
+      </aside>
+
+      <p class="scene-note" id="scene-note" role="status"></p>
+
+      <!-- 底部对话栏（结构与早上会诊 / 前两夜一致：署名 + 正文 + 操作区）-->
+      <section class="dialogue-bar" id="dialogue-bar" aria-live="polite">
+        <div class="dialogue-head">
+          <span class="speaker" id="speaker"></span>
+        </div>
+        <p class="dialogue-text" id="dialogue-text"></p>
+        <div class="dialogue-actions">
+          <div class="player-turn" id="player-turn" hidden>
+            <p class="player-prompt" id="player-prompt"></p>
+            <form class="player-input-row" id="say-form">
+              <input id="say-input" type="text" maxlength="120" placeholder="对医生说……" autocomplete="off" />
+              <button class="speak-button" id="say-send" type="submit">说出</button>
+              <button class="ending-button" id="leave-button" type="button">回房去</button>
+            </form>
+          </div>
+          <button class="continue-button" id="continue-button" type="button">继续 <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="bar-note" id="bar-note"></p>
+      </section>
+
+      <!-- 笔记面板 -->
+      <section class="notes-panel" id="notes-panel" hidden aria-label="我的证据">
+        <header class="notes-head">
+          <div>
+            <p class="eyebrow">我的证据 · 第三天夜</p>
+            <h2>你手里有什么</h2>
+          </div>
+          <button class="notes-close" id="notes-close" type="button">合上证据 · Tab</button>
+        </header>
+        <div class="notes-body">
+          <nav class="notes-index">
+            <p class="index-title">取证方向</p>
+            <ul id="notes-index"></ul>
+          </nav>
+          <div class="notes-detail" id="notes-detail"></div>
+        </div>
+        <footer class="notes-foot">
+          <span id="foot-count">合计在册 · 0 件凭据</span>
+          <span id="foot-credit">可信 · 0 件</span>
+        </footer>
+      </section>
+    </section>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <script src="../shared/uv-book.js"></script>
+  <script src="./doctor-data.js"></script>
+  <script src="./doctor.js"></script>
+</body>
+</html>

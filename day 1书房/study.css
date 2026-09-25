@@ -112,12 +112,28 @@
 .rail-sub { margin: 0 0 9px; color: #7d7264; font-size: clamp(8px, .68cqw, 10px); letter-spacing: .08em; }
 .drawer-body ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .drawer-body li { display: grid; grid-template-columns: 22px 1fr; align-items: baseline; gap: 2px 7px; }
+/* 一件证据都还没有：整行横排一句话。
+   上面把 li 改成了「22px 编号列 + 内容列」的网格，空态这行只有裸文本，
+   不覆盖 display 的话它会被塞进 22px 那一列，排成一字一行的竖条（2026-09-25 修）。 */
+.drawer-body li.drawer-empty {
+  display: block; padding: 2px 0 0;
+  color: #6f665c; font-size: clamp(9px, .74cqw, 11px); letter-spacing: .06em; line-height: 1.6;
+}
 .drawer-slot { color: #8e7f6c; font-family: "DM Mono", monospace; font-size: clamp(8px, .66cqw, 10px); }
 .drawer-name { color: #ded7cb; font-size: clamp(9px, .8cqw, 12px); line-height: 1.5; }
 .drawer-state { grid-column: 2; color: #7d7264; font-size: clamp(8px, .7cqw, 10px); letter-spacing: .04em; }
 .drawer-body li.is-found .drawer-name { color: #f0dcbf; }
 .drawer-body li.is-found .drawer-state { color: var(--accent); }
 .drawer-body li.is-found .drawer-slot { color: var(--accent); }
+/* 物证在手、还缺那句证词（仆人的口供 / 医生的承认）——琥珀：
+   对应「物证 ✓ · 缺仆人证词」「物证 ✓ · 缺医生证词」（判据在 shared/uv-book.js）*/
+.drawer-body li.is-pending .drawer-name { color: #f0dcbf; }
+.drawer-body li.is-pending .drawer-slot,
+.drawer-body li.is-pending .drawer-state { color: var(--accent); }
+/* 物证 + 证词齐备——金 + 绿。本幕样式表只定义了 --accent，绿写死同全局色值 */
+.drawer-body li.is-settled .drawer-name { color: #f0dcbf; }
+.drawer-body li.is-settled .drawer-slot { color: var(--accent); }
+.drawer-body li.is-settled .drawer-state { color: #9ccf8b; }
 /* 入袋时抽屉自己推开一下，然后收回——收件这个动作要有重量 */
 .evidence-drawer.is-flashing .drawer-body { animation: drawer-nudge 2s ease; }
 @keyframes drawer-nudge {
