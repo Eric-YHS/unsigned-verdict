@@ -65,7 +65,7 @@ jobs:
             'tests/e2e/stage_review.py':'095b51b1a7046c833192394b76c8cc22b8a152e3740f44eb35f37a522db0636a',
             'tests/e2e/visual_review.py':'8a7b4be9ec95f7fe0d30945056e7d17db077a46a53b7604c5cfb8caaf51e52f7',
             'tests/stage-review.test.mjs':'b8fd9d503fa2fb446afc91510a64a51665d8db543f3eb24b6b552f82cff02a8a',
-            'tests/visual-liveness.test.mjs':'082d7ac5ed378a3660094859c21c26367b4c7a8bbdd292435c9a313f9d7ac3ee',
+            'tests/visual-liveness.test.mjs':'082d7ac5ed378a3660094859c21c26367b4a7a8bbdd292435c9a313f9d7ac3ee',
           }
           for path,want in expected.items():
               got=hashlib.sha256(Path(path).read_bytes()).hexdigest()
