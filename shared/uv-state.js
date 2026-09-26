@@ -34,12 +34,17 @@
        t-doctor = 第③条的证词（Day3 夜密谈，医生亲口承认）。两者都在 Day3 夜写入。 */
     found: ["marriage", "letter", "note", "diary", "t-marriage", "t-mother", "relation", "t-doctor"],
     testimony: ["none", "partial", "full", "lost"],
+    /* verdict = 第四天（鉴定日）的最终判词：fair = 医生没在认定书上写下「痴狂」，bad = 签了。
+       由 day4 consultation/consult.js 用 verdictFair() 算出，交给结局页 ending.html 渲染。 */
+    verdict: ["fair", "bad"],
     seen: ["cabinet", "bookshelf", "window", "shelves", "desk", "highcase", "shelf"],
     from: [
       "consultation", "study", "questioning",
       "day2-consultation", "day2-attic", "day2-corridor",
       /* Day3：白天会诊 / 夜（花园信箱调查 → 与医生密谈，两幕） */
-      "day3-consultation", "day3-garden", "day3-doctor"
+      "day3-consultation", "day3-garden", "day3-doctor",
+      /* Day4：鉴定日（白天会诊，终幕） */
+      "day4-consultation"
     ]
   };
 
@@ -55,9 +60,9 @@
     DAY3_DOCTOR: "day3-doctor"
   };
 
-  /* 保守默认：空物证、无证词 */
+  /* 保守默认：空物证、无证词、未判定 */
   function defaults() {
-    return { v: VERSION, found: [], testimony: "none", seen: [], from: "" };
+    return { v: VERSION, found: [], testimony: "none", seen: [], from: "", verdict: "" };
   }
 
   function toList(raw) {
@@ -83,7 +88,7 @@
   /**
    * 读：解析 location.search（或 '#...'）为状态对象。永不抛异常。
    * @param {string} search  建议传 location.search，也可传 location.hash
-   * @returns {{v:number, found:string[], testimony:string, seen:string[], from:string, lenient:boolean}}
+   * @returns {{v:number, found:string[], testimony:string, seen:string[], from:string, verdict:string, lenient:boolean}}
    */
   function decode(search) {
     var out = defaults();
@@ -115,6 +120,9 @@
       if (map.testimony !== undefined && KNOWN.testimony.indexOf(map.testimony) >= 0) {
         out.testimony = map.testimony;
       }
+      if (map.verdict !== undefined && KNOWN.verdict.indexOf(map.verdict) >= 0) {
+        out.verdict = map.verdict;
+      }
       if (map.from !== undefined && KNOWN.from.indexOf(map.from) >= 0) {
         out.from = map.from;
       }
@@ -138,6 +146,9 @@
 
     var testimony = (KNOWN.testimony.indexOf(s.testimony) >= 0) ? s.testimony : "none";
     if (testimony !== "none") parts.push("testimony=" + encodeURIComponent(testimony));
+
+    var verdict = (KNOWN.verdict.indexOf(s.verdict) >= 0) ? s.verdict : "";
+    if (verdict) parts.push("verdict=" + encodeURIComponent(verdict));
 
     var seen = keepKnown("seen", toList(Array.isArray(s.seen) ? s.seen.join(",") : s.seen));
     if (seen.length) parts.push("seen=" + encodeURIComponent(seen.join(",")));

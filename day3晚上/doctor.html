@@ -741,7 +741,9 @@ html, body {
       "consultation", "study", "questioning",
       "day2-consultation", "day2-attic", "day2-corridor",
       /* Day3：白天会诊 / 夜（花园信箱调查 → 与医生密谈，两幕） */
-      "day3-consultation", "day3-garden", "day3-doctor"
+      "day3-consultation", "day3-garden", "day3-doctor",
+      /* Day4：鉴定日（白天会诊，终幕） */
+      "day4-consultation"
     ]
   };
 
@@ -1549,11 +1551,11 @@ window.DOC_DATA = {
     }
   },
 
-  /* 出口：Day 4 鉴定日尚未制作 → 走本地提示，不跳白页 */
+  /* 出口：接到 Day 4 鉴定日（白天会诊，终幕） */
   exit: {
-    to: "",
-    hint: "他提着灯走远了。今夜的话，只有你们两个人知道——明天，就看他的笔了。",
-    note: "Day 4 · 鉴定日尚未制作（示意）。"
+    to: "../day4 consultation/consult.html",
+    hint: "他提着灯走远了。今夜的话，只有你们两个人知道——明早，就看他的笔了。",
+    note: "明早，鉴定日。"
   }
 };
 

@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+  <!-- ⚠️ 本文件由 tools/build-standalone.mjs 生成，请勿手改。
+       已内联全部样式、脚本与美术素材（data URI）。改源后执行：
+         node tools/build-standalone.mjs ending.src.html ending.html
+  -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>未签的判决 · 鉴定日 · 最终判决</title>
+  <!-- 结局页是**独立新布局**（深色居中），不是会诊/夜戏的框架：
+       只 link 基底（取 --ink/--bone/--rust 与字体）+ 本页自己的样式。
+       **不引** consultation/consult.css —— 那会把会诊舞台与对话栏的选区一并带进来。 -->
+  
+  
+<style>
+/* ==== ../styles.css ==== */
+
+
+:root { --ink: #171513; --paper: #e4ddd0; --bone: #f5f0e7; --rust: #8f2e19; --mist: #adb4ae; }
+* { box-sizing: border-box; }
+html, body { width: 100%; min-height: 100%; margin: 0; background: #111; }
+body { color: var(--bone); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif; }
+button { font: inherit; }
+.game-shell { position: relative; width: 100vw; height: 100svh; min-height: 600px; overflow: hidden; background: #171614; }
+.screen { position: absolute; inset: 0; isolation: isolate; opacity: 0; pointer-events: none; transition: opacity 480ms ease; }
+.screen.is-visible { opacity: 1; pointer-events: auto; }
+.screen[hidden] { display: none !important; }
+.title-screen { display: grid; place-items: center start; text-align: left; background: #d2c9b9 url("./assets/manor.png") center 48% / cover no-repeat; }
+.title-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(247,242,230,.96) 0%, rgba(246,241,229,.83) 27%, rgba(246,241,229,.26) 50%, rgba(20,19,16,.08) 100%), linear-gradient(0deg, rgba(24,22,18,.18), transparent 48%); }
+.screen-vignette, .dossier-vignette { position: absolute; inset: 0; z-index: -1; box-shadow: inset 0 0 110px 25px rgba(33,27,20,.2); pointer-events: none; }
+.title-copy { width: min(530px, calc(100vw - 48px)); margin-left: clamp(40px, 5.8vw, 96px); transform: translateY(-1vh); }
+.eyebrow { margin: 0 0 16px; color: #4c4238; font-family: "DM Mono", monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weight: 600; letter-spacing: .055em; line-height: 1.06; }
+.title-rule { display: flex; justify-content: flex-start; margin: 17px 0 20px; }.title-rule span { width: 48px; height: 1px; background: #9e7556; }
+.english-title { margin: 8px 0 38px; color: #5d5449; font-family: Georgia, serif; font-size: 15px; letter-spacing: .05em; }.title-question { margin: 0; color: #3c3730; font-size: clamp(17px, 1.65vw, 23px); font-weight: 500; line-height: 1.72; }.game-promise { display: flex; align-items: center; gap: 11px; margin-top: 23px; color: #5e554a; font-size: 12px; letter-spacing: .05em; }.game-promise i { display: block; width: 3px; height: 3px; border-radius: 50%; background: #9e7556; }
+.primary-button, .consultation-button { border: 1px solid rgba(112,78,52,.48); border-radius: 0; background: rgba(241,228,201,.88); color: #29251f; cursor: pointer; transition: background 160ms ease, transform 160ms ease; }.primary-button { min-width: 258px; margin-top: 35px; padding: 15px 21px; font-size: 19px; }.primary-button span, .consultation-button span { margin-left: 8px; font-family: Arial, sans-serif; }.primary-button:hover, .consultation-button:hover { background: #d2ad81; transform: translateY(-2px); }.corner-note { position: absolute; bottom: 24px; left: clamp(40px, 5.8vw, 96px); margin: 0; color: #675e54; font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: .08em; }
+
+/* The scene and every emphasis layer share one canvas and one object-fit.
+   No independently scaled silhouettes, translated copies, or label-cover bars. */
+.game-shell:has(.dossier-screen.is-visible) { min-height: 0; }
+.dossier-screen {
+  --card-height: 27%;
+  width: min(100vw, calc(100svh * 16 / 9));
+  height: min(100svh, calc(100vw * 9 / 16));
+  margin: auto;
+  container-type: inline-size;
+  background: #171614;
+}
+.dossier-heading { position: absolute; z-index: 5; top: 3.5%; left: 4.4%; pointer-events: none; text-shadow: 0 1px 7px #14120f; }
+.dossier-heading .eyebrow { margin-bottom: 5px; color: #d3c3ad; font-size: clamp(8px, .75cqw, 11px); }
+.instruction { margin: 0; color: #f2e9dc; font-size: clamp(16px, 1.6cqw, 23px); font-weight: 500; letter-spacing: .08em; }
+.dossier-hint { margin: 5px 0 0; color: #c8bcab; font-size: clamp(9px, .8cqw, 12px); }
+.character-stage { position: absolute; z-index: 2; inset: 0 0 var(--card-height); display: grid; grid-template-columns: 28% 20% 29% 23%; overflow: hidden; }
+.scene-art, .character-emphasis { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; pointer-events: none; user-select: none; }
+.scene-art { z-index: 0; }
+.character-emphasis { z-index: 1; opacity: 0; filter: brightness(1.10) saturate(1.02); transition: opacity 180ms ease; }
+.emphasis-servant { filter: brightness(1.07) saturate(1.01); }
+.character-stage:has(.character-bertha.is-selected) .emphasis-bertha,
+.character-stage:has(.character-rochester.is-selected) .emphasis-rochester,
+.character-stage:has(.character-doctor.is-selected) .emphasis-doctor,
+.character-stage:has(.character-servant.is-selected) .emphasis-servant { opacity: 1; }
+.character { position: relative; z-index: 2; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.character::after { content: ""; position: absolute; bottom: 0; left: 34%; width: 32%; height: 2px; background: #cfa66f; opacity: 0; transition: opacity 180ms ease; pointer-events: none; }
+.character.is-selected::after { opacity: 1; }
+.character:hover::after { opacity: .65; }
+.character:focus-visible { outline: 1px solid #dec097; outline-offset: -4px; }
+.character-card { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; height: var(--card-height); padding: 22px clamp(24px, 5vw, 76px) 24px; display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; background: #121211; border-top: 1px solid rgba(224,209,187,.12); }
+.card-copy { max-width: 690px; }
+.card-index { margin: 0 0 6px; color: #bb8564; font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: .1em; }
+.character-card h2 { margin: 0 0 5px; font-family: Arial, sans-serif; font-size: clamp(19px, 2vw, 26px); font-weight: 500; }
+.card-role { margin: 0 0 8px; color: #e0c6ac; font-size: 13px; }
+.card-body { margin: 0; color: #dfdbd2; font-size: 13px; line-height: 1.75; }
+.card-actions { align-self: stretch; min-width: 215px; width: 25%; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.card-quote { margin: 0; color: rgba(232,224,208,.7); font-size: 12px; font-style: italic; line-height: 1.7; }
+.consultation-button { padding: 11px 16px; font-size: 13px; flex-shrink: 0; }
+.back-button { position: absolute; z-index: 5; top: 3.5%; right: 4.4%; padding: 8px 0; border: 0; border-bottom: 1px solid rgba(238,229,213,.5); background: transparent; color: rgba(248,241,230,.84); cursor: pointer; font-size: 12px; text-decoration: none; text-shadow: 0 1px 5px #111; }
+.coming-soon { position: absolute; z-index: 6; right: 31px; bottom: calc(var(--card-height) + 16px); margin: 0; padding: 8px 11px; max-width: 260px; color: #faeee0; background: rgba(104,38,22,.94); font-size: 12px; opacity: 0; transform: translateY(4px); transition: opacity 180ms ease, transform 180ms ease; pointer-events: none; }
+.coming-soon.is-visible { opacity: 1; transform: translateY(0); }
+@media (max-width: 760px), (max-height: 650px) {
+  .game-shell { min-height: 430px; }
+  .title-copy { width: min(440px, calc(100vw - 40px)); margin-left: 28px; transform: translateY(-1vh); }
+  .eyebrow { margin-bottom: 10px; font-size: 9px; }
+  .title-rule { margin: 10px 0 13px; }.title-rule span { width: 33px; }
+  .english-title { margin: 5px 0 16px; font-size: 11px; }.title-question { font-size: 14px; }
+  .game-promise { margin-top: 13px; font-size: 9px; }
+  .primary-button { min-width: 180px; margin-top: 19px; padding: 9px 14px; font-size: 14px; }
+  .corner-note { bottom: 14px; left: 28px; }
+  .dossier-screen { --card-height: 32%; }
+  .dossier-heading { top: 10px; left: 20px; }.dossier-heading .eyebrow { margin-bottom: 2px; font-size: 8px; }
+  .instruction { font-size: 14px; }.dossier-hint { margin-top: 2px; font-size: 9px; }
+  .character-card { padding: 10px 20px 12px; gap: 14px; }
+  .card-index { margin-bottom: 3px; font-size: 8px; }
+  .character-card h2 { margin-bottom: 2px; font-size: 17px; }
+  .card-role { margin-bottom: 4px; font-size: 11px; }
+  .card-body { font-size: 10px; line-height: 1.55; }
+  .card-actions { min-width: 130px; }.card-quote { font-size: 10px; }
+  .consultation-button { padding: 8px 10px; font-size: 11px; }
+  .back-button { top: 12px; right: 18px; font-size: 10px; }
+  .coming-soon { right: 18px; bottom: calc(var(--card-height) + 10px); font-size: 10px; }
+}
+@media (orientation: portrait) and (max-width: 760px) { .game-shell::after { content: "建议横屏浏览"; position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; background: rgba(18,17,15,.94); color: #f4eadb; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .character-emphasis, .character::after { transition: none; } }
+
+/* ==== ./ending.css ==== */
+/* 第四天 · 鉴定日 —— 最终判决页（ending.html）· 本页唯一样式层
+ * ---------------------------------------------------------------------------
+ * 单色暖黑，无红无锈。好/坏两态仅靠：明度、字重、留白、一道「笔触」细线区分。
+ * 只 link ../styles.css（拿字体与极少数变量）+ 本文件。
+ * **不引** consultation/consult.css —— 那会把会诊舞台与对话栏的选区一并带进来。
+ * 注意 styles.css 里 .eyebrow 是深色、h1 是深色且很大：本页必须都覆盖掉。
+ */
+
+html, body { background: #0b0a09; }
+
+.verdict-screen {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(42px, 7vh, 100px) clamp(22px, 6vw, 64px);
+  background: #121110;            /* 好结局底色（暖黑） */
+  color: #efe7d8;
+  text-align: center;
+  overflow-x: hidden;
+  transition: background .35s ease;
+}
+/* 坏结局：更暗、下沉 */
+.verdict-screen[data-verdict="bad"] { background: #0b0a09; }
+
+.verdict-inner { position: relative; z-index: 1; width: min(760px, 100%); }
+
+/* 顶部竖线 */
+.verdict-rule {
+  display: block;
+  width: 1px;
+  height: clamp(30px, 5vh, 52px);
+  margin: 0 auto clamp(20px, 3.4vh, 34px);
+  background: linear-gradient(rgba(239, 231, 216, 0), rgba(239, 231, 216, .42));
+}
+
+/* eyebrow：疏排小字母大写 */
+.verdict-screen .eyebrow {
+  margin: 0;
+  color: rgba(239, 231, 216, .46);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: clamp(10px, .95vw, 12px);
+  letter-spacing: .34em;
+  text-indent: .34em;
+}
+
+/* 大标题：唯一重锤 */
+.verdict-title {
+  margin: clamp(26px, 4.2vh, 44px) 0 0;
+  color: #efe7d8;
+  font-size: clamp(32px, 5.4vw, 50px);
+  font-weight: 500;
+  letter-spacing: .04em;
+  line-height: 1.2;
+}
+
+/* 笔触细线：好＝短而淡（墨未落），坏＝长而实（墨已落） */
+.verdict-stroke {
+  display: block;
+  width: 30px;
+  height: 1px;
+  margin: clamp(20px, 3vh, 30px) auto 0;
+  background: rgba(239, 231, 216, .22);
+  transition: width .35s ease, background .35s ease;
+}
+.verdict-screen[data-verdict="bad"] .verdict-stroke {
+  width: 120px;
+  background: rgba(239, 231, 216, .52);
+}
+
+.verdict-title-en {
+  margin: clamp(20px, 3vh, 30px) 0 0;
+  color: rgba(239, 231, 216, .28);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: clamp(9px, .82vw, 12px);
+  letter-spacing: .46em;
+  text-indent: .46em;
+}
+
+/* 正文：只一句话，克制 */
+.verdict-body { margin: clamp(18px, 2.8vh, 30px) auto 0; max-width: 620px; }
+.verdict-line {
+  margin: 0 0 .5em;
+  color: rgba(232, 224, 208, .7);
+  font-size: clamp(13px, 1.05vw, 15px);
+  line-height: 1.7;
+  letter-spacing: .02em;
+}
+.verdict-line:last-child { margin-bottom: 0; }
+.verdict-line.is-muted { color: rgba(232, 224, 208, .45); }
+
+.verdict-divider {
+  width: min(520px, 82%);
+  margin: clamp(28px, 4.6vh, 48px) auto;
+  border: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(239, 231, 216, 0), rgba(239, 231, 216, .3), rgba(239, 231, 216, 0));
+}
+
+/* 两列小结：未达成压暗，达成点亮 */
+.verdict-paths {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(16px, 3vw, 40px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-items: start;
+}
+.verdict-path {
+  opacity: .28;
+  padding: clamp(12px, 2vw, 18px) 10px;
+  border-radius: 8px;
+  transition: opacity 220ms ease, background 220ms ease, border-color 220ms ease;
+}
+.verdict-path.is-current { opacity: 1; }
+/* 好结局：达成列＝极淡 engraved 描边（空印，墨未落） */
+.verdict-screen[data-verdict="fair"] .verdict-path.is-current {
+  border: 1px solid rgba(239, 231, 216, .18);
+}
+/* 坏结局：达成列＝略亮暖面板（墨已洇开） */
+.verdict-screen[data-verdict="bad"] .verdict-path.is-current {
+  background: #1b1815;
+  border: 1px solid rgba(239, 231, 216, .14);
+}
+.path-label { margin: 0; color: rgba(239, 231, 216, .9); font-size: clamp(13px, 1.05vw, 16px); letter-spacing: .1em; }
+.verdict-path.is-current .path-label { color: #efe7d8; }
+.path-desc { margin: 8px 0 0; color: rgba(232, 224, 208, .5); font-size: clamp(11px, .9vw, 13px); letter-spacing: .04em; }
+
+.verdict-foot {
+  margin: clamp(30px, 5vh, 52px) 0 0;
+  color: rgba(232, 224, 208, .46);
+  font-size: clamp(11px, .92vw, 13px);
+  letter-spacing: .06em;
+}
+.verdict-restart {
+  color: rgba(239, 231, 216, .78);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(239, 231, 216, .28);
+  padding-bottom: 1px;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.verdict-restart:hover { color: #e8cfa4; border-color: rgba(232, 207, 164, .7); }
+
+@media (max-width: 560px) {
+  .verdict-paths { grid-template-columns: 1fr; gap: 20px; }
+  .verdict-path { padding: 14px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verdict-screen, .verdict-stroke, .verdict-path, .verdict-restart { transition: none; }
+}
+</style></head>
+<body>
+  <main class="verdict-screen" id="screen" data-verdict="fair">
+    <div class="verdict-inner">
+      <span class="verdict-rule" aria-hidden="true"></span>
+
+      <p class="eyebrow" id="v-eyebrow">第 四 天 · 鉴 定 日 · 结 束</p>
+
+      <h1 class="verdict-title" id="v-title">我，逃过了那场判决</h1>
+      <!-- 笔触细线：好结局短而淡（墨未落），坏结局长而实（墨已落） -->
+      <span class="verdict-stroke" aria-hidden="true"></span>
+      <p class="verdict-title-en" id="v-title-en">I ESCAPED THAT VERDICT</p>
+
+      <div class="verdict-body" id="v-body"><p class="verdict-line">那个字，终究没有落在我身上。</p></div>
+
+      <hr class="verdict-divider">
+
+      <!-- 两列小结：本局达成的一列点亮（data-key 与 verdict 相同的那一列） -->
+      <ul class="verdict-paths" id="v-paths"><li class="verdict-path is-current" data-key="fair"><p class="path-label">笔停住了</p></li><li class="verdict-path" data-key="bad"><p class="path-label">字落了笔</p></li></ul>
+
+      <p class="verdict-foot">
+        <a class="verdict-restart" id="v-restart" href="../index.html">再来一次</a>
+      </p>
+    </div>
+  </main>
+
+  <script>
+/* 《未签的判决》· 跨幕状态契约 v1  ——  shared/uv-state.js
+ * ---------------------------------------------------------------------------
+ * 用途：书房 / 问话 / Day2客厅 三幕共用同一套"证据本"传递规则（URL 查询参数）。
+ *
+ * 为什么是 URL 参数：各幕是自足单文件，要求能 file:// 双击打开。
+ *   localStorage 在 file:// 下按文件隔离、甚至被禁；URL 参数实测可用，最稳。
+ *
+ * 用法（三幕一致）：
+ *   var s = UVState.decode(location.search);        // 读：拿本幕需要的前置状态
+ *   if (s.found.indexOf('letter') >= 0) { ... }     // 用
+ *   var next = UVState.encode({ found: s.found, testimony: 'full', from: 'questioning' });
+ *   location.href = '../day2 consultation/consult.html?' + next;   // 写：跳下一幕
+ *
+ * 铁律：
+ *   1. 缺参数 = 保守默认，绝不报错（玩家直接打开某一幕也能玩）。
+ *   2. 未知 id 一律忽略（向前兼容，老链在新版不崩）。
+ *   3. v 不匹配 → 宽容模式：尽力读已知字段，不抛异常。
+ *   4. 校验/序列化只在本文件里做，各幕不得自己拼字符串（否则迟早各写各的）。
+ */
+(function (root) {
+  "use strict";
+
+  var VERSION = 1;
+
+  /* 已知取值白名单 —— 新增证据/状态时只在这里加，三幕自动同步
+     方案A（2026-09-25 定）：每条证词也作为 found 清单项随链携带——
+       t-marriage = 证据1 的仆人证词（Day1 夜走廊）拿到
+       t-mother   = 证据2 的仆人证词（Day2 夜走廊）拿到
+       t-doctor   = 证据3 的「证词」（Day3 夜密谈，医生亲口承认自己受他供养）
+     testimony 单值键保留兼容（仍写 full/lost），但跨夜覆盖后，
+     Day3 白天改以 found 里的 t-* 判断每条证据是否齐备。 */
+  var KNOWN = {
+    /* relation = 第③条证据「Rochester 与医生的关系」的物证（Day3 夜花园信箱收）；
+       t-doctor = 第③条的证词（Day3 夜密谈，医生亲口承认）。两者都在 Day3 夜写入。 */
+    found: ["marriage", "letter", "note", "diary", "t-marriage", "t-mother", "relation", "t-doctor"],
+    testimony: ["none", "partial", "full", "lost"],
+    /* verdict = 第四天（鉴定日）的最终判词：fair = 医生没在认定书上写下「痴狂」，bad = 签了。
+       由 day4 consultation/consult.js 用 verdictFair() 算出，交给结局页 ending.html 渲染。 */
+    verdict: ["fair", "bad"],
+    seen: ["cabinet", "bookshelf", "window", "shelves", "desk", "highcase", "shelf"],
+    from: [
+      "consultation", "study", "questioning",
+      "day2-consultation", "day2-attic", "day2-corridor",
+      /* Day3：白天会诊 / 夜（花园信箱调查 → 与医生密谈，两幕） */
+      "day3-consultation", "day3-garden", "day3-doctor",
+      /* Day4：鉴定日（白天会诊，终幕） */
+      "day4-consultation"
+    ]
+  };
+
+  var SCENES = {
+    CONSULTATION: "consultation",
+    STUDY: "study",
+    QUESTIONING: "questioning",
+    DAY2: "day2-consultation",
+    DAY2_ATTIC: "day2-attic",
+    DAY2_CORRIDOR: "day2-corridor",
+    DAY3: "day3-consultation",
+    DAY3_GARDEN: "day3-garden",
+    DAY3_DOCTOR: "day3-doctor"
+  };
+
+  /* 保守默认：空物证、无证词、未判定 */
+  function defaults() {
+    return { v: VERSION, found: [], testimony: "none", seen: [], from: "", verdict: "" };
+  }
+
+  function toList(raw) {
+    if (!raw) return [];
+    return String(raw)
+      .split(",")
+      .map(function (x) { return x.trim(); })
+      .filter(Boolean);
+  }
+
+  /* 只保留白名单内的值（未知 id 静默丢弃；白名单为空的键不做过滤） */
+  function keepKnown(key, list) {
+    var allow = KNOWN[key];
+    if (!allow || !allow.length) return list;
+    return list.filter(function (x) { return allow.indexOf(x) >= 0; });
+  }
+
+  function safeDecode(s) {
+    try { return decodeURIComponent(String(s).replace(/\+/g, " ")); }
+    catch (e) { return String(s); }
+  }
+
+  /**
+   * 读：解析 location.search（或 '#...'）为状态对象。永不抛异常。
+   * @param {string} search  建议传 location.search，也可传 location.hash
+   * @returns {{v:number, found:string[], testimony:string, seen:string[], from:string, verdict:string, lenient:boolean}}
+   */
+  function decode(search) {
+    var out = defaults();
+    out.lenient = false;
+    try {
+      var qs = String(search || "").replace(/^[?#]/, "");
+      if (!qs) return out;
+
+      /* URLSearchParams 在 file:// 下可用；兜底手写解析 */
+      var pairs = [];
+      if (typeof URLSearchParams === "function") {
+        new URLSearchParams(qs).forEach(function (v, k) { pairs.push([k, v]); });
+      } else {
+        qs.split("&").forEach(function (kv) {
+          if (!kv) return;
+          var i = kv.indexOf("=");
+          pairs.push(i < 0 ? [kv, ""] : [kv.slice(0, i), kv.slice(i + 1)]);
+        });
+      }
+
+      var map = {};
+      pairs.forEach(function (p) { map[safeDecode(p[0])] = safeDecode(p[1]); });
+
+      var v = parseInt(map.v, 10);
+      if (!isNaN(v) && v !== VERSION) out.lenient = true;  /* 宽容模式，不阻断 */
+
+      if (map.found !== undefined) out.found = keepKnown("found", toList(map.found));
+      if (map.seen !== undefined) out.seen = keepKnown("seen", toList(map.seen));
+      if (map.testimony !== undefined && KNOWN.testimony.indexOf(map.testimony) >= 0) {
+        out.testimony = map.testimony;
+      }
+      if (map.verdict !== undefined && KNOWN.verdict.indexOf(map.verdict) >= 0) {
+        out.verdict = map.verdict;
+      }
+      if (map.from !== undefined && KNOWN.from.indexOf(map.from) >= 0) {
+        out.from = map.from;
+      }
+      return out;
+    } catch (e) {
+      out.lenient = true;
+      return out;   /* 任何异常都退回保守默认 */
+    }
+  }
+
+  /**
+   * 写：把状态对象序列化为查询串（不含 '?'）。只输出非默认值，保持 URL 短。
+   * @returns {string}
+   */
+  function encode(state) {
+    var s = state || {};
+    var parts = ["v=" + VERSION];
+
+    var found = keepKnown("found", toList(Array.isArray(s.found) ? s.found.join(",") : s.found));
+    if (found.length) parts.push("found=" + encodeURIComponent(found.join(",")));
+
+    var testimony = (KNOWN.testimony.indexOf(s.testimony) >= 0) ? s.testimony : "none";
+    if (testimony !== "none") parts.push("testimony=" + encodeURIComponent(testimony));
+
+    var verdict = (KNOWN.verdict.indexOf(s.verdict) >= 0) ? s.verdict : "";
+    if (verdict) parts.push("verdict=" + encodeURIComponent(verdict));
+
+    var seen = keepKnown("seen", toList(Array.isArray(s.seen) ? s.seen.join(",") : s.seen));
+    if (seen.length) parts.push("seen=" + encodeURIComponent(seen.join(",")));
+
+    if (s.from && KNOWN.from.indexOf(s.from) >= 0) parts.push("from=" + encodeURIComponent(s.from));
+
+    return parts.join("&");
+  }
+
+  /** 便捷：把状态拼到某个页面路径上 */
+  function toUrl(pagePath, state) {
+    return pagePath + "?" + encode(state);
+  }
+
+  /** 便捷：把状态挂到一个 <a> 上（场景出口按钮用） */
+  function bindLink(anchor, pagePath, state) {
+    if (!anchor) return;
+    anchor.setAttribute("href", toUrl(pagePath, state));
+  }
+
+  /* 原地提示（探不到目标页时用）：优先用本幕的 #scene-note，没有就退回控制台。 */
+  function notify(message) {
+    var el = (typeof document !== "undefined") && document.getElementById
+      ? document.getElementById("scene-note") : null;
+    if (el) {
+      el.textContent = message;
+      el.classList.add("is-visible");
+      return;
+    }
+    if (typeof console !== "undefined" && console.warn) console.warn(message);
+  }
+
+  /**
+   * 跳：带探路，探不到就原地提示，绝不把玩家丢到 404 白页。
+   * 各幕的返回 / 出口按钮一律走这里，不要再自己拼 location.href。
+   *
+   * @param {string} url  由 toUrl() 拼好的目标地址
+   * @param {{message?:string, note?:HTMLElement}} [opts]
+   */
+  function go(url, opts) {
+    opts = opts || {};
+    var target = String(url);
+    var message = opts.message || "下一幕还没搭好，先留在这里。";
+
+    /* file:// 下 fetch 会被浏览器拦（不是网络问题），此时目标就是本地真实文件，直接跳。 */
+    var isFile = typeof location !== "undefined" && location.protocol === "file:";
+    if (isFile || typeof fetch !== "function") {
+      window.location.href = target;
+      return;
+    }
+
+    fetch(target, { method: "HEAD" })
+      .then(function (res) {
+        if (res && res.ok) window.location.href = target;
+        else notify(message);
+      })
+      .catch(function () {
+        /* 服务器不支持 HEAD（预览面板常见）→ 再试 GET */
+        fetch(target, { method: "GET" })
+          .then(function (res) {
+            if (res && res.ok) window.location.href = target;
+            else notify(message);
+          })
+          .catch(function () { window.location.href = target; });
+      });
+  }
+
+  var api = {
+    VERSION: VERSION,
+    SCENES: SCENES,
+    KNOWN: KNOWN,
+    defaults: defaults,
+    decode: decode,
+    encode: encode,
+    toUrl: toUrl,
+    bindLink: bindLink,
+    go: go
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.UVState = api;
+})(typeof window !== "undefined" ? window : this);
+
+</script>
+  <!-- 结局文案（标题 / 正文 / 两列小结）与第三天会诊同源，避免两处漂移 -->
+  <script>
+/* Day 4 · 白天 · 客厅会诊（鉴定日）—— 剧情 / 数据
+ * 无框架、IIFE 兜底。本文件只放"内容"，逻辑在 consult.js。
+ *
+ * 依据：本作「4 天 3 夜」结构，Day4 上午即鉴定日终幕（非 v3 文档的 Day5）。
+ * 设计要点（用户拍板 2026-09-26）：
+ *  - 场景与 Day1–3 会诊完全一致，引擎原样复用，只换本文件与证据本状态。
+ *  - 好结局门槛（2026-09-26 改）：物证＋证词齐备只是**必要门槛**，不是充分判定。
+ *    他按证据定制泼污，玩家接住才算顶住；脚本兜底走结构化辩论分（门槛 4，允许险胜，
+ *    零物证纯嘴赢一律 bad）；LLM 在线则交模型看整段争论记录判，不数物证。
+ *  - 保留完整辩论回合；收尾医生念「我已有数，现在宣布最终决定」后落判。
+ *  - **判词不再内嵌在这一幕**：收场后按钮变「查看最终判决」→ 独立结局页 ending.html；
+ *    结局页文案（标题 / 正文 / 两列小结）写在下方 ending.titles / ending.page。
+ *  - **Rochester 在场并发言**（开场施压 + 收束反驳）；仆人分支沿用 Day3。
+ *  - 越界 / 沉默的兜底句按终幕重写（原句从 Day3 克隆，与「今天就要落笔」冲突）。
+ *  - 论点白名单、仆人分支逻辑沿用 Day3 白天，不重新设计。
+ */
+window.D4_DATA = {
+  eyebrow: "第四天 · 上午 · 客厅 · 鉴定日",
+  situation: "第四次会诊。桌角压着一张还没落字的认定书。",
+
+  /* ── 开场段：走到玩家回合为止 ── */
+  head: [
+    {
+      type: "narration",
+      text: "第四天上午。壁炉的火几乎灭了，只剩一层暗红的余烬。医生把笔插进笔筒，又拔出来，在指间转。",
+    },
+    {
+      type: "narration",
+      text: "Rochester 就站在壁炉边，今天他半步没挪——他要亲耳听见医生写下那个字。",
+    },
+    /* 第 3 拍按仆人态度换（与 Day3 同口径：found 有 t-mother → 开口；testimony=lost → 倒向） */
+    { type: "narration", text: "", branchLine: true },
+    {
+      type: "dialogue",
+      speaker: "rochester",
+      text: "医生，今天不必听太久。她这几天的样子，您都看见了。",
+    },
+    {
+      type: "dialogue",
+      speaker: "doctor",
+      text: "Bertha 夫人，坐。今天，我们要把话说完。",
+    },
+    {
+      type: "monologue",
+      text: "最后一次了。他手边那张纸，今天要写上字。",
+    },
+    { type: "playerturn", prompt: "" },   /* prompt 由 consult.js 按齐备条数填 */
+  ],
+
+  /* ── 玩家收场后走的判词段 ── */
+  /* 仆人那两句插在第 1 条之后（buildSpine 逻辑同 Day3），紧接 Rochester 反驳，再医生宣布 */
+  tail: [
+    {
+      type: "dialogue",
+      speaker: "doctor",
+      text: "我听完了，Bertha 夫人。你所说的，没有一句我敢轻易放下。",
+    },
+    {
+      type: "dialogue",
+      speaker: "rochester",
+      text: "医生，别让她再绕了。她要说的，无非是怨我把她关着。您今天要写的，是她的病，不是我的不是。",
+    },
+    {
+      type: "dialogue",
+      speaker: "doctor",
+      text: "我已有数。现在，我宣布我的结论。",
+    },
+    { type: "ending", button: "" },                        /* 按钮文案见 ending.button；判词在 ending.html 呈现 */
+  ],
+
+  /* ── 第 3 拍：今晨她站在哪儿 ── */
+  branchIntro: {
+    witness: "门边的仆人今天站得离你近了些。她没看你，可你感觉到她在听。",
+    silent: "门边的仆人还是低着眼，像前几夜什么都没有发生过。",
+    hostile: "门边的仆人今天站在 Rochester 那一侧，替他把椅子摆正了。",
+  },
+
+  /* ── 仆人分支：昨夜被说服成什么样（与 Day3 同口径）── */
+  branches: {
+    witness: [
+      {
+        type: "dialogue",
+        speaker: "servant",
+        text: "她说的是真的。她母亲从牙买加的庄园来，被关起来，慢慢死的——和她现在一样。",
+      },
+      {
+        type: "dialogue",
+        speaker: "doctor",
+        text: "被关死的？这……Edward 说的是遗传……",
+      },
+    ],
+    silent: [
+      {
+        type: "dialogue",
+        speaker: "servant",
+        text: "……我不敢说。老爷待夫人，也不算坏。",
+      },
+      {
+        type: "dialogue",
+        speaker: "doctor",
+        text: "一本日记不足以推翻一份病史。",
+      },
+    ],
+    hostile: [
+      {
+        type: "dialogue",
+        speaker: "servant",
+        text: "夫人的记性，这两年差得厉害。",
+      },
+      { type: "dialogue", speaker: "doctor", text: "我明白了。" },
+    ],
+  },
+
+  /* ── 论点白名单：沿用 Day3 白天，不重新设计 ── */
+  topics: [
+    {
+      id: "maternal",
+      label: "母亲是被关死的",
+      keys: ["母亲", "妈妈", "被关", "关死", "关疯", "钉窗", "窗钉", "关上", "七年", "日记", "阁楼", "血里"],
+      gate: {
+        cat: "maternal",
+        text: "令堂的事，Edward 都同我讲过。夫人，把这些旧事重新解释一遍，也是病里常有的事。",
+      },
+      reply: {
+        insane: "令堂的病史，是您丈夫提供给我的。夫人，您今天的气色不太好。",
+        wavering: "被关死的？这……Edward 说的是遗传。这两句话，差得太远了。",
+        believes: "窗钉死、门外锁、纸笔一点点收走——您说的这些，和令堂日记最后一页对得上。",
+      },
+      cue: {
+        insane: "（他把「症状」两个字写进了笔记。）",
+        wavering: "（他的笔停在半空。）",
+        believes: "（他把笔记翻回前一页，像是要核对什么。）",
+      },
+    },
+    {
+      id: "money",
+      label: "他为钱娶我",
+      keys: ["钱", "嫁妆", "财产", "产业", "三万", "英镑", "账", "带过来", "家产", "为了钱"],
+      gate: {
+        cat: "motive",
+        text: "夫人，我们今天不谈家产。您只要告诉我，最近睡得好不好。",
+      },
+      reply: {
+        insane: "夫人，我们今天不谈家产。您只要告诉我，最近睡得好不好。",
+        wavering: "……嫁妆？Edward 从未对我提过这个数目。",
+        believes: "三万英镑。他说的是「照顾」，可他婚前打听的，是这个数。",
+      },
+      cue: {
+        insane: "（他把笔搁下了，像在哄一个孩子。）",
+        wavering: "（他抬起眼，第一次看着你，而不是看着笔记。）",
+        believes: "（他把这句话写进了笔记。）",
+      },
+    },
+    {
+      id: "letter",
+      label: "他父亲的那封信",
+      keys: ["信", "父亲", "老老爷", "逼", "命令", "笔迹", "写给我", "信里", "牙买加"],
+      gate: {
+        cat: "motive",
+        text: "信？夫人，您昨夜是不是没睡好。",
+      },
+      reply: {
+        insane: "信？夫人，您昨夜是不是没睡好。",
+        wavering: "一封信……您是从哪里得来的？",
+        believes: "把信给我看。这上头的字迹，我要亲自核对。",
+      },
+      cue: {
+        insane: "（他笑了笑，往 Rochester 那边看了一眼。）",
+        wavering: "（他伸出了手，又停住。）",
+        believes: "（他接过去，凑到窗前的光下看。）",
+      },
+    },
+    {
+      id: "heredity",
+      label: "病史只有他一个人在讲",
+      keys: ["遗传", "家属代述", "来源", "谁说的", "病史", "母系", "你写的", "笔记", "代述"],
+      gate: {
+        cat: "maternal",
+        text: "这是当时医学界的通行看法，夫人。您丈夫转述得很清楚。",
+      },
+      reply: {
+        insane: "这是当时医学界的通行看法，夫人。您丈夫转述得很清楚。",
+        wavering: "我写的是「家属代述」……因为除了他，没有人给我病史。",
+        believes: "整份病史，只有 Edward 一个人在讲。这不是诊断，这是转述。",
+      },
+      cue: {
+        insane: "（他用的是讲课的口气。）",
+        wavering: "（他低头看着自己写的那行字。）",
+        believes: "（他把笔记合上了一半。）",
+      },
+    },
+    {
+      id: "relation",
+      label: "你和 Rochester 是不是旧识",
+      keys: ["旧识", "认识", "朋友", "中立", "邀请", "请你来", "住他的", "吃他的", "公正", "客气"],
+      gate: {
+        cat: "relation",
+        text: "罗切斯特先生请我来，是他的体面。这在我们这一行很平常。",
+      },
+      reply: {
+        insane: "罗切斯特先生请我来，是他的体面。这在我们这一行很平常。",
+        wavering: "……我和他是熟识。这不影响我的判断，夫人。",
+        believes: "（他的目光在那捆信上停了一瞬，没有否认。）你所说的，我会写进我自己的判断里。",
+      },
+      cue: {
+        insane: "（他说得很快，像早就备好了这句话。）",
+        wavering: "（他答得太快，快得像是早就备好了。）",
+        believes: "（你把这一点记下了——可这一条，今天要由他自己认。）",
+      },
+    },
+  ],
+
+  /* ── 越界 / 重复（终幕口径：今天就要落笔，没有"改天再谈"）── */
+  deflections: [
+    "……夫人，我们没有多少时间了。请回到我问的那句。",
+    "您答得偏了。是没听清，还是不愿答？",
+    "这些，今天写不进认定书里。",
+  ],
+  repeat: "这一点您方才说过了，夫人。",
+
+  /* ── Rochester 反制（轮转）── */
+  rochester: {
+    counters: [
+      "医生，别听她的。她又开始编故事了——这是病的征兆。",
+      "您母亲也是这样。这是血里的。",
+      "她连昨天说过什么都记不清，您指望她记清一封两年前的信？",
+    ],
+    confession:
+      "我不是长子。哥哥继承一切。我什么都没有。父亲说，去殖民地，娶个有钱妻子。" +
+      "我没选择，我也是被困住的那个。",
+    confessionCue: "（壁炉边那个人，第一次没看医生，看着的是地板。）",
+    confessionCat: "motive",
+  },
+
+  /* ── 拉锯：Rochester 按证据定制的泼污 + 玩家的接住机会 ──────────────
+     设计（2026-09-26 拍板）：物证＋证词齐备只是**必要门槛**，不是充分判定。
+     流程：玩家陈述某条证据 → 他针对这一条泼污（定制，不是通用轮转）
+           → 玩家在他泼完的**下一句**是唯一的接住机会：命中 rebut.keys = 顶住；
+             换了话题 / 沉默 / 收场 = 没接住，这条被压住，医生被拉回去。
+     rebut.doctor = 接住后医生那句（证明泼污被挡下）；stick.cue = 没接住时她的神色。
+     注意 rebut.keys 只匹配玩家输入，不匹配他自己的台词；键取两字以上，避免误命中。 */
+  duel: {
+    motive: {
+      smear: {
+        text: "医生，那两页纸，是她从我书桌里偷去的。一个连昨日说过什么都记不清的人，您指望她记清一封两年前的信？",
+        cue: "（他没有看你，他在对医生说话。）",
+      },
+      rebut: {
+        keys: ["笔迹", "字迹", "老老爷", "他父亲", "火漆", "不是偷", "核对", "对质", "残页", "书柜"],
+        doctor: "把信给我看。这上头的字迹，我要亲自核对——这与它是怎么到您手里的，是两回事。",
+        cue: "（他伸出手，Rochester 没有动。）",
+      },
+      stick: {
+        cue: "（他把「来历不明」四个字，写进了笔记。）",
+      },
+    },
+    maternal: {
+      smear: {
+        text: "那本日记，是她自己写的。一个被关着的女人写下什么，您就信什么？至于老仆人——她年纪大了，记性早坏了。",
+        cue: "（他这才第一次看向你，很淡。）",
+      },
+      rebut: {
+        keys: ["钉死", "钉", "窗", "锁", "纸笔", "收走", "七年", "伺候", "亲眼", "不是我写", "她的字"],
+        doctor: "钉死的窗、从外面锁的门、一点点收走的纸笔——这些不是写出来的，是要有人开门才做得到的。",
+        cue: "（他把日记翻回前一页，两行字并在一起看。）",
+      },
+      stick: {
+        cue: "（他把本子合上了一半。）",
+      },
+    },
+    relation: {
+      smear: {
+        text: "我与医生是少年同窗，一别十年，通几封信，仅此而已。她把一封寒暄信，说成一场密谋。",
+        cue: "（他笑了一下，是那种体面的笑。）",
+      },
+      rebut: {
+        keys: ["诊金", "房子", "信箱", "按月", "册子", "酬金", "住他的", "拿他的", "同窗", "旧识", "一别十年"],
+        doctor: "诊金、房子、按月寄去的信……Edward，这些与我今天要落的这一笔，不能说全无关系。",
+        cue: "（他第一次叫了他的名字，而不是「罗切斯特先生」。）",
+      },
+      stick: {
+        cue: "（他说得很快，快得像是早就备好了。）",
+      },
+    },
+  },
+
+  /* ── 沉默（终幕口径：沉默也是要落进结论里的）── */
+  silent: {
+    thought: "我没有开口。沉默在客厅里摊开，比昨夜更长。",
+    doctorFirst: "不愿意说话也没关系。可今早之前，我必须写下结论。",
+    doctorAgain: "您今天比昨天更安静了。这一点，我也会记进结论里。",
+    cue: "（他在笔记上写了一行。）",
+  },
+
+  /* ── 玩家回合提示：按齐备条数换 ── */
+  prompt: {
+    3: "三条都站得住。今天上午他就要落笔——把你能说的，最后说一次。",
+    2: "还差一条才齐。另一条，缺一个肯替我开口的人。今天就要定局了。",
+    1: "只有一条站得住。剩下两条，都还差人替我开口。今天就要定局了。",
+    0: "你手里的纸，没有一个人替它说过话。今天，他就要落笔了。",
+  },
+
+  wrapNote: "你还没开口。就这样，让他落笔吗？",
+
+  /* ── 证据本详情：本幕独有文案（可信度 / 她的疑问）── */
+  book: {
+    motive: {
+      ok: {
+        state: "物证 ＋ 证词 齐备 —— 今天可用",
+        note: "老仆人昨夜替这几页纸开了口。今天可以当着医生的面说出来。",
+      },
+      pending: {
+        state: "只有物证 —— 没人替它说话",
+        note: "这两页纸能证明他要的是钱，证不了他说过的话是假的。医生的耳朵，得有人替我打开。",
+      },
+      question: "老仆人昨夜到底说了没有？我记不清了——还是我不敢记。",
+    },
+    maternal: {
+      ok: {
+        state: "物证 ＋ 证词 齐备 —— 今天可用",
+        note: "母亲不是疯死的，是被关死的。老仆人昨夜替这两页纸开了口。",
+      },
+      pending: {
+        state: "只有物证 —— 没人替它说话",
+        note: "日记是我抄下来的字，不是证据。得有人肯说出她知道的那一半。",
+      },
+      question: "他只需要说一句「这是病的征兆」，我说的一切就都不算数了。",
+    },
+    relation: {
+      ok: {
+        state: "物证 ＋ 证词 齐备 —— 今天他躲不掉了",
+        note: "信在他手里，话也从他嘴里出来了：房子、信箱、诊金都姓 Rochester。今早的笔，他答应过只写自己看见的。",
+      },
+      pending: {
+        state: "只有物证 —— 他还没亲口认",
+        note: "信上写得清清楚楚，可那一晚他没把话说出口。今天落笔，他还可以只当他是个旧友。",
+      },
+      question: "他住他的房子、拿他的钱，这样的人写下的「疯」字，凭什么算数？",
+    },
+  },
+
+  /* ── 收场：判词移到独立结局页（ending.html）呈现 ── */
+  ending: {
+    line: "",
+    /* 判词按 verdictFair() 取：拉锯的终点（脚本走辩论分，LLM 看整段争论记录），不数齐备条数。
+       本幕只把结果作为 verdict 参数交给结局页；正文由结局页读这里渲染。 */
+    verdict: {
+      fair: "那个字，终究没有落在我身上。",
+      bad: "那个字，落到了我身上。",
+    },
+    thoughts: {
+      3: "三条都站得住。今天，他要落笔了——可这一回，笔尖停住了。",
+      2: "还差一条。今天他要落笔，而那一条，没人替我开口。",
+      1: "只有一条站得住。今天他要落笔，剩下两条都还差人替我开口。",
+      0: "我手里的纸，没有一个人替它说过话。今天，他要落笔了。",
+    },
+    /* 本幕不再内嵌判词：收场按钮 → 独立结局页 */
+    button: "查看最终判决",
+    to: "./ending.html",
+    /* ── 结局页（ending.html）专用文案：单一作者源，ending.js 读这里 ── */
+    titles: {
+      fair: { zh: "我，逃过了那场判决", en: "I ESCAPED THAT VERDICT" },
+      bad: { zh: "我，没能逃过那场判决", en: "I DID NOT ESCAPE THAT VERDICT" },
+    },
+    page: {
+      eyebrow: "第 四 天 · 鉴 定 日 · 结 束",
+      cols: [
+        { key: "fair", label: "笔停住了" },
+        { key: "bad", label: "字落了笔" },
+      ],
+      restart: "再来一次",
+    },
+  },
+};
+
+</script>
+  <script>
+/* 第四天 · 鉴定日 —— 最终判决页逻辑
+ * ---------------------------------------------------------------------------
+ * 只有一件事：把会诊幕交过来的 verdict（fair / bad）渲染成本页的
+ * 标题 + 正文（一句话）+ 两列小结（点亮达成的那一列）。
+ *
+ * 文案来源：day4-script.js 的 window.D4_DATA.ending（与会诊幕同一份，避免两处漂移）。
+ * 状态来源：shared/uv-state.js 的 verdict 键（第 6 键，2026-09-26 加）。
+ * 只有好 / 坏两种结局，不存在中性态；缺省兜底为 fair，避免空白页。
+ */
+(function () {
+  "use strict";
+
+  var UV = window.UVState || null;
+  var D = window.D4_DATA || {};
+  var end = D.ending || {};
+  var page = end.page || {};
+  var titles = end.titles || {};
+  var verdicts = end.verdict || {};
+
+  /* 读状态：正常从 ? 读；总装版里塞在 iframe 的 fragment 上，退一步读 # */
+  var qs = window.location.search || window.location.hash || "";
+  var st = UV ? UV.decode(qs) : { verdict: "" };
+  /* 只有好 / 坏两种结局，不存在中性态；缺省兜底为 fair，避免空白页 */
+  var verdict = (st && st.verdict) || "";
+  if (verdict !== "fair" && verdict !== "bad") verdict = "fair";
+
+  function $(sel) { return document.querySelector(sel); }
+  function setText(sel, txt) { var el = $(sel); if (el) el.textContent = txt == null ? "" : String(txt); }
+
+  var screenEl = $("#screen");
+  if (screenEl) screenEl.setAttribute("data-verdict", verdict);
+
+  setText("#v-eyebrow", page.eyebrow || "");
+  setText("#v-sub", page.sub || "");
+
+  var t = titles[verdict] || {};
+  setText("#v-title", t.zh || "");
+  setText("#v-title-en", t.en || "");
+
+  /* 正文：只一句话 */
+  var bodyEl = $("#v-body");
+  if (bodyEl) {
+    bodyEl.innerHTML = "";
+    var bodyText = verdicts[verdict] || "";
+    if (bodyText) {
+      var p = document.createElement("p");
+      p.className = "verdict-line";
+      p.textContent = bodyText;
+      bodyEl.appendChild(p);
+    }
+  }
+
+  /* 两列小结：data-key 与 verdict 相同的一列点亮 */
+  var pathsEl = $("#v-paths");
+  if (pathsEl) {
+    pathsEl.innerHTML = "";
+    (page.cols || []).forEach(function (c) {
+      var li = document.createElement("li");
+      li.className = "verdict-path" + (c.key === verdict ? " is-current" : "");
+      li.setAttribute("data-key", c.key || "");
+      var label = document.createElement("p");
+      label.className = "path-label";
+      label.textContent = c.label || "";
+      li.appendChild(label);
+      /* desc 已精简掉：仅当文案里仍写了 desc 才渲染 */
+      if (c.desc) {
+        var desc = document.createElement("p");
+        desc.className = "path-desc";
+        desc.textContent = c.desc;
+        li.appendChild(desc);
+      }
+      pathsEl.appendChild(li);
+    });
+  }
+
+  var restart = $("#v-restart");
+  if (restart) {
+    restart.textContent = page.restart || "再来一次";
+    restart.setAttribute("href", "../index.html");
+    restart.addEventListener("click", function (e) {
+      /* 回开头 = 不带任何状态，重开一局 */
+      if (UV && UV.go) {
+        e.preventDefault();
+        UV.go("../index.html", { message: "回到开头。" });
+      }
+    });
+  }
+
+})();
+
+</script>
+
+
+</body></html>

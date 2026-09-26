@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未签的判决 · 鉴定日 · 最终判决</title>
+  <!-- 结局页是**独立新布局**（深色居中），不是会诊/夜戏的框架：
+       只 link 基底（取 --ink/--bone/--rust 与字体）+ 本页自己的样式。
+       **不引** consultation/consult.css —— 那会把会诊舞台与对话栏的选区一并带进来。 -->
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./ending.css" />
+</head>
+<body>
+  <main class="verdict-screen" id="screen" data-verdict="fair">
+    <div class="verdict-inner">
+      <span class="verdict-rule" aria-hidden="true"></span>
+
+      <p class="eyebrow" id="v-eyebrow"></p>
+
+      <h1 class="verdict-title" id="v-title"></h1>
+      <!-- 笔触细线：好结局短而淡（墨未落），坏结局长而实（墨已落） -->
+      <span class="verdict-stroke" aria-hidden="true"></span>
+      <p class="verdict-title-en" id="v-title-en"></p>
+
+      <div class="verdict-body" id="v-body"></div>
+
+      <hr class="verdict-divider" />
+
+      <!-- 两列小结：本局达成的一列点亮（data-key 与 verdict 相同的那一列） -->
+      <ul class="verdict-paths" id="v-paths"></ul>
+
+      <p class="verdict-foot">
+        <a class="verdict-restart" id="v-restart" href="../index.html">再来一次</a>
+      </p>
+    </div>
+  </main>
+
+  <script src="../shared/uv-state.js"></script>
+  <!-- 结局文案（标题 / 正文 / 两列小结）与第三天会诊同源，避免两处漂移 -->
+  <script src="./day4-script.js"></script>
+  <script src="./ending.js"></script>
+</body>
+</html>
