@@ -35,7 +35,7 @@ const out = resolve(outArg);
 const buildSrc = src + ".uv-build.html";
 const authored = readFileSync(src, "utf8");
 const inert = authored.replace(
-  /<script\\b([^>]*?)\\bsrc=(["'])([^"']+)\\2([^>]*)><\\/script>/gi,
+  /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)><\/script>/gi,
   (_m, before, _q, href, after) =>
     '<script type="application/x-uv-build" data-uv-src="' +
     href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") +
