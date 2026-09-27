@@ -20,7 +20,7 @@
  *
  * ⚠️ 本目录只保留这一个构建脚本。改完源必须重跑它，产物不要手改。
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CDP } from "./cdp.mjs";
@@ -32,6 +32,16 @@ if (!srcArg || !outArg) {
 }
 const src = resolve(srcArg);
 const out = resolve(outArg);
+const buildSrc = src + ".uv-build.html";
+const authored = readFileSync(src, "utf8");
+const inert = authored.replace(
+  /<script\\b([^>]*?)\\bsrc=(["'])([^"']+)\\2([^>]*)><\\/script>/gi,
+  (_m, before, _q, href, after) =>
+    '<script type="application/x-uv-build" data-uv-src="' +
+    href.replace(/&/g, "&amp;").replace(/"/g, "&quot;") +
+    '"' + before + after + '></script>'
+);
+writeFileSync(buildSrc, inert, "utf8");
 
 const BUILDER = `(async () => {
   const readText = async (href) => {
@@ -61,13 +71,15 @@ const BUILDER = `(async () => {
   style.textContent = css;
   document.head.appendChild(style);
 
-  /* 2. JS 内联：去掉 src 再灌 textContent，避免脚本被二次执行 */
-  const scripts = Array.from(document.querySelectorAll("script[src]"));
+  /* 2. JS 内联：构建页里的外链脚本已改成惰性节点，不先执行剧情逻辑。 */
+  const scripts = Array.from(document.querySelectorAll("script[data-uv-src]"));
   for (const s of scripts) {
-    const href = s.src;
+    const raw = s.getAttribute("data-uv-src") || "";
+    const href = new URL(raw, location.href).href;
     let code = await readText(href);
     code = code.replace(/<\\/script/gi, "<\\\\/script");
-    s.removeAttribute("src");
+    s.removeAttribute("type");
+    s.removeAttribute("data-uv-src");
     s.textContent = "\\n" + code + "\\n";
   }
 
@@ -98,7 +110,7 @@ const port = 9400 + [...src].reduce((n, ch) => (n * 33 + ch.charCodeAt(0)) % 200
 const cdp = await CDP.launch({ width: 1536, height: 864, port });
 
 try {
-  await cdp.open(pathToFileURL(src).href);
+  await cdp.open(pathToFileURL(buildSrc).href);
   await new Promise((r) => setTimeout(r, 600));
 
   const head = await cdp.evaluate(BUILDER);
@@ -131,4 +143,5 @@ try {
   );
 } finally {
   await cdp.close();
+  rmSync(buildSrc, { force: true });
 }
