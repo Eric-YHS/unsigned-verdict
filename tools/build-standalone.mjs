@@ -94,7 +94,8 @@ const BUILDER = `(async () => {
   return window.__standalone.length;
 })()`;
 
-const cdp = await CDP.launch({ width: 1536, height: 864, port: 9370 });
+const port = 9400 + [...src].reduce((n, ch) => (n * 33 + ch.charCodeAt(0)) % 200, 0);
+const cdp = await CDP.launch({ width: 1536, height: 864, port });
 
 try {
   await cdp.open(pathToFileURL(src).href);
