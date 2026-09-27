@@ -40,6 +40,7 @@ ok("missing feet are hidden with an intentional alpha fade",css.includes("mask-i
 ok("corridor layer is softened to match 720px backdrop",css.includes("blur(.32px)"));
 ok("large floating UI shadow removed from actor contract",!css.includes("0 8px 24px")&&!css.includes("0 8px 26px"));
 ok("stage adds contact shadows",css.includes("radial-gradient(ellipse 10% 2.8%"));
+ok("doctor and servant pale matte uses scene-aware multiply",css.includes(":is(.emphasis-doctor,.emphasis-servant)")&&css.includes("mix-blend-mode:multiply"));
 ok("garden actor blocking is independently staged",css.includes('[data-uv-scene="garden"] > .emphasis-rochester')&&css.includes("--uv-x:-18%"));
 ok("old global dossier :has selector not copied into scenes",!read("styles.css").includes(".character-stage:has("));
 ok("dossier selection selector remains on dossier only",read("dossier.css").includes(".character-stage:has("));
