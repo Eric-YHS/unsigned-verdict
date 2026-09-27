@@ -48,6 +48,7 @@ class CDP {
         "--no-default-browser-check",
         "--disable-extensions",
         "--disable-background-networking",
+        ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
         "--hide-scrollbars",
         "--mute-audio",
         "--allow-file-access-from-files",
