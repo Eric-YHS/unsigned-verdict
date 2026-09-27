@@ -70,6 +70,8 @@ with server() as base, sync_playwright() as p:
         # Q19: no floating 8px/24px UI shadow; the stage itself owns contact shadows.
         filt=active_el.evaluate("e=>getComputedStyle(e).filter")
         assert "24px" not in filt and "26px" not in filt,(path,filt)
+        for actor_id in [x for x in ["doctor","servant"] if stage.locator(".emphasis-"+x).count()]:
+            assert stage.locator(".emphasis-"+actor_id).evaluate("e=>getComputedStyle(e).mixBlendMode")=="multiply",(path,actor_id)
         floor=stage.evaluate("e=>getComputedStyle(e,'::before').backgroundImage")
         assert "radial-gradient" in floor,(path,floor)
 
