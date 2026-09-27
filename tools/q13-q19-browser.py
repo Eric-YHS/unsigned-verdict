@@ -55,12 +55,14 @@ with server() as base, sync_playwright() as p:
         ids=actors.evaluate_all("els=>els.map(e=>(e.className.match(/emphasis-(bertha|rochester|doctor|servant)/)||[])[1]).filter(Boolean)")
         active=ids[0]; other=ids[1]
         page.eval_on_selector('[data-uv-scene]',"(e,id)=>e.setAttribute('data-speaker',id)",active)
-        page.wait_for_timeout(60)
         active_el=stage.locator(".emphasis-"+active)
         other_el=stage.locator(".emphasis-"+other)
+        # Speaker emphasis intentionally transitions over 220ms. Measure the
+        # settled state, not the first frame of that transition.
+        page.wait_for_timeout(280)
         ao=float(active_el.evaluate("e=>getComputedStyle(e).opacity"))
         oo=float(other_el.evaluate("e=>getComputedStyle(e).opacity"))
-        assert ao-oo>=0.30,(path,active,ao,other,oo)
+        assert ao-oo>=0.40,(path,active,ao,other,oo)
         t1=active_el.evaluate("e=>getComputedStyle(e).transform")
         page.wait_for_timeout(450)
         t2=active_el.evaluate("e=>getComputedStyle(e).transform")
