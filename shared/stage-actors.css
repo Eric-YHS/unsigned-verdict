@@ -1,0 +1,152 @@
+/* Shared actor staging for the Day1-Day4 standalone front-end chain.
+ * These pages use the same transparent character canvases over different scene sources.
+ * Treat those layers as independent foreground portraits instead of pretending pixel alignment.
+ */
+:root {
+  --uv-actor-active: brightness(1.08) saturate(.96) contrast(1.06) drop-shadow(0 0 1.2px rgba(31,25,19,.92));
+  --uv-actor-rest: brightness(.66) saturate(.62) contrast(1.03) drop-shadow(0 0 1.2px rgba(31,25,19,.92));
+}
+
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] {
+  isolation: isolate;
+  --uv-left-shadow: 26%;
+  --uv-right-shadow: 76%;
+}
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene]::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:3;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 10% 2.8% at var(--uv-left-shadow) 88%, rgba(0,0,0,.54), transparent 72%),
+    radial-gradient(ellipse 10% 2.8% at var(--uv-right-shadow) 88%, rgba(0,0,0,.54), transparent 72%);
+}
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene]::after {
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:14%;
+  z-index:5;
+  pointer-events:none;
+  background:linear-gradient(to bottom, transparent, rgba(8,8,7,.17) 42%, rgba(8,8,7,.56));
+}
+
+/* Embedded people in the parlor source become background depth. The transparent
+ * character canvases are the foreground performers and no longer need exact pixel overlap.
+ */
+[data-uv-scene="parlor"] > .scene-art {
+  filter: blur(4.5px) brightness(.48) saturate(.72) contrast(.96) !important;
+  transform:scale(1.012);
+}
+
+/* Low-resolution corridor art is intentionally softened together with the cutouts;
+ * this avoids a 720px backdrop under razor-sharp 1536px portraits. */
+[data-uv-scene="corridor"] > .scene-art {
+  filter: brightness(.59) contrast(1.04) saturate(.76) sepia(.16) !important;
+}
+[data-uv-scene="garden"] > .scene-art {
+  filter: brightness(.67) contrast(1.02) saturate(.82) sepia(.08) !important;
+}
+
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis {
+  --uv-x:0%;
+  --uv-y:-1.5%;
+  --uv-scale:.92;
+  --uv-origin-x:50%;
+  z-index:4 !important;
+  opacity:.56 !important;
+  object-fit:contain !important;
+  object-position:center bottom !important;
+  mix-blend-mode:normal;
+  filter:var(--uv-actor-rest) !important;
+  transform-origin:var(--uv-origin-x) 88%;
+  transform:translate(var(--uv-x),var(--uv-y)) scale(var(--uv-scale));
+  transition:opacity 220ms ease, filter 220ms ease;
+  animation:uv-actor-idle 4.8s ease-in-out infinite;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0 86%,rgba(0,0,0,.96) 90%,rgba(0,0,0,.2) 98%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0 86%,rgba(0,0,0,.96) 90%,rgba(0,0,0,.2) 98%,transparent 100%);
+}
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .emphasis-bertha { --uv-origin-x:22%; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .emphasis-rochester { --uv-origin-x:42%; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .emphasis-doctor { --uv-origin-x:66%; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .emphasis-servant { --uv-origin-x:86%; }
+
+/* Independent scene blocking. Positions are deliberate foreground blocking,
+ * not attempts to correlate unrelated backdrops pixel-for-pixel. */
+[data-uv-scene="corridor"] > .emphasis-bertha {
+  --uv-x:-9%; --uv-y:-4%; --uv-scale:.86;
+  filter:blur(.32px) var(--uv-actor-rest) !important;
+}
+[data-uv-scene="corridor"] > .emphasis-servant {
+  --uv-x:9%; --uv-y:-4%; --uv-scale:.86;
+  filter:blur(.32px) var(--uv-actor-rest) !important;
+}
+[data-uv-scene="garden"] { --uv-left-shadow:20%; --uv-right-shadow:82%; }
+[data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-18%; --uv-y:-5%; --uv-scale:.82; }
+[data-uv-scene="garden"] > .emphasis-doctor { --uv-x:17%; --uv-y:-5%; --uv-scale:.84; }
+[data-uv-scene="garden"] > .emphasis-bertha { --uv-x:-3%; --uv-y:-5%; --uv-scale:.84; }
+
+/* One speaker-emphasis contract for every act. */
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker="none"] > .character-emphasis {
+  opacity:.76 !important;
+  filter:brightness(.79) saturate(.76) contrast(1.03) drop-shadow(0 0 1.2px rgba(31,25,19,.92)) !important;
+}
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker="bertha"] > .emphasis-bertha,
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker="rochester"] > .emphasis-rochester,
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker="doctor"] > .emphasis-doctor,
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker="servant"] > .emphasis-servant {
+  opacity:1 !important;
+  filter:var(--uv-actor-active) !important;
+  animation:uv-actor-speak 1.7s cubic-bezier(.4,0,.2,1) infinite;
+}
+[data-uv-scene="corridor"][data-speaker="bertha"] > .emphasis-bertha,
+[data-uv-scene="corridor"][data-speaker="servant"] > .emphasis-servant {
+  filter:blur(.18px) var(--uv-actor-active) !important;
+}
+
+/* Exit states win over speaker emphasis. */
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis.is-away,
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis.is-gone {
+  opacity:0 !important;
+  animation:none !important;
+}
+
+@keyframes uv-actor-idle {
+  0%,100% { transform:translate(var(--uv-x),var(--uv-y)) scale(var(--uv-scale)) rotate(0deg); }
+  48% { transform:translate(var(--uv-x),calc(var(--uv-y) - 2px)) scale(calc(var(--uv-scale) * 1.002)) rotate(.08deg); }
+}
+@keyframes uv-actor-speak {
+  0%,100% { transform:translate(var(--uv-x),var(--uv-y)) scale(var(--uv-scale)) rotate(0deg); }
+  32% { transform:translate(calc(var(--uv-x) + 1px),calc(var(--uv-y) - 3px)) scale(calc(var(--uv-scale) * 1.006)) rotate(.22deg); }
+  68% { transform:translate(calc(var(--uv-x) - 1px),calc(var(--uv-y) - 1px)) scale(calc(var(--uv-scale) * .998)) rotate(-.14deg); }
+}
+
+/* Strong, consistent speaker cue without a floating UI-style shadow. */
+:is(.consult-stage,.d2-stage,.q-stage)[data-speaker]:not([data-speaker="none"]) > .character-emphasis {
+  transition:opacity 180ms ease,filter 180ms ease;
+}
+
+/* Keyboard focus stays visible when browser-native Tab traversal is restored. */
+:is(.continue-button,.back-button,.drawer-tab,.drawer-detail-link,.notes-close,.speak-button,.silence-button,.ending-button,.press-button):focus-visible {
+  outline:2px solid #e5c99d !important;
+  outline-offset:3px !important;
+}
+
+/* Intentional lower foreground hides the source artwork's missing feet / hard alpha edge. */
+@media (max-width:760px) {
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis {
+    --uv-scale:.88;
+  }
+  [data-uv-scene="corridor"] > .emphasis-bertha { --uv-x:-5%; --uv-scale:.82; }
+  [data-uv-scene="corridor"] > .emphasis-servant { --uv-x:5%; --uv-scale:.82; }
+  [data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-11%; --uv-scale:.76; }
+  [data-uv-scene="garden"] > .emphasis-doctor { --uv-x:11%; --uv-scale:.78; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis {
+    animation:none !important;
+    transition:none !important;
+  }
+}
