@@ -41,6 +41,16 @@ jobs:
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
         run: node tools/build-stage-assets.mjs
+      - name: Diagnose Day4 source before packaging
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          URL="$(python - <<'PY'
+          from pathlib import Path
+          print(Path('day4 consultation/consult.src.html').resolve().as_uri())
+          PY
+          )"
+          node tools/cdp.mjs eval "$URL" --port 9591 --wait 900 --expr "({href:location.href,title:document.title,html:document.documentElement.outerHTML.length,links:document.querySelectorAll('link[rel=stylesheet]').length,scripts:document.querySelectorAll('script[src]').length,images:Array.from(document.images).map(i=>[i.getAttribute('src'),i.naturalWidth,i.naturalHeight])})"
       - name: Rebuild standalone scene deliverables
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
