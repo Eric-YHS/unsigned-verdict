@@ -1,0 +1,90 @@
+name: Front-end stage Q13-Q19 regression
+on:
+  push:
+    branches: ['fix/frontend-stage-q13-q19-20260927']
+  pull_request:
+    branches: ['day4']
+concurrency:
+  group: frontend-stage-q13-q19-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[built]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.16.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Shared actor and keyboard contracts
+        run: node tools/q13-q19-test.mjs
+      - name: Existing state-machine regressions
+        run: |
+          node tools/state-test-day1.mjs
+          node tools/state-test-day2.mjs
+      - name: Set up Chrome for standalone builder
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Rebuild standalone scene deliverables
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          node tools/build-standalone.mjs "day1晚上-问话/问话.src.html" "day1晚上-问话/问话.html"
+          node tools/build-standalone.mjs "day2 consultation/consult.src.html" "day2 consultation/consult.html"
+          node tools/build-standalone.mjs "day2晚上/corridor.src.html" "day2晚上/corridor.html"
+          node tools/build-standalone.mjs "day3 consultation/consult.src.html" "day3 consultation/consult.html"
+          node tools/build-standalone.mjs "day3晚上/doctor.src.html" "day3晚上/doctor.html"
+          node tools/build-standalone.mjs "day4 consultation/consult.src.html" "day4 consultation/consult.html"
+      - name: Generated HTML contains the shared stage implementation
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          pages=[
+            Path("day1晚上-问话/问话.html"),
+            Path("day2 consultation/consult.html"),
+            Path("day2晚上/corridor.html"),
+            Path("day3 consultation/consult.html"),
+            Path("day3晚上/doctor.html"),
+            Path("day4 consultation/consult.html"),
+          ]
+          for p in pages:
+            s=p.read_text()
+            assert "@keyframes uv-actor-speak" in s,p
+            assert "data-uv-scene=" in s,p
+            assert "stage-actors.css" not in s,p
+            assert "stage-actors.js" not in s,p
+            assert 'key === "Tab"' not in s or "preventDefault" not in s[s.find('key === "Tab"'):s.find('key === "Tab"')+140],p
+          print("generated standalone contracts:",len(pages),"passed")
+          PY
+      - name: Install Playwright browser
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Real browser Q13-Q19 checks
+        run: python tools/q13-q19-browser.py
+      - name: Diff hygiene
+        run: git diff --check
+      - name: Commit regenerated standalone HTML
+        if: github.event_name == 'push'
+        run: |
+          git add -- "day1晚上-问话/问话.html" "day2 consultation/consult.html" "day2晚上/corridor.html" "day3 consultation/consult.html" "day3晚上/doctor.html" "day4 consultation/consult.html"
+          if git diff --cached --quiet; then
+            echo "Standalone HTML already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: regenerate corrected standalone scenes [built]"
+          git push origin HEAD:fix/frontend-stage-q13-q19-20260927
