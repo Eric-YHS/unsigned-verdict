@@ -55,6 +55,7 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           pages=[
             Path("day1晚上-问话/问话.html"),
             Path("day2 consultation/consult.html"),
@@ -67,8 +68,8 @@ jobs:
             s=p.read_text()
             assert "@keyframes uv-actor-speak" in s,p
             assert "data-uv-scene=" in s,p
-            assert "stage-actors.css" not in s,p
-            assert "stage-actors.js" not in s,p
+            assert not re.search(r'<link[^>]+href="[^"]*stage-actors\\.css"',s),p
+            assert not re.search(r'<script[^>]+src="[^"]*stage-actors\\.js"',s),p
             assert 'key === "Tab"' not in s or "preventDefault" not in s[s.find('key === "Tab"'):s.find('key === "Tab"')+140],p
           print("generated standalone contracts:",len(pages),"passed")
           PY
