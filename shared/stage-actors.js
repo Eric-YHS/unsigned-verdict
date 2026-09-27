@@ -4,17 +4,6 @@
   if(!stage)return;
   stage.classList.add('uv-actor-stage');
 
-  /* Restore native keyboard traversal. Legacy scene scripts use Tab as a drawer
-   * shortcut on document.keydown; intercept only that key during capture and
-   * leave the browser default action intact.
-   */
-  document.addEventListener('keydown',function(event){
-    if(event.key==='Tab'){
-      event.stopImmediatePropagation();
-      return;
-    }
-  },true);
-
   /* Give every act a common, inspectable motion contract. */
   var actors=Array.prototype.slice.call(stage.querySelectorAll('.character-emphasis'));
   actors.forEach(function(actor){
