@@ -112,6 +112,16 @@ const cdp = await CDP.launch({ width: 1536, height: 864, port });
 try {
   await cdp.open(pathToFileURL(buildSrc).href);
   await new Promise((r) => setTimeout(r, 600));
+  const buildPreflight = await cdp.evaluate(`({
+    href: location.href,
+    title: document.title,
+    html: document.documentElement.outerHTML.length,
+    lazyScripts: document.querySelectorAll('script[data-uv-src]').length,
+    liveScripts: document.querySelectorAll('script[src]').length,
+    links: document.querySelectorAll('link[rel="stylesheet"]').length,
+    images: Array.from(document.images).map(i => [i.getAttribute('src'), i.naturalWidth, i.naturalHeight])
+  })`);
+  console.log("build-preflight", relative(process.cwd(), src), JSON.stringify(buildPreflight.result && buildPreflight.result.value));
 
   const head = await cdp.evaluate(BUILDER);
   const total = head.result && head.result.value;
