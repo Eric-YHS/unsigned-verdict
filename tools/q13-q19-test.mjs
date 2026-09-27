@@ -48,4 +48,5 @@ for(const p of ["consultation/consult.css","day1晚上-问话/问话.css","day2 
   const s=read(p);
   ok(p+" has no legacy actor drop shadow",!/(?:character-emphasis|emphasis-servant)[\s\S]{0,220}drop-shadow\(0 8px/.test(s));
 }
-ok("standalone builder preserves alpha for stage portraits",read("tools/build-standalone.mjs").includes("aligned|stage|cutout"));\nconsole.log("\nQ13-Q19 static contracts:",pass,"passed");
+ok("standalone builder preserves alpha for stage portraits",read("tools/build-standalone.mjs").includes("aligned|stage|cutout"));
+console.log("\nQ13-Q19 static contracts:",pass,"passed");
