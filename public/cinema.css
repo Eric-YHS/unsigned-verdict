@@ -1,6 +1,7 @@
 /* Interactive 2D staging. All effects are local CSS; no external engine, audio,
    flashes or model calls. The player can freeze every repeating effect. */
-.cinema-layout { width: min(1280px, calc(100% - 48px)); margin: 24px auto 50px; color: #eee4d4; }
+html { scrollbar-gutter: stable; }
+.cinema-layout { width: min(1280px, calc(100% - clamp(20px, 3.2vw, 48px))); margin: 24px auto 50px; color: #eee4d4; }
 .cinema-layout *, .cinema-drawer * { box-sizing: border-box; }
 .cinema-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
 .cinema-toolbar p { margin: 0; color: #c3b79e; font-size: 12px; letter-spacing: .16em; }
@@ -130,7 +131,7 @@
 .cinema.is-paused *, .cinema.is-paused *::before, .cinema.is-paused *::after { animation-play-state: paused !important; }
 .cinema.is-reduced *, .cinema.is-reduced *::before, .cinema.is-reduced *::after { animation: none !important; transition: none !important; }
 @media (max-width: 760px) {
-  .cinema-layout { width: calc(100% - 20px); margin: 10px auto 24px; }
+  .cinema-layout { margin: 10px auto 24px; }
   .cinema-toolbar { align-items: stretch; }
   .cinema-toolbar nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .cinema-toolbar button { padding: 9px 5px; font-size: 12px; }
@@ -289,8 +290,8 @@
 @media (prefers-reduced-motion: reduce) { .writing-pen { animation: none !important; } }
 @media (max-width: 600px) { .cinema-writing { left: 42%; bottom: 8%; width: 100px; } }
 
-/* Review P1/P8: headings take their own space, never the actors' safe area.
-   Full SVG composition uses meet; the renderer re-blocks for portrait widths. */
+/* Headings take their own space. CharacterStage sets a continuous inline
+   aspect-ratio from the measured viewport; there is no 760px geometry jump. */
 .cinema-caption h1 { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
 .cinema-stage { position: relative; inset: auto; width: 100%; aspect-ratio: 1200 / 560; }
 .cinema-camera > svg { display: block; width: 100%; height: 100%; }
@@ -301,7 +302,6 @@
 .dossier-start-form input[type=password] { width: 100%; max-width: 100%; min-height: 44px; }
 .dossier-start-form .consent { display: flex; gap: 10px; align-items: start; }
 
-.cinema-stage:has([data-rig-scene][data-layout=portrait]) { aspect-ratio: 760 / 560; }
 
 /* Reaction/counter captions also need their own row: a large-type reaction
    must not climb from the bottom of a short mobile canvas over a face. */

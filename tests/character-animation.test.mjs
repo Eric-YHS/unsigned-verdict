@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACTORS, CLIPS, JOINTS, PERFORMANCE_MS, clamp, solveArm, mouthFor, samplePose, samplePov, performanceFor, castFor } from '../public/character-motion.mjs';
-import { actorView, characterStageView, CharacterStage } from '../public/character-stage.mjs';
+import { actorView, characterStageView, CharacterStage, stageLayoutMetrics } from '../public/character-stage.mjs';
 const shot = (overrides={}) => ({id:'m1:0',part:0,speaker:'doctor',kind:'npc',location:'parlor',day:1,phase:'day',lenses:{doctor:'madness'},text:'我会听你把话说完。',quotes:[],...overrides});
 
 test('rig: four reachable NPC character designs have all seventeen connected joints',()=>{
@@ -123,4 +123,29 @@ test('rig: speakers change emphasis, never swap character positions',()=>{
   const doctor=castFor(shot({speaker:'doctor'})),rochester=castFor(shot({speaker:'rochester'}));
   assert.deepEqual(doctor.map(({id,x})=>[id,x]),rochester.map(({id,x})=>[id,x]));
   assert.equal(doctor.find(a=>a.id==='doctor').lead,true);assert.equal(rochester.find(a=>a.id==='rochester').lead,true);
+});
+
+test('rig: responsive blocking is continuous through the former 760px breakpoint',()=>{
+  const a=stageLayoutMetrics(759), b=stageLayoutMetrics(760), c=stageLayoutMetrics(761);
+  assert.ok(Math.abs(a.viewWidth-b.viewWidth)<2);
+  assert.ok(Math.abs(b.viewWidth-c.viewWidth)<2);
+  assert.ok(Math.abs(a.leadScale-b.leadScale)<.01);
+  assert.ok(Math.abs(b.leadScale-c.leadScale)<.01);
+  assert.ok(a.viewWidth<b.viewWidth && b.viewWidth<c.viewWidth);
+});
+
+test('rig: compact layout enlarges the lead face while pushing side actors into a back plane',()=>{
+  const phone=stageLayoutMetrics(390), desktop=stageLayoutMetrics(1200);
+  assert.ok(phone.leadScale>=1.18, phone.leadScale);
+  assert.ok(phone.backScale<=.64, phone.backScale);
+  assert.ok(phone.leadScale-phone.backScale>=.5);
+  assert.equal(desktop.leadScale,.99);
+  assert.equal(desktop.backScale,.84);
+});
+
+test('rig: critical face lines use non-scaling strokes on small screens',()=>{
+  const html=actorView('doctor');
+  assert.match(html,/data-face="eyes"[\s\S]*vector-effect="non-scaling-stroke"/);
+  assert.match(html,/data-face="mouth"[\s\S]*vector-effect="non-scaling-stroke"/);
+  assert.match(html,/stroke-width="2\.1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/);
 });

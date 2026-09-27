@@ -1,5 +1,5 @@
 """Actual articulated SVG joints in the game, real API/save, no paid model.
-Normal and Offline-Bridge deliberately run the same ten gameplay scenarios.
+Normal and Offline-Bridge deliberately run the same eleven gameplay scenarios.
 """
 import json
 import unittest
@@ -111,6 +111,30 @@ class CharacterAnimation(AnimationSmoke):
             with self.assertRaises(urllib.error.HTTPError) as result: urllib.request.urlopen(request)
             self.assertEqual(result.exception.code,304); result.exception.close()
         self.assertEqual(self.snapshot()['revision'],0)
+
+    def test_character_11_mobile_faces_are_legible_and_blocking_is_continuous(self):
+        self.doctor_shot()
+        self.page.locator('[data-cinema=pause]').click()
+        samples={}
+        for width in [320,390,759,760,761]:
+            self.page.set_viewport_size({'width':width,'height':950})
+            self.page.wait_for_timeout(120)
+            rig=self.page.locator('[data-rig-actor=doctor]')
+            eye=rig.locator('[data-face=eyeL]').bounding_box()
+            pupil=rig.locator('[data-face=pupilL]').bounding_box()
+            box=rig.bounding_box()
+            stage=self.page.locator('.cinema-stage').bounding_box()
+            samples[width]={
+                'eye':eye['width'],'pupil':pupil['width'],
+                'center':box['x']+box['width']/2,'stageH':stage['height'],
+            }
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+        self.assertGreaterEqual(samples[320]['eye'],9.5,samples)
+        self.assertGreaterEqual(samples[390]['eye'],10.0,samples)
+        self.assertGreaterEqual(samples[320]['pupil'],3.0,samples)
+        self.assertEqual(self.page.locator('[data-rig-actor=doctor] [data-face=mouth]').get_attribute('vector-effect'),'non-scaling-stroke')
+        self.assertLess(abs(samples[759]['center']-samples[761]['center']),3.0,samples)
+        self.assertLess(abs(samples[759]['stageH']-samples[761]['stageH']),3.0,samples)
 
 def load_tests(loader,tests,pattern):
     return unittest.TestSuite(CharacterAnimation(name) for name in loader.getTestCaseNames(CharacterAnimation) if name.startswith('test_character_'))
