@@ -12,7 +12,7 @@
  *   ④ 走廊旁白→继续→三次命中论点→仆人松口，证据本翻成「物证 ✓ · 证词 ✓」，
  *      且 concede 把 t-mother 塞进 found 随链带走（方案A）；
  *   ⑤ 走廊出口 URL 带 found=...,diary,t-mother + testimony=full + from=day2-corridor；
- *   ⑥ 回归护栏：两幕 CSS 都没有"非说话方压暗"规则（舞台明暗恒定）。
+ *   ⑥ 回归护栏：幕级 CSS 不私自定义 speaker 明暗；走廊统一消费 shared/stage-actors.css。
  *
  * 跑法：node tools/state-test-day2.mjs
  *
@@ -286,7 +286,7 @@ corridor.byId("#continue-button").fire("click");
 ok("点继续后 phase=talk", Q.state().phase === "talk", Q.state().phase);
 ok("说话人署名 = 老仆人", corridor.byId("#speaker").textContent === "老仆人",
   corridor.byId("#speaker").textContent);
-ok("data-speaker=servant（舞台明暗恒定，只靠署名提示）",
+ok("data-speaker=servant（共享舞台会据此强调实际说话人）",
   corridor.byId("#q-stage")._attrs["data-speaker"] === "servant",
   corridor.byId("#q-stage")._attrs["data-speaker"]);
 
@@ -360,11 +360,13 @@ ok("返回指向 attic.html", backHref.includes("attic.html"), backHref);
 ok("返回 URL 带 t-mother", backHref.includes("t-mother"), backHref);
 ok("返回 URL 带 from=day2-corridor", backHref.includes("from=day2-corridor"), backHref);
 
-console.log("\n【⑨ 回归护栏：舞台明暗恒定（两幕 CSS 都没有「非说话方压暗」规则）】");
+console.log("\n【⑨ 回归护栏：幕级样式不抢 speaker 状态，走廊消费共享强调规则】");
 const atticCss = read("attic.css");
 const corrCss = read("corridor.css");
-ok("attic.css 无 data-speaker 压暗规则", !/\.attic-stage\[data-speaker/.test(atticCss));
-ok("corridor.css 无 .q-stage[data-speaker 压暗规则", !/\.q-stage\[data-speaker/.test(corrCss));
+const sharedStageCss = read("../shared/stage-actors.css");
+ok("attic.css 无旧 data-speaker 压暗规则", !/\.attic-stage\[data-speaker/.test(atticCss));
+ok("corridor.css 无本幕私有 .q-stage[data-speaker 规则", !/\.q-stage\[data-speaker/.test(corrCss));
+ok("共享舞台存在 servant speaker 强调", sharedStageCss.includes('[data-speaker="servant"] > .emphasis-servant'));
 ok("走廊状态文字与 Day1 同套口径（物证 ✓ · 缺仆人证词）",
   read("corridor.js").includes("物证 ✓ · 缺仆人证词"));
 ok("走廊状态文字（物证 ✓ · 证词 ✓）", read("corridor.js").includes("物证 ✓ · 证词 ✓"));
