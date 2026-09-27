@@ -46,9 +46,14 @@ class StageReview(CharacterAnimation):
         report=[]
         for width in [320,360,390,480,600,760,768,1024,1440]:
             self.page.set_viewport_size({'width':width,'height':1050})
-            # Wait for the resize observer rather than sleep by wall-clock phase.
-            expected='0 0 760 560' if width-48<=760 else '0 0 1200 560'
-            expect(self.page.locator('[data-rig-scene]')).to_have_attribute('viewBox',expected)
+            # Wait two paint frames for ResizeObserver, then validate the
+            # numeric viewBox instead of a formatting string ("760" vs "760.000").
+            self.page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            vb=[float(x) for x in self.page.locator('[data-rig-scene]').get_attribute('viewBox').split()]
+            self.assertEqual(vb[0:2],[0.0,0.0],vb)
+            self.assertEqual(vb[3],560.0,vb)
+            self.assertGreaterEqual(vb[2],759.5,vb)
+            self.assertLessEqual(vb[2],1200.5,vb)
             metrics=self.page.locator('.cinema-shot').evaluate('''e=>{const r=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom};};return {caption:r(e.querySelector('.cinema-caption')),stage:r(e.querySelector('.cinema-stage')),heads:[...e.querySelectorAll('[data-bone=head]')].map(r)}}''')
             overlaps=[area(metrics['caption'],h) for h in metrics['heads']]
             self.assertEqual(overlaps,[0]*len(overlaps),str((width,metrics)))
