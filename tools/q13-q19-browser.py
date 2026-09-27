@@ -22,12 +22,12 @@ def server():
 
 PAGES=[
  ("consultation/consult.html","parlor"),
- ("day1晚上-问话/问话.src.html","corridor"),
- ("day2 consultation/consult.src.html","parlor"),
- ("day2晚上/corridor.src.html","corridor"),
- ("day3 consultation/consult.src.html","parlor"),
- ("day3晚上/doctor.src.html","garden"),
- ("day4 consultation/consult.src.html","parlor"),
+ ("day1晚上-问话/问话.html","corridor"),
+ ("day2 consultation/consult.html","parlor"),
+ ("day2晚上/corridor.html","corridor"),
+ ("day3 consultation/consult.html","parlor"),
+ ("day3晚上/doctor.html","garden"),
+ ("day4 consultation/consult.html","parlor"),
 ]
 
 def url(base,path): return base+"/"+urllib.parse.quote(path,safe="/")
@@ -84,13 +84,13 @@ with server() as base, sync_playwright() as p:
         passed+=1
 
     # Mismatched scenes are explicitly independent foreground blocking.
-    for path in ["day1晚上-问话/问话.src.html","day2晚上/corridor.src.html"]:
+    for path in ["day1晚上-问话/问话.html","day2晚上/corridor.html"]:
         page.goto(url(base,path),wait_until="domcontentloaded");page.wait_for_timeout(150)
         stage=page.locator('[data-uv-scene="corridor"]')
         assert stage.locator(".emphasis-bertha").evaluate("e=>getComputedStyle(e).getPropertyValue('--uv-x').trim()")!=""
         filt=stage.locator(".emphasis-servant").evaluate("e=>getComputedStyle(e).filter")
         assert "blur" in filt,(path,filt)
-    page.goto(url(base,"day3晚上/doctor.src.html"),wait_until="domcontentloaded");page.wait_for_timeout(150)
+    page.goto(url(base,"day3晚上/doctor.html"),wait_until="domcontentloaded");page.wait_for_timeout(150)
     garden=page.locator('[data-uv-scene="garden"]')
     rx=garden.locator(".emphasis-rochester").evaluate("e=>getComputedStyle(e).getPropertyValue('--uv-x').trim()")
     dx=garden.locator(".emphasis-doctor").evaluate("e=>getComputedStyle(e).getPropertyValue('--uv-x').trim()")
@@ -98,7 +98,7 @@ with server() as base, sync_playwright() as p:
 
     # Mobile still has visible speaker animation and natural Tab order.
     page.set_viewport_size({"width":390,"height":844})
-    page.goto(url(base,"day2晚上/corridor.src.html"),wait_until="domcontentloaded");page.wait_for_timeout(250)
+    page.goto(url(base,"day2晚上/corridor.html"),wait_until="domcontentloaded");page.wait_for_timeout(250)
     stage=page.locator('[data-uv-scene="corridor"]')
     page.eval_on_selector('[data-uv-scene]',"e=>e.setAttribute('data-speaker','servant')")
     servant=stage.locator(".emphasis-servant")
