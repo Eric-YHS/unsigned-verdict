@@ -289,8 +289,8 @@
 @media (prefers-reduced-motion: reduce) { .writing-pen { animation: none !important; } }
 @media (max-width: 600px) { .cinema-writing { left: 42%; bottom: 8%; width: 100px; } }
 
-/* Review P1/P8: headings take their own space, never the actors' safe area.
-   Full SVG composition uses meet; the renderer re-blocks for portrait widths. */
+/* Headings take their own space. CharacterStage sets a continuous inline
+   aspect-ratio from the measured viewport; there is no 760px geometry jump. */
 .cinema-caption h1 { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
 .cinema-stage { position: relative; inset: auto; width: 100%; aspect-ratio: 1200 / 560; }
 .cinema-camera > svg { display: block; width: 100%; height: 100%; }
@@ -301,7 +301,6 @@
 .dossier-start-form input[type=password] { width: 100%; max-width: 100%; min-height: 44px; }
 .dossier-start-form .consent { display: flex; gap: 10px; align-items: start; }
 
-.cinema-stage:has([data-rig-scene][data-layout=portrait]) { aspect-ratio: 760 / 560; }
 
 /* Reaction/counter captions also need their own row: a large-type reaction
    must not climb from the bottom of a short mobile canvas over a face. */
