@@ -5,6 +5,21 @@ const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`
 const rot = (angle, x = 0, y = 0) => `rotate(${Number(angle).toFixed(3)} ${x} ${y})`;
 const palettes = Object.freeze({ parlor:['#313f34','#78816a'], attic:['#252e28','#675c42'], study:['#303b33','#776549'], corridor:['#263832','#606652'], garden:['#192f32','#708780'], memory:['#303733','#787d6a'] });
 
+export function stageLayoutMetrics(cssWidth) {
+  const widthPx=Math.max(320,Math.min(1200,Number.isFinite(cssWidth)?cssWidth:1200));
+  const compact=clamp((900-widthPx)/580,0,1);
+  return {
+    compact,
+    viewWidth:1200-440*compact,
+    spread:1-.28*compact,
+    leadScale:.99+.23*compact,
+    backScale:.84-.24*compact,
+    frontScale:.99-.13*compact,
+    backY:86+48*compact,
+    frontY:92-4*compact,
+  };
+}
+
 function hand(side, skin) {
   return `<g data-bone="hand${side}"><path data-palm d="M-9 0 Q-11 13-7 21 L-3 27 7 25 11 12 7 0Z" fill="${skin}" stroke="#745c4a" stroke-width="1"/>
     <g data-fingers="${side}" fill="${skin}" stroke="#745c4a" stroke-width=".7"><path d="M-5 14v17q2 4 4 0V15M0 15v19q2 4 4 0V15M5 14v17q2 3 4-1V12"/></g>
@@ -47,16 +62,16 @@ function face(profile, id, prefix) {
       ${path('M21-29L27-10 25 22Q19 42 2 48Q17 48 26 27L30-16Z','#846b55','opacity=".35"')}
       <defs><clipPath id="${clipId}"><path d="M-31-22Q-23-42 0-42Q24-41 31-22L28 23Q23 48 1 54Q-22 49-28 22Z"/></clipPath></defs>
       <g clip-path="url(#${clipId})"><g data-face="turn">
-        <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5"><path data-face="eyeL" d="M-25 2q11-10 19 0-9 8-19 0Z"/><path data-face="eyeR" d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
+        <g data-face="eyes"><g fill="#ece1c8" stroke="#66574a" stroke-width="1.5" vector-effect="non-scaling-stroke"><path data-face="eyeL" d="M-25 2q11-10 19 0-9 8-19 0Z"/><path data-face="eyeR" d="M7 2q10-10 18 0-8 8-18 0Z"/></g>
           <g data-face="gaze" fill="#34433a"><ellipse data-face="pupilL" cx="-15" cy="2" rx="3.3" ry="4.5"/><ellipse data-face="pupilR" cx="16" cy="2" rx="3.3" ry="4.5"/></g>
           <g fill="#eee8d4"><circle cx="-14" cy=".7" r="1"/><circle cx="17" cy=".7" r="1"/></g>
         </g>
-        <g fill="none" stroke="${profile.hair}" stroke-width="2.6" stroke-linecap="round"><path data-face="browL" d="M-25-9q9-6 19-1"/><path data-face="browR" d="M7-10q9-5 18 0"/></g>
-        ${path('M2 0L-1 20 8 23','none','data-face="nose" stroke="#87674f" stroke-width="1.3" stroke-linecap="round"')}
-        <path data-face="mouth" d="M-9 33Q0 37 9 33" fill="none" stroke="#805747" stroke-width="1.8" stroke-linejoin="round"/>
+        <g fill="none" stroke="${profile.hair}" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"><path data-face="browL" d="M-25-9q9-6 19-1"/><path data-face="browR" d="M7-10q9-5 18 0"/></g>
+        ${path('M2 0L-1 20 8 23','none','data-face="nose" stroke="#87674f" stroke-width="1.3" stroke-linecap="round" vector-effect="non-scaling-stroke"')}
+        <path data-face="mouth" d="M-9 33Q0 37 9 33" fill="none" stroke="#805747" stroke-width="2.1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
         <path d="M-4 43q5 2 9-1" fill="none" stroke="#96775d" stroke-width=".8"/>
         ${old ? '<g stroke="#8a715d" fill="none" stroke-width=".8"><path d="M-26 12l5 9m45-9-5 9M-18 24l-3 13m39-13 3 13M-16-17q15-5 31 0"/></g>' : ''}
-        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3M-29 1l-1-3M30 1v-3"/></g>' : ''}
+        ${id === 'doctor' ? '<g fill="none" stroke="#bcb69c" stroke-width="1.2" vector-effect="non-scaling-stroke"><ellipse cx="-15" cy="3" rx="14" ry="11"/><ellipse cx="16" cy="3" rx="14" ry="11"/><path d="M-1 1h3M-29 1l-1-3M30 1v-3"/></g>' : ''}
       </g></g>
       ${id === 'servant' ? path('M-33-28Q-28-59 0-60Q27-58 34-28L26-31Q0-48-27-30Z','#d7d0b9','stroke="#8f917d" stroke-width="2"') : ''}
       </g>
@@ -154,24 +169,27 @@ export class CharacterStage {
   }
   layout(){
     if(!this.svg)return;
-    const narrow=this.svg.getBoundingClientRect().width<=760;
-    const width=narrow?760:1200;
-    this.svg.setAttribute('viewBox',`0 0 ${width} 560`);
-    this.svg.dataset.layout=narrow?'portrait':'landscape';
-    this.svg.querySelector('[data-room]').setAttribute('transform',`translate(${(width-1200)/2} 0)`);
-    this.svg.querySelector('[data-pov]')?.setAttribute('transform',`translate(${(width-1200)/2} 0)`);
+    const metrics=stageLayoutMetrics(this.svg.getBoundingClientRect().width);
+    const width=metrics.viewWidth;
+    this.svg.setAttribute('viewBox',`0 0 ${width.toFixed(3)} 560`);
+    this.svg.dataset.layout=metrics.compact>.5?'portrait':'landscape';
+    this.svg.dataset.compact=metrics.compact.toFixed(3);
+    this.svg.querySelector('[data-room]').setAttribute('transform',`translate(${((width-1200)/2).toFixed(3)} 0)`);
+    this.svg.querySelector('[data-pov]')?.setAttribute('transform',`translate(${((width-1200)/2).toFixed(3)} 0)`);
+    const stage=this.svg.closest('.cinema-stage');
+    if(stage) stage.style.aspectRatio=`${width.toFixed(3)} / 560`;
     const slots=castFor(this.shot);
     for(const a of this.actors){
       const slot=slots.find(s=>s.id===a.id);
+      if(!slot)continue;
       const ensemble=this.shot.location==='parlor' && !['fire','escape'].includes(this.shot.ending);
-      const side=ensemble && ['doctor','rochester'].includes(a.id);
-      // Farther side actors and a foreground witness form separate depth planes.
-      // The same slots survive speaker changes; no animated camera crop.
-      const x=width/2+(!ensemble && slots.length===1 ? 0 : slot.x-600)*(narrow?.74:1);
-      const scale=side?(narrow?.72:.84):this.actors.length>3?.76:.99;
-      const y=side?(narrow?142:86):92;
-      a.el.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
-      a.el.dataset.depth=side?'back':'front';
+      const side=ensemble && ['doctor','rochester'].includes(a.id) && !a.lead;
+      const delta=!ensemble && slots.length===1?0:(slot.x-600)*metrics.spread;
+      const x=width/2+delta;
+      const scale=a.lead?metrics.leadScale:(side?metrics.backScale:metrics.frontScale);
+      const y=side?metrics.backY:metrics.frontY;
+      a.el.setAttribute('transform',`translate(${x.toFixed(3)} ${y.toFixed(3)}) scale(${scale.toFixed(3)})`);
+      a.el.dataset.depth=a.lead?'lead':side?'back':'front';
     }
   }
   paint(ms,{speaking=false,revealed=0,reduced=false,ambientMs=ms}={}) {
