@@ -1,6 +1,6 @@
 /* Interactive 2D staging. All effects are local CSS; no external engine, audio,
    flashes or model calls. The player can freeze every repeating effect. */
-.cinema-layout { width: min(1280px, calc(100% - 48px)); margin: 24px auto 50px; color: #eee4d4; }
+.cinema-layout { width: min(1280px, calc(100% - clamp(20px, 3.2vw, 48px))); margin: 24px auto 50px; color: #eee4d4; }
 .cinema-layout *, .cinema-drawer * { box-sizing: border-box; }
 .cinema-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
 .cinema-toolbar p { margin: 0; color: #c3b79e; font-size: 12px; letter-spacing: .16em; }
@@ -130,7 +130,7 @@
 .cinema.is-paused *, .cinema.is-paused *::before, .cinema.is-paused *::after { animation-play-state: paused !important; }
 .cinema.is-reduced *, .cinema.is-reduced *::before, .cinema.is-reduced *::after { animation: none !important; transition: none !important; }
 @media (max-width: 760px) {
-  .cinema-layout { width: calc(100% - 20px); margin: 10px auto 24px; }
+  .cinema-layout { margin: 10px auto 24px; }
   .cinema-toolbar { align-items: stretch; }
   .cinema-toolbar nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .cinema-toolbar button { padding: 9px 5px; font-size: 12px; }
