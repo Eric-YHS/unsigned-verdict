@@ -37,6 +37,10 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
+      - name: Generate de-fringed transparent stage portraits
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: node tools/build-stage-assets.mjs
       - name: Rebuild standalone scene deliverables
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
@@ -79,7 +83,7 @@ jobs:
       - name: Commit regenerated standalone HTML
         if: github.event_name == 'push'
         run: |
-          git add -- "day1晚上-问话/问话.html" "day2 consultation/consult.html" "day2晚上/corridor.html" "day3 consultation/consult.html" "day3晚上/doctor.html" "day4 consultation/consult.html"
+          git add -- assets/bertha-stage.png assets/rochester-stage.png assets/doctor-stage.png assets/servant-stage.png "day1晚上-问话/问话.html" "day2 consultation/consult.html" "day2晚上/corridor.html" "day3 consultation/consult.html" "day3晚上/doctor.html" "day4 consultation/consult.html"
           if git diff --cached --quiet; then
             echo "Standalone HTML already current."
             exit 0
