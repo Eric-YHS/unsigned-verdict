@@ -414,11 +414,7 @@
 
   /* ── 键盘 ── */
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Tab") {
-      ev.preventDefault();
-      notesOpen ? closeNotes() : openNotes();
-      return;
-    }
+    /* Tab keeps native browser focus traversal; N/Escape remain scene shortcuts. */
     if (ev.key === "Escape" && notesOpen) { closeNotes(); return; }
   });
 
