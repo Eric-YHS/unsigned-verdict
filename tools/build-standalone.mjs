@@ -27,8 +27,10 @@ function localPath(raw) {
 }
 
 function attr(tag, name) {
-  const m = tag.match(new RegExp("\\b" + name + "\\s*=\\s*([\\"'])(.*?)\\1", "i"));
-  return m ? m[2] : "";
+  const doubleQuoted = tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"));
+  if (doubleQuoted) return doubleQuoted[1];
+  const singleQuoted = tag.match(new RegExp(`\\b${name}\\s*=\\s*'([^']*)'`, "i"));
+  return singleQuoted ? singleQuoted[1] : "";
 }
 
 /* 1. Inline local stylesheets in authored order. */
