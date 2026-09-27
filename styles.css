@@ -39,10 +39,6 @@ h1 { margin: 0; color: #2a2620; font-size: clamp(44px, 5.35vw, 76px); font-weigh
 .scene-art { z-index: 0; }
 .character-emphasis { z-index: 1; opacity: 0; filter: brightness(1.10) saturate(1.02); transition: opacity 180ms ease; }
 .emphasis-servant { filter: brightness(1.07) saturate(1.01); }
-.character-stage:has(.character-bertha.is-selected) .emphasis-bertha,
-.character-stage:has(.character-rochester.is-selected) .emphasis-rochester,
-.character-stage:has(.character-doctor.is-selected) .emphasis-doctor,
-.character-stage:has(.character-servant.is-selected) .emphasis-servant { opacity: 1; }
 .character { position: relative; z-index: 2; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .character::after { content: ""; position: absolute; bottom: 0; left: 34%; width: 32%; height: 2px; background: #cfa66f; opacity: 0; transition: opacity 180ms ease; pointer-events: none; }
 .character.is-selected::after { opacity: 1; }
