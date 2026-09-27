@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../shared/evidence-drawer.css" />
   <link rel="stylesheet" href="../shared/book-panel.css" />
   <link rel="stylesheet" href="./consult.css" />
+  <link rel="stylesheet" href="../shared/stage-actors.css" />
 </head>
 <body>
   <main class="game-shell">
@@ -20,7 +21,7 @@
       <!-- data-speaker 由引擎每拍改写：consultation/consult.css 里
            .consult-stage[data-speaker="x"] .emphasis-x 把对应人物图层 opacity 拉到 1
            （Day 1 那个「说话人变亮」）。旁白 / 收束 → none。 -->
-      <div class="consult-stage" id="stage" data-speaker="none">
+      <div class="consult-stage" id="stage" data-speaker="none" data-uv-scene="parlor">
         <img class="scene-art" src="../assets/dossier-scene-clean.png" alt="" aria-hidden="true" />
         <img class="character-emphasis emphasis-bertha" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
         <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
@@ -99,6 +100,7 @@
   <script src="../shared/uv-book.js"></script>
   <!-- 大模型通道（合并到 shared/llm.js，默认关闭）。缺这个文件也能跑：引擎会走脚本兜底。 -->
   <script src="../shared/llm.js"></script>
+  <script src="../shared/stage-actors.js"></script>
   <script src="./day4-script.js"></script>
   <script src="./consult.js"></script>
 </body>
