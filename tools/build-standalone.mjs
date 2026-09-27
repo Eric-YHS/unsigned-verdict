@@ -76,7 +76,7 @@ const BUILDER = `(async () => {
   for (const img of imgs) {
     const raw = img.getAttribute("src") || "";
     if (raw.startsWith("data:")) continue;
-    const hasAlpha = /aligned|cutout|bertha|rochester|doctor|servant/.test(raw);
+    const hasAlpha = /aligned|stage|cutout|bertha|rochester|doctor|servant/.test(raw);
     const loaded = await new Promise((done, fail) => {
       const probe = new Image();
       probe.onload = () => done(probe);
