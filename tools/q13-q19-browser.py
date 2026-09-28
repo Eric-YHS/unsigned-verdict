@@ -43,7 +43,7 @@ with server() as base, sync_playwright() as p:
     for path,scene in PAGES:
         page.goto(url(base,path),wait_until="domcontentloaded")
         page.wait_for_timeout(350)
-        stage=page.locator('[data-uv-scene]')
+        stage=page.locator('[data-uv-scene]:not([data-uv-test-stage])')
         assert stage.count()==1,(path,"missing stage")
         assert stage.get_attribute("data-uv-scene")==scene,(path,stage.get_attribute("data-uv-scene"))
         actors=stage.locator(".character-emphasis")
