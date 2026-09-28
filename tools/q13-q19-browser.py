@@ -115,12 +115,23 @@ with server() as base, sync_playwright() as p:
     dx=garden.locator(".emphasis-doctor").evaluate("e=>getComputedStyle(e).getPropertyValue('--uv-x').trim()")
     assert rx.startswith("-") and not dx.startswith("-"),(rx,dx)
 
-    # Mobile still has visible speaker animation and natural Tab order.
+    # Mobile composition stays within the viewport. Speaker styling is measured
+    # in an inert clone so the live dialogue timer cannot overwrite data-speaker.
     page.set_viewport_size({"width":390,"height":844})
     page.goto(url(base,"day2晚上/corridor.html"),wait_until="domcontentloaded");page.wait_for_timeout(250)
     stage=page.locator('[data-uv-scene="corridor"]')
-    page.eval_on_selector('[data-uv-scene]',"e=>e.setAttribute('data-speaker','servant')")
-    servant=stage.locator(".emphasis-servant")
+    page.eval_on_selector('[data-uv-scene="corridor"]',"""e=>{
+      const clone=e.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+      clone.dataset.uvTestMobile='true';
+      clone.setAttribute('data-speaker','servant');
+      Object.assign(clone.style,{position:'fixed',left:'0',top:'0',width:'390px',height:'220px',zIndex:'-1',pointerEvents:'none'});
+      document.body.appendChild(clone);
+    }""")
+    mobile_test=page.locator('[data-uv-test-mobile]')
+    servant=mobile_test.locator(".emphasis-servant")
+    page.wait_for_timeout(280)
     assert servant.is_visible()
     assert float(servant.evaluate("e=>getComputedStyle(e).opacity"))>.95
     assert "uv-actor-speak" in servant.evaluate("e=>getComputedStyle(e).animationName")
