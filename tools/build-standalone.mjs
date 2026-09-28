@@ -129,6 +129,10 @@ try {
   await cdp.close();
 }
 
+// Keep generated deliverables git-diff clean. Removed external resource
+// nodes can otherwise leave indentation-only lines in the serialized HTML.
+html = html.replace(/[ \t]+$/gm, "");
+
 const banner = `  <!-- ⚠️ 本文件由 tools/build-standalone.mjs 生成，请勿手改。
        已内联全部样式、脚本与美术素材（data URI）。改源后执行：
          node tools/build-standalone.mjs ${relative(dirname(out), src)} ${relative(dirname(out), out)}
