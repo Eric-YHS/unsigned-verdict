@@ -82,17 +82,17 @@
 
 /* Independent scene blocking. Positions are deliberate foreground blocking,
  * not attempts to correlate unrelated backdrops pixel-for-pixel. */
-[data-uv-scene="corridor"] { --uv-scene-soften: blur(.32px); }
-[data-uv-scene="corridor"] > .emphasis-bertha {
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="corridor"] { --uv-scene-soften: blur(.32px); }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="corridor"] > .emphasis-bertha {
   --uv-x:-9%; --uv-y:-4%; --uv-scale:.86;
 }
-[data-uv-scene="corridor"] > .emphasis-servant {
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="corridor"] > .emphasis-servant {
   --uv-x:9%; --uv-y:-4%; --uv-scale:.86;
 }
-[data-uv-scene="garden"] { --uv-left-shadow:20%; --uv-right-shadow:82%; }
-[data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-18%; --uv-y:-5%; --uv-scale:.82; }
-[data-uv-scene="garden"] > .emphasis-doctor { --uv-x:17%; --uv-y:-5%; --uv-scale:.84; }
-[data-uv-scene="garden"] > .emphasis-bertha { --uv-x:-3%; --uv-y:-5%; --uv-scale:.84; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] { --uv-left-shadow:20%; --uv-right-shadow:82%; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-18%; --uv-y:-5%; --uv-scale:.82; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] > .emphasis-doctor { --uv-x:17%; --uv-y:-5%; --uv-scale:.84; }
+:is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] > .emphasis-bertha { --uv-x:-3%; --uv-y:-5%; --uv-scale:.84; }
 
 /* One speaker-emphasis contract for every act. */
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="none"] > .character-emphasis {
@@ -141,10 +141,10 @@
   :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene] > .character-emphasis {
     --uv-scale:.88;
   }
-  [data-uv-scene="corridor"] > .emphasis-bertha { --uv-x:-5%; --uv-scale:.82; }
-  [data-uv-scene="corridor"] > .emphasis-servant { --uv-x:5%; --uv-scale:.82; }
-  [data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-11%; --uv-scale:.76; }
-  [data-uv-scene="garden"] > .emphasis-doctor { --uv-x:11%; --uv-scale:.78; }
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="corridor"] > .emphasis-bertha { --uv-x:-5%; --uv-scale:.82; }
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="corridor"] > .emphasis-servant { --uv-x:5%; --uv-scale:.82; }
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-11%; --uv-scale:.76; }
+  :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene="garden"] > .emphasis-doctor { --uv-x:11%; --uv-scale:.78; }
 }
 
 @media (prefers-reduced-motion:reduce) {
