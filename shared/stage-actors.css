@@ -11,6 +11,7 @@
   isolation: isolate;
   --uv-left-shadow: 26%;
   --uv-right-shadow: 76%;
+  --uv-scene-soften: blur(0px);
 }
 :is(.consult-stage,.d2-stage,.q-stage)[data-uv-scene]::before {
   content:"";
@@ -59,7 +60,7 @@
   object-fit:contain !important;
   object-position:center bottom !important;
   mix-blend-mode:normal;
-  filter:var(--uv-actor-rest) !important;
+  filter:var(--uv-scene-soften) var(--uv-actor-rest) !important;
   transform-origin:var(--uv-origin-x) 88%;
   transform:translate(var(--uv-x),var(--uv-y)) scale(var(--uv-scale));
   transition:opacity 220ms ease, filter 220ms ease;
@@ -81,13 +82,12 @@
 
 /* Independent scene blocking. Positions are deliberate foreground blocking,
  * not attempts to correlate unrelated backdrops pixel-for-pixel. */
+[data-uv-scene="corridor"] { --uv-scene-soften: blur(.32px); }
 [data-uv-scene="corridor"] > .emphasis-bertha {
   --uv-x:-9%; --uv-y:-4%; --uv-scale:.86;
-  filter:blur(.32px) var(--uv-actor-rest) !important;
 }
 [data-uv-scene="corridor"] > .emphasis-servant {
   --uv-x:9%; --uv-y:-4%; --uv-scale:.86;
-  filter:blur(.32px) var(--uv-actor-rest) !important;
 }
 [data-uv-scene="garden"] { --uv-left-shadow:20%; --uv-right-shadow:82%; }
 [data-uv-scene="garden"] > .emphasis-rochester { --uv-x:-18%; --uv-y:-5%; --uv-scale:.82; }
@@ -97,19 +97,15 @@
 /* One speaker-emphasis contract for every act. */
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="none"] > .character-emphasis {
   opacity:.76 !important;
-  filter:brightness(.79) saturate(.76) contrast(1.03) drop-shadow(0 0 1.2px rgba(31,25,19,.92)) !important;
+  filter:var(--uv-scene-soften) brightness(.79) saturate(.76) contrast(1.03) drop-shadow(0 0 1.2px rgba(31,25,19,.92)) !important;
 }
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="bertha"] > .emphasis-bertha,
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="rochester"] > .emphasis-rochester,
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="doctor"] > .emphasis-doctor,
 :is(.consult-stage,.d2-stage,.q-stage)[data-speaker="servant"] > .emphasis-servant {
   opacity:1 !important;
-  filter:var(--uv-actor-active) !important;
+  filter:var(--uv-scene-soften) var(--uv-actor-active) !important;
   animation:uv-actor-speak 1.7s cubic-bezier(.4,0,.2,1) infinite;
-}
-[data-uv-scene="corridor"][data-speaker="bertha"] > .emphasis-bertha,
-[data-uv-scene="corridor"][data-speaker="servant"] > .emphasis-servant {
-  filter:blur(.18px) var(--uv-actor-active) !important;
 }
 
 /* Exit states win over speaker emphasis. */
