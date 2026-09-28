@@ -54,11 +54,24 @@ with server() as base, sync_playwright() as p:
         assert any(n and n!="none" for n in names),(path,names)
         ids=actors.evaluate_all("els=>els.map(e=>(e.className.match(/emphasis-(bertha|rochester|doctor|servant)/)||[])[1]).filter(Boolean)")
         active=ids[0]; other=ids[1]
-        page.eval_on_selector('[data-uv-scene]',"(e,id)=>e.setAttribute('data-speaker',id)",active)
-        active_el=stage.locator(".emphasis-"+active)
-        other_el=stage.locator(".emphasis-"+other)
-        # Speaker emphasis intentionally transitions over 220ms. Measure the
-        # settled state, not the first frame of that transition.
+        # Runtime dialogue timers legitimately keep writing data-speaker. Measure
+        # the exact authored stage/CSS in an inert clone so this assertion tests
+        # speaker emphasis rather than racing the story engine. State-machine
+        # tests separately verify that each act writes the correct speaker id.
+        page.eval_on_selector('[data-uv-scene]',"""(e,id)=>{
+          const old=document.querySelector('[data-uv-test-stage]');
+          if(old) old.remove();
+          const clone=e.cloneNode(true);
+          clone.removeAttribute('id');
+          clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+          clone.dataset.uvTestStage='true';
+          clone.setAttribute('data-speaker',id);
+          Object.assign(clone.style,{position:'fixed',left:'0',top:'0',width:'1000px',height:'500px',zIndex:'-1',pointerEvents:'none'});
+          document.body.appendChild(clone);
+        }""",active)
+        test_stage=page.locator('[data-uv-test-stage]')
+        active_el=test_stage.locator(".emphasis-"+active)
+        other_el=test_stage.locator(".emphasis-"+other)
         page.wait_for_timeout(280)
         ao=float(active_el.evaluate("e=>getComputedStyle(e).opacity"))
         oo=float(other_el.evaluate("e=>getComputedStyle(e).opacity"))
