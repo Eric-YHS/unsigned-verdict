@@ -52,7 +52,9 @@ with server() as base, sync_playwright() as p:
         # Real CSS animation: not opacity-only, and transforms change over time.
         names=actors.evaluate_all("els=>els.map(e=>getComputedStyle(e).animationName)")
         assert any(n and n!="none" for n in names),(path,names)
-        ids=actors.evaluate_all("els=>els.map(e=>(e.className.match(/emphasis-(bertha|rochester|doctor|servant)/)||[])[1]).filter(Boolean)")
+        ids=actors.evaluate_all("""els=>els.filter(e=>!e.classList.contains('is-away')&&!e.classList.contains('is-gone'))
+          .map(e=>(e.className.match(/emphasis-(bertha|rochester|doctor|servant)/)||[])[1]).filter(Boolean)""")
+        assert len(ids)>=2,(path,ids)
         active=ids[0]; other=ids[1]
         # Runtime dialogue timers legitimately keep writing data-speaker. Measure
         # the exact authored stage/CSS in an inert clone so this assertion tests
