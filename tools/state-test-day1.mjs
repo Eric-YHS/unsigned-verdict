@@ -208,12 +208,15 @@ ok("出口 URL 带上 testimony=full", sandbox.location.href.includes("testimony
 ok("出口 URL 保留 found=marriage,letter", sandbox.location.href.includes("found=marriage%2Cletter") || sandbox.location.href.includes("found=marriage,letter"), sandbox.location.href);
 ok("出口 from=questioning", sandbox.location.href.includes("from=questioning"), sandbox.location.href);
 
-console.log("\n【⑥ 回归护栏：舞台明暗恒定（不随说话人变化）】");
+console.log("\n【⑥ 回归护栏：说话人强调统一走 shared/stage-actors.css】");
 const css = read("问话.css");
-ok("CSS 里没有「非说话方压暗」规则", /\.q-stage\[data-speaker/.test(css) === false);
-ok("两件立绘 filter 恒定且一致",
-  (css.match(/brightness\(1\.08\) saturate\(1\.03\)/g) || []).length === 2,
-  String((css.match(/brightness\(1\.08\) saturate\(1\.03\)/g) || []).length));
+const stageCss = read("../shared/stage-actors.css");
+ok("幕级 CSS 不再自定义 data-speaker 明暗", /\.q-stage\[data-speaker/.test(css) === false);
+ok("共享 CSS 同时覆盖 Bertha / Rochester / doctor / servant",
+  ["bertha","rochester","doctor","servant"].every((id) => stageCss.includes('[data-speaker="' + id + '"]')));
+ok("共享 CSS 有明确 active / rest 两档且不是 1.08 的微弱差",
+  stageCss.includes("--uv-actor-active") && stageCss.includes("--uv-actor-rest") &&
+  stageCss.includes("opacity:1 !important") && stageCss.includes("opacity:.56 !important"));
 
 console.log("\n【⑦ 与 Day 3 证据本口径一致：状态文字逐字相同】");
 /* 原读 day3 mock（设计稿），2026-09-25 起改读**生产幕** consult.html：

@@ -81,27 +81,13 @@ html, body {
 }
 .scene-art { z-index: 0; filter: brightness(0.62) contrast(1.06) saturate(0.8) sepia(0.22); }
 
-/* 人物在暗角之上（z 4），常亮可见；明暗恒定，不随说话人变化 */
+/* 人物构图、光色、说话人强调和动作统一由 shared/stage-actors.css 管理。 */
 .character-emphasis {
   z-index: 4;
-  opacity: 1;
-  filter: brightness(1.08) saturate(1.03) drop-shadow(0 8px 24px rgba(0,0,0,.6));
-  transition: opacity 0.4s ease, filter 0.4s ease;
+  opacity: .76;
+  transition: opacity .22s ease, filter .22s ease;
 }
-/* 她原本落在画面 76.4%–91.6%（右侧），展开的证据本纸面约 212px 压在右边，会盖住她。
-   往画面里挪：宽屏抽屉占比小、少挪一点；窄屏抽屉占比大、多挪一点。
-   想再微调，改下面这一行的像素区间即可。
-
-   ⚠️ 必须限定在 .q-stage 之内（2026-09-25 修）：
-   这是**本幕专属**的取景补偿，不是通用设计。写成裸 .emphasis-servant 会跟着这份样式表
-   一起被别的幕引走 —— Day 3 白天（同一张 1536×740 对位图、但不需要这个偏移）
-   就是被这条推到 x-150，仆人在画面上出现"双影"。以后本幕的取景补偿一律加 .q-stage 前缀。 */
-.q-stage .emphasis-servant {
-  filter: brightness(1.08) saturate(1.03) drop-shadow(0 8px 24px rgba(0,0,0,.6));
-  transform: translateX(clamp(-190px, -8cqw, -150px));
-}
-/* 这里**故意没有**"非说话方压暗"的规则 —— 见文件头「明暗恒定」。
- * 从旁白点「继续」进入对话时，舞台明暗必须一模一样，否则玩家会看到整幕突然一暗。 */
+/* 场景专属站位不再写在本页；同一人物跨幕由共享舞台规则统一处理。 */
 
 .grain {
   position: absolute; inset: 0; z-index: 2;

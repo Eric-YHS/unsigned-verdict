@@ -795,11 +795,7 @@
   document.addEventListener("keydown", function (ev) {
     /* 玩家正在输入框里打字时，Tab 交还给浏览器做焦点移动 */
     if (ev.target === sayInput) return;
-    if (ev.key === "Tab") {
-      ev.preventDefault();
-      bookOpen ? closeBook() : openBook();
-      return;
-    }
+    /* Tab keeps native browser focus traversal; N/Escape remain scene shortcuts. */
     if (ev.key === "Escape" && bookOpen) closeBook();
   });
 

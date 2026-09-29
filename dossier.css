@@ -1,0 +1,6 @@
+/* Dossier-only selection highlight. Kept out of scene CSS so standalone
+ * Day1-Day4 pages do not carry an inert .character-stage :has() rule. */
+.character-stage:has(.character-bertha.is-selected) .emphasis-bertha,
+.character-stage:has(.character-rochester.is-selected) .emphasis-rochester,
+.character-stage:has(.character-doctor.is-selected) .emphasis-doctor,
+.character-stage:has(.character-servant.is-selected) .emphasis-servant { opacity:1; }
