@@ -1,0 +1,26 @@
+name: Grounding review source
+on:
+  push:
+    branches: ['work/grounding-source-20260929']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 493c032315d0dd5519915881a956eea168b8bcb7
+          persist-credentials: false
+      - name: Export the reviewed base only
+        run: |
+          mkdir -p /tmp/grounding-source
+          git archive --format=zip HEAD > /tmp/grounding-source/source.zip
+          git ls-tree -r HEAD > /tmp/grounding-source/tree.txt
+          git rev-parse HEAD > /tmp/grounding-source/commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grounding-source
+          path: /tmp/grounding-source
+          retention-days: 3
