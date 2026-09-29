@@ -8,17 +8,18 @@
   <link rel="stylesheet" href="./consult.css" />
   <link rel="stylesheet" href="../shared/evidence-drawer.css" />
   <link rel="stylesheet" href="../shared/book-panel.css" />
+  <link rel="stylesheet" href="../shared/stage-actors.css" />
 </head>
 <body>
   <main class="game-shell">
     <section class="d2-screen" id="d2-screen">
 
-      <div class="d2-stage" id="d2-stage" data-speaker="none">
+      <div class="d2-stage" id="d2-stage" data-speaker="none" data-uv-scene="parlor">
         <img class="scene-art" src="../assets/dossier-scene-clean.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-bertha" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-aligned.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-servant" src="../assets/servant-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-bertha" src="../assets/bertha-stage.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-stage.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-stage.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-servant" src="../assets/servant-stage.png" alt="" aria-hidden="true" />
         <div class="grain" aria-hidden="true"></div>
         <div class="vignette" aria-hidden="true"></div>
 
@@ -113,6 +114,7 @@
 
   <script src="../shared/uv-state.js"></script>
   <script src="../shared/uv-book.js"></script>
+  <script src="../shared/stage-actors.js"></script>
   <script src="./consult-script.js"></script>
   <script src="./consult.js"></script>
   <script>

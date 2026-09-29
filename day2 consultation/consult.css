@@ -71,20 +71,11 @@ html, body {
 /* 白天客厅：只压一档亮度，保留壁炉的暖调 */
 .scene-art { z-index: 0; filter: brightness(0.78) contrast(1.04) saturate(0.94); }
 
-/* 四个人常亮可见；说话的一档更亮，其余暗一档但仍看得清。
-   注意：这里不表达任何"立场"，只表达"镜头对着谁"。 */
+/* Actor depth, light, speaker emphasis and motion are shared across acts. */
 .character-emphasis {
   z-index: 4;
-  opacity: 0.86;
-  filter: brightness(0.98) saturate(1) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.5));
-  transition: opacity 0.4s ease, filter 0.4s ease;
-}
-.d2-stage[data-speaker="bertha"] .emphasis-bertha,
-.d2-stage[data-speaker="rochester"] .emphasis-rochester,
-.d2-stage[data-speaker="doctor"] .emphasis-doctor,
-.d2-stage[data-speaker="servant"] .emphasis-servant {
-  opacity: 1;
-  filter: brightness(1.14) saturate(1.04) drop-shadow(0 8px 26px rgba(0, 0, 0, 0.6));
+  opacity: .76;
+  transition: opacity .22s ease, filter .22s ease;
 }
 
 .grain {

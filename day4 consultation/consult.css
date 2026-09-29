@@ -1,0 +1,26 @@
+/* Day 3 白天 · 会诊（生产幕）—— 本幕覆盖层：**0 条规则**
+   ────────────────────────────────────────────────────────────
+   这一幕的样式**全部**来自共享的四份表，一条都不自己写：
+
+     ../../styles.css                    页面基底
+     ../../consultation/consult.css      Day 1 白天框架（舞台 / 对话栏 / 玩家回合 / data-speaker）
+     ../../shared/evidence-drawer.css    证据本抽屉
+     ../../shared/book-panel.css         全屏证据本详情（三分类 + 文书卡 + 可信度 + 她的疑问）
+
+   于是「Day 3 和 Day 1 早上的会诊长得一样」不是靠对齐维护出来的，是**因为本来就是同一份表**。
+
+   ⚠️ 为什么这里连「微调」也不留（2026-09-25 的两次教训）：
+     1. 版本 v2–v7 曾在这里写「栏高 24%」「美术底对齐」「复位 transform」，
+        被判定为单方面发挥 —— 实测 Day 1 与 Day 2 白天都是 30% + center center，
+        仆人下摆同样被裁 66px。「切仆人」是三幕共同的取景，不是本幕的问题。
+        要改就三幕一起改，不许只有本幕不一样。
+     2. 曾在这里 link `day1晚上-问话/问话.css`（为拿抽屉样式）。那份表里有一条
+        `.dialogue-actions { flex-direction: column }`，而 `consultation/consult.css` 也定义了
+        `.dialogue-actions { align-items: center; justify-content: flex-end }` ——
+        两份叠加成 `column + center + flex-end`（两份表都没写过这个组合），
+        「继续」按钮于是水平居中（实测右距 725px，应为 76px）。
+        现在改引 `shared/evidence-drawer.css`（只装抽屉，不碰框架选择器），冲突消失。
+
+   契约：**本文件永远保持 0 条规则**。要改外观就去改上面那四份，三幕一起动。
+   自检：grep -c '^[^/*[:space:]].*{' "day3 consultation/consult.css"  → 应为 0
+   ──────────────────────────────────────────────────────────── */

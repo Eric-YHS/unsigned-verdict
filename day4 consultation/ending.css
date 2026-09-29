@@ -1,0 +1,152 @@
+/* 第四天 · 鉴定日 —— 最终判决页（ending.html）· 本页唯一样式层
+ * ---------------------------------------------------------------------------
+ * 单色暖黑，无红无锈。好/坏两态仅靠：明度、字重、留白、一道「笔触」细线区分。
+ * 只 link ../styles.css（拿字体与极少数变量）+ 本文件。
+ * **不引** consultation/consult.css —— 那会把会诊舞台与对话栏的选区一并带进来。
+ * 注意 styles.css 里 .eyebrow 是深色、h1 是深色且很大：本页必须都覆盖掉。
+ */
+
+html, body { background: #0b0a09; }
+
+.verdict-screen {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(42px, 7vh, 100px) clamp(22px, 6vw, 64px);
+  background: #121110;            /* 好结局底色（暖黑） */
+  color: #efe7d8;
+  text-align: center;
+  overflow-x: hidden;
+  transition: background .35s ease;
+}
+/* 坏结局：更暗、下沉 */
+.verdict-screen[data-verdict="bad"] { background: #0b0a09; }
+
+.verdict-inner { position: relative; z-index: 1; width: min(760px, 100%); }
+
+/* 顶部竖线 */
+.verdict-rule {
+  display: block;
+  width: 1px;
+  height: clamp(30px, 5vh, 52px);
+  margin: 0 auto clamp(20px, 3.4vh, 34px);
+  background: linear-gradient(rgba(239, 231, 216, 0), rgba(239, 231, 216, .42));
+}
+
+/* eyebrow：疏排小字母大写 */
+.verdict-screen .eyebrow {
+  margin: 0;
+  color: rgba(239, 231, 216, .46);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: clamp(10px, .95vw, 12px);
+  letter-spacing: .34em;
+  text-indent: .34em;
+}
+
+/* 大标题：唯一重锤 */
+.verdict-title {
+  margin: clamp(26px, 4.2vh, 44px) 0 0;
+  color: #efe7d8;
+  font-size: clamp(32px, 5.4vw, 50px);
+  font-weight: 500;
+  letter-spacing: .04em;
+  line-height: 1.2;
+}
+
+/* 笔触细线：好＝短而淡（墨未落），坏＝长而实（墨已落） */
+.verdict-stroke {
+  display: block;
+  width: 30px;
+  height: 1px;
+  margin: clamp(20px, 3vh, 30px) auto 0;
+  background: rgba(239, 231, 216, .22);
+  transition: width .35s ease, background .35s ease;
+}
+.verdict-screen[data-verdict="bad"] .verdict-stroke {
+  width: 120px;
+  background: rgba(239, 231, 216, .52);
+}
+
+.verdict-title-en {
+  margin: clamp(20px, 3vh, 30px) 0 0;
+  color: rgba(239, 231, 216, .28);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: clamp(9px, .82vw, 12px);
+  letter-spacing: .46em;
+  text-indent: .46em;
+}
+
+/* 正文：只一句话，克制 */
+.verdict-body { margin: clamp(18px, 2.8vh, 30px) auto 0; max-width: 620px; }
+.verdict-line {
+  margin: 0 0 .5em;
+  color: rgba(232, 224, 208, .7);
+  font-size: clamp(13px, 1.05vw, 15px);
+  line-height: 1.7;
+  letter-spacing: .02em;
+}
+.verdict-line:last-child { margin-bottom: 0; }
+.verdict-line.is-muted { color: rgba(232, 224, 208, .45); }
+
+.verdict-divider {
+  width: min(520px, 82%);
+  margin: clamp(28px, 4.6vh, 48px) auto;
+  border: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(239, 231, 216, 0), rgba(239, 231, 216, .3), rgba(239, 231, 216, 0));
+}
+
+/* 两列小结：未达成压暗，达成点亮 */
+.verdict-paths {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(16px, 3vw, 40px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-items: start;
+}
+.verdict-path {
+  opacity: .28;
+  padding: clamp(12px, 2vw, 18px) 10px;
+  border-radius: 8px;
+  transition: opacity 220ms ease, background 220ms ease, border-color 220ms ease;
+}
+.verdict-path.is-current { opacity: 1; }
+/* 好结局：达成列＝极淡 engraved 描边（空印，墨未落） */
+.verdict-screen[data-verdict="fair"] .verdict-path.is-current {
+  border: 1px solid rgba(239, 231, 216, .18);
+}
+/* 坏结局：达成列＝略亮暖面板（墨已洇开） */
+.verdict-screen[data-verdict="bad"] .verdict-path.is-current {
+  background: #1b1815;
+  border: 1px solid rgba(239, 231, 216, .14);
+}
+.path-label { margin: 0; color: rgba(239, 231, 216, .9); font-size: clamp(13px, 1.05vw, 16px); letter-spacing: .1em; }
+.verdict-path.is-current .path-label { color: #efe7d8; }
+.path-desc { margin: 8px 0 0; color: rgba(232, 224, 208, .5); font-size: clamp(11px, .9vw, 13px); letter-spacing: .04em; }
+
+.verdict-foot {
+  margin: clamp(30px, 5vh, 52px) 0 0;
+  color: rgba(232, 224, 208, .46);
+  font-size: clamp(11px, .92vw, 13px);
+  letter-spacing: .06em;
+}
+.verdict-restart {
+  color: rgba(239, 231, 216, .78);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(239, 231, 216, .28);
+  padding-bottom: 1px;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.verdict-restart:hover { color: #e8cfa4; border-color: rgba(232, 207, 164, .7); }
+
+@media (max-width: 560px) {
+  .verdict-paths { grid-template-columns: 1fr; gap: 20px; }
+  .verdict-path { padding: 14px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verdict-screen, .verdict-stroke, .verdict-path, .verdict-restart { transition: none; }
+}

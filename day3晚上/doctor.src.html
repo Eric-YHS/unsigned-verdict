@@ -6,18 +6,19 @@
   <title>未签的判决 · 第三天 · 夜 · 花园（密谈）</title>
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="./doctor.css" />
+  <link rel="stylesheet" href="../shared/stage-actors.css" />
 </head>
 <body>
   <main class="game-shell">
     <section class="q-screen" id="q-screen">
       <!-- data-speaker 由引擎每拍改写：doctor / rochester / bertha / none
            （说话人只由对话栏署名 + 这一点提示，人物明暗恒定，不是"非说话方压暗"） -->
-      <div class="q-stage" id="q-stage" data-speaker="none">
+      <div class="q-stage" id="q-stage" data-speaker="none" data-uv-scene="garden">
         <img class="scene-art" src="../assets/day3-garden-scene-source.png" alt="" aria-hidden="true" />
         <!-- Bertha 在紫杉影子里等 Rochester 走：初登场是隐藏的（is-away） -->
-        <img class="character-emphasis emphasis-bertha is-away" src="../assets/bertha-aligned.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-aligned.png" alt="" aria-hidden="true" />
-        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-aligned.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-bertha is-away" src="../assets/bertha-stage.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-rochester" src="../assets/rochester-stage.png" alt="" aria-hidden="true" />
+        <img class="character-emphasis emphasis-doctor" src="../assets/doctor-stage.png" alt="" aria-hidden="true" />
         <div class="grain" aria-hidden="true"></div>
         <div class="vignette" aria-hidden="true"></div>
       </div>
@@ -90,6 +91,7 @@
 
   <script src="../shared/uv-state.js"></script>
   <script src="../shared/uv-book.js"></script>
+  <script src="../shared/stage-actors.js"></script>
   <script src="./doctor-data.js"></script>
   <script src="./doctor.js"></script>
 </body>
